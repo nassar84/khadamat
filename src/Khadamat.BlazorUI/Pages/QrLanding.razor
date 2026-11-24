@@ -1,0 +1,927 @@
+@page "/qr"
+@page "/join"
+@page "/start"
+@page "/landing"
+@using Khadamat.BlazorUI.State
+@inject AppState State
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>لو عالشغل ناوي.. مفيش غير خدماوي! | تطبيق خدماوي</PageTitle>
+
+<div class="qr-landing-page" dir="rtl">
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 1. الترويسة وقسم البداية (Hero Section)                -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section class="landing-hero position-relative overflow-hidden text-center text-white py-5">
+        <div class="hero-bg-shapes">
+            <div class="hero-shape shape-1"></div>
+            <div class="hero-shape shape-2"></div>
+            <div class="hero-shape shape-3"></div>
+        </div>
+
+        <div class="container position-relative z-2">
+            <!-- الشعار الرسمي -->
+            <div class="brand-badge mx-auto mb-3 animate-up">
+                <div class="logo-wrapper bg-white shadow-lg rounded-circle p-2 d-inline-flex align-items-center justify-content-center">
+                    <img src="@State.LogoUrl" alt="شعار خدماوي" class="landing-logo" onerror="this.onerror=null;this.src='/logo.png';" />
+                </div>
+                <div class="app-tag mt-2">
+                    <span class="badge rounded-pill px-3 py-2 fw-bold fs-7" style="background: rgba(15, 23, 42, 0.7); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.25); backdrop-filter: blur(8px); letter-spacing: 0.3px;">
+                        <i class="fa-solid fa-bolt-lightning text-warning me-1"></i> المنصة الخدمية الأولى في المنوفية
+                    </span>
+                </div>
+            </div>
+
+            <!-- الشعار التسويقي البارز -->
+            <h1 class="hero-title fw-black mb-3 animate-up text-white" style="--delay: 0.1s; color: #ffffff !important; text-shadow: 0 2px 10px rgba(0,0,0,0.5);">
+                «لو عالشغل ناوي.. مفيش غير <span class="highlight-text">خدماوي!</span>»
+            </h1>
+
+            <!-- الرسالة الترحيبية والرؤية والنطاق الجغرافي -->
+            <div class="hero-subtitle mx-auto text-white fs-5 mb-4 animate-up" style="--delay: 0.2s; max-width: 740px;">
+                <div class="fw-bold mb-2 text-warning fs-5" style="text-shadow: 0 2px 8px rgba(0,0,0,0.7);">
+                    «كل مهارة ليها قيمة، وكل خدمة ليها صاحبها»
+                </div>
+                <div class="text-white fs-6 fw-bold" style="line-height: 1.8; text-shadow: 0 1px 4px rgba(0,0,0,0.85); color: #ffffff !important;">
+                    المنصة المتكاملة لربط الحرفيين، أصحاب المهن، والمكاتب بالعملاء في 
+                    <span class="location-chip"><i class="fa-solid fa-location-dot me-1 text-warning"></i>سرس الليان</span>،
+                    <span class="location-chip"><i class="fa-solid fa-city me-1 text-info"></i>محافظة المنوفية</span>، 
+                    ومختلف المدن والمحافظات.
+                </div>
+            </div>
+
+            <!-- زر سريع للتحميل المباشر مع شارة مجانية -->
+            <div class="hero-cta-group d-flex flex-wrap justify-content-center gap-3 animate-up no-print" style="--delay: 0.3s">
+                <a href="@StoreUrl" target="_blank" rel="noopener noreferrer" 
+                   @onclick='() => OnStoreDownloadClicked("hero")'
+                   class="btn btn-google-play shadow-lg rounded-pill px-4 py-3 d-inline-flex align-items-center gap-3">
+                    <i class="fa-brands fa-google-play fs-3 text-success"></i>
+                    <div class="text-start">
+                        <span class="d-block xx-small opacity-75 text-uppercase">تحميل التطبيق الآن</span>
+                        <strong class="fs-6">Google Play مجاناً</strong>
+                    </div>
+                </a>
+
+                <a href="#user-choice" class="btn btn-outline-light rounded-pill px-4 py-3 d-inline-flex align-items-center gap-2 fw-bold">
+                    <span>انضم وابدأ الآن</span>
+                    <i class="fa-solid fa-arrow-down"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 2. محرك التحويل وتحديد الهدف (User Type Choice)        -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section id="user-choice" class="py-5 bg-light-subtle position-relative">
+        <div class="container" style="max-width: 980px;">
+
+            <div class="text-center mb-5 animate-up">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-bold mb-2">
+                    اختر دورك للبدء فوراً
+                </span>
+                <h2 class="fw-bold mb-2 text-dark">كيف تحب أن تبدأ مع خدماوي اليوم؟</h2>
+                <p class="text-muted fs-6">حدد مسارك للاستفادة من مميزات التطبيق المخصصة لك سواء لزيادة دخلك أو لطلب الخدمات</p>
+            </div>
+
+            <div class="row g-4 justify-content-center">
+
+                <!-- ── بطاقة 1: أنا مقدم خدمة ── -->
+                <div class="col-md-6">
+                    <div class="choice-card choice-provider h-100 p-4 rounded-4 shadow-sm position-relative @(selectedUserType == "provider" ? "active" : "")"
+                         @onclick='() => SelectUserType("provider")'>
+                        <!-- شارة 3 شهور مجاناً -->
+                        <div class="offer-floating-badge shadow-sm">
+                            <i class="fa-solid fa-gift text-warning me-1"></i>
+                            <strong>3 شهور مجاناً</strong>
+                        </div>
+
+                        <div class="choice-icon-wrap bg-primary text-white rounded-circle mb-3 d-inline-flex align-items-center justify-content-center shadow">
+                            <i class="fa-solid fa-screwdriver-wrench fs-3"></i>
+                        </div>
+
+                        <h3 class="fw-bold fs-4 mb-2 text-dark">أنا مقدم خدمة / صاحب مهنة</h3>
+                        <p class="text-muted small mb-4">
+                            عندك حرفة، ورشة، مكتب، أو بتقدم أي خدمة؟ اعرض شغلك لآلاف العملاء وتواصل معهم بدون وسيط ولا نسبة ولا عمولة نهائياً!
+                        </p>
+
+                        <ul class="feature-bullets list-unstyled mb-4 small">
+                            <li><i class="fa-solid fa-circle-check text-success me-2"></i><strong>3 شهور اشتراك مجاني كامل</strong> لكل المشتركين الجدد</li>
+                            <li><i class="fa-solid fa-circle-check text-success me-2"></i>عرض بياناتك وأرقامك للعملاء للتواصل والاتفاق المباشر</li>
+                            <li><i class="fa-solid fa-circle-check text-success me-2"></i>صفحة مخصصة لمعرض أعمالك وتقييمات عملائك</li>
+                            <li><i class="fa-solid fa-circle-check text-success me-2"></i>لوحة تحكم ذكية وإشعارات فورية بطلبات الصيانة والعمل</li>
+                        </ul>
+
+                        <button class="btn btn-primary w-100 rounded-pill py-2 fw-bold d-flex align-items-center justify-content-center gap-2">
+                            <span>سجل كـ مقدم خدمة وابدأ عروضك</span>
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ── بطاقة 2: أنا عميل ── -->
+                <div class="col-md-6">
+                    <div class="choice-card choice-client h-100 p-4 rounded-4 shadow-sm position-relative @(selectedUserType == "client" ? "active" : "")"
+                         @onclick='() => SelectUserType("client")'>
+                        
+                        <div class="choice-tag-badge shadow-sm">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i>
+                            <span>أسرع وصول</span>
+                        </div>
+
+                        <div class="choice-icon-wrap bg-info text-white rounded-circle mb-3 d-inline-flex align-items-center justify-content-center shadow">
+                            <i class="fa-solid fa-house-user fs-3"></i>
+                        </div>
+
+                        <h3 class="fw-bold fs-4 mb-2 text-dark">أنا عميل وأبحث عن خدمة</h3>
+                        <p class="text-muted small mb-4">
+                            محتاج سباك، كهربائي، نجار، صيانة أجهزة، أو مكاتب وخدمات؟ خدماوي يوصلك بأقرب وأفضل الفنيين المتاحين حولك في دقائق!
+                        </p>
+
+                        <ul class="feature-bullets list-unstyled mb-4 small">
+                            <li><i class="fa-solid fa-circle-check text-info me-2"></i>تواصل مباشر ومجاني مع الفني اتصال أو واتساب فوراً</li>
+                            <li><i class="fa-solid fa-circle-check text-info me-2"></i>فلترة ذكية وموقع دقيق حسب مدينتك وقريتك</li>
+                            <li><i class="fa-solid fa-circle-check text-info me-2"></i>تقييمات واقعية من أهالي منطقتك ومراجعات سابقة</li>
+                            <li><i class="fa-solid fa-circle-check text-info me-2"></i>تغطية شاملة لكل الأنشطة الحرفية والمنزلية والتجارية</li>
+                        </ul>
+
+                        <button class="btn btn-outline-primary w-100 rounded-pill py-2 fw-bold d-flex align-items-center justify-content-center gap-2">
+                            <span>ابحث عن الخدمات القريبة منك</span>
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ── الأدراج التفاعلية (Action Drawers) ── -->
+            @if (selectedUserType != null)
+            {
+                <div class="action-drawer-box mt-4 p-4 rounded-4 shadow bg-white border animate-fade-in no-print">
+                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="drawer-icon-circle @(selectedUserType == "provider" ? "bg-primary" : "bg-info") text-white rounded-circle d-flex align-items-center justify-content-center">
+                                <i class="fa-solid @(selectedUserType == "provider" ? "fa-handshake" : "fa-street-view") fs-4"></i>
+                            </div>
+                            <div>
+                                <h4 class="fw-bold mb-1 text-dark">
+                                    @(selectedUserType == "provider" ? "خطوتك التالية كـ مقدم خدمة" : "خطوتك التالية كـ عميل")
+                                </h4>
+                                <span class="text-muted small">
+                                    @(selectedUserType == "provider" ? "حمّل التطبيق الآن وسجل حسابك للاستفادة الفورية من عرض الـ 3 أشهر مجاناً" : "حمّل التطبيق واستمتع بالوصول المباشر لأفضل الحرفيين والخدمات القريبة منك")
+                                </span>
+                            </div>
+                        </div>
+                        <button class="btn-close" @onclick="CloseDrawer" title="إغلاق"></button>
+                    </div>
+
+                    <div class="row g-4 align-items-center">
+                        <div class="col-lg-8">
+                            <div class="p-3 bg-light rounded-3 mb-3">
+                                <div class="fw-bold text-dark mb-1">
+                                    <i class="fa-solid fa-mobile-screen-button text-primary me-2"></i>
+                                    أفضل وأسرع تجربة هي عبر التطبيق الرسمي:
+                                </div>
+                                <p class="text-muted small mb-0">
+                                    تطبيق خدماوي خفيف وسريع، متوافق مع كافة أجهزة الأندرويد، ومصمم خصيصاً ليعمل بكفاءة عالية واستهلاك منخفض للبيانات.
+                                </p>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="@StoreUrl" target="_blank" rel="noopener noreferrer" 
+                                   @onclick='() => OnStoreDownloadClicked(selectedUserType)'
+                                   class="btn btn-primary rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-2">
+                                    <i class="fa-brands fa-google-play fs-5"></i>
+                                    <span>تحميل التطبيق من Google Play</span>
+                                </a>
+
+                                @if (selectedUserType == "provider")
+                                {
+                                    <a href="/provider/create-request" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold">
+                                        <i class="fa-solid fa-globe me-1"></i> تسجيل مقدم خدمة عبر الويب
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a href="/services" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold">
+                                        <i class="fa-solid fa-compass me-1"></i> تصفح الخدمات على الويب
+                                    </a>
+                                }
+
+                                <button class="btn btn-outline-success rounded-pill px-3 py-2 fw-semibold" @onclick="ContactWhatsAppSupport">
+                                    <i class="fa-brands fa-whatsapp me-1"></i> تواصل مع الإدارة
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4 text-center">
+                            <div class="p-2 bg-white rounded-3 border d-inline-block shadow-sm">
+                                <img src="images/khadamawy_qr_store.png" alt="QR Code" style="width: 130px; height: 130px; object-fit: contain;" />
+                                <span class="d-block xx-small text-muted mt-1 fw-bold">امسح للتحميل بالهاتف</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 3. عرض الـ 3 شهور المجانية (3 Months Free Offer)       -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section class="py-5 bg-gradient-offer text-white position-relative">
+        <div class="container" style="max-width: 980px;">
+            <div class="offer-banner-card p-4 p-md-5 rounded-4 shadow-lg position-relative overflow-hidden text-center text-md-start d-md-flex align-items-center justify-content-between gap-4">
+                <div class="offer-content z-2">
+                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold mb-3 fs-7 shadow-sm">
+                        <i class="fa-solid fa-certificate me-1"></i> عرض ترويجي استثنائي لفترة محدودة
+                    </span>
+                    <h2 class="fw-black mb-3 fs-2">عرض الـ 3 شهور المجانية لمقدمي الخدمات</h2>
+                    <p class="fs-6 text-white-90 mb-3" style="line-height: 1.8;">
+                        «تبدأ مدة الـ 3 أشهر مجانًا من تاريخ تفعيل الحساب ونشر أول خدمة على التطبيق، وبدون أي رسوم خفية أو خصم أي عمولات من أرباحك».
+                    </p>
+                    <div class="d-flex flex-wrap gap-3 small text-white-75 justify-content-center justify-content-md-start">
+                        <span><i class="fa-solid fa-check-double text-warning me-1"></i>0% عمولات على المعاملات</span>
+                        <span><i class="fa-solid fa-check-double text-warning me-1"></i>تفعيل فوري لخدماتك</span>
+                        <span><i class="fa-solid fa-check-double text-warning me-1"></i>دعم فني مخصص للمشتركين</span>
+                    </div>
+                </div>
+
+                <div class="offer-action-badge text-center mt-4 mt-md-0 z-2 flex-shrink-0">
+                    <div class="free-circle-badge mx-auto mb-3 shadow-lg">
+                        <span class="months-num">3</span>
+                        <span class="months-text">شهور مجاناً</span>
+                    </div>
+                    <a href="@StoreUrl" target="_blank" rel="noopener noreferrer" 
+                       @onclick='() => OnStoreDownloadClicked("free_offer")'
+                       class="btn btn-warning text-dark fw-bold rounded-pill px-4 py-2 shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>احجز عرضك الآن</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 4. قسم استعراض وتحميل رمز الـ QR (QR Showcase)        -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section class="py-5 bg-white">
+        <div class="container" style="max-width: 980px;">
+
+            <div class="text-center mb-5">
+                <span class="badge bg-secondary-subtle text-secondary px-3 py-2 rounded-pill fw-bold mb-2">
+                    الرمز التعريفي الرسمي
+                </span>
+                <h2 class="fw-bold mb-2 text-dark">رمز الـ QR الرسمي لطباعة البوسترات والترويج</h2>
+                <p class="text-muted fs-6 mx-auto" style="max-width: 650px;">
+                    امسح الرمز ضوئياً بهاتفك للانتقال لصفحة التنزيل مباشرة، أو حمّل الصورة بدقة فائقة لطباعتها على يافطة محلك أو كروت الدعاية وبوسترات الورش.
+                </p>
+            </div>
+
+            <div class="row g-4 justify-content-center align-items-center">
+
+                <!-- ── QR للمتجر ── -->
+                <div class="col-lg-5 col-md-6 text-center">
+                    <div class="qr-showcase-card p-4 rounded-4 shadow-sm border bg-light h-100 d-flex flex-column align-items-center justify-content-center">
+                        <div class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-bold mb-3">
+                            <i class="fa-brands fa-google-play me-1"></i> رمز تحميل تطبيق خدماوي
+                        </div>
+
+                        <!-- إطار الـ QR المحترف مع خط المسح -->
+                        <div class="qr-master-frame bg-white p-3 rounded-4 shadow position-relative mb-3">
+                            <div class="frame-corner c-top-left"></div>
+                            <div class="frame-corner c-top-right"></div>
+                            <div class="frame-corner c-bottom-left"></div>
+                            <div class="frame-corner c-bottom-right"></div>
+                            <div class="scan-laser-line"></div>
+                            <img src="images/khadamawy_qr_store.png" 
+                                 alt="QR Code تطبيق خدماوي" 
+                                 class="img-fluid rounded-3" 
+                                 style="max-width: 220px; height: auto;" />
+                        </div>
+
+                        <span class="small text-muted mb-3 d-block">جودة فائقة للطباعة (High Resolution)</span>
+
+                        <!-- أزرار الإجراءات -->
+                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100 no-print">
+                            <a href="images/khadamawy_qr_store.png" download="khadamawy_qr_store.png" 
+                               @onclick='() => OnQrDownloaded("store_qr")'
+                               class="btn btn-outline-primary rounded-pill px-3 py-2 btn-sm d-inline-flex align-items-center gap-2">
+                                <i class="fa-solid fa-download"></i>
+                                <span>تحميل الرمز (PNG)</span>
+                            </a>
+                            <button class="btn btn-outline-secondary rounded-pill px-3 py-2 btn-sm d-inline-flex align-items-center gap-2" @onclick="PrintPoster">
+                                <i class="fa-solid fa-print"></i>
+                                <span>طباعة</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── QR لصفحة الـ QR على الموقع ── -->
+                <div class="col-lg-5 col-md-6 text-center">
+                    <div class="qr-showcase-card p-4 rounded-4 shadow-sm border bg-light h-100 d-flex flex-column align-items-center justify-content-center">
+                        <div class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill fw-bold mb-3">
+                            <i class="fa-solid fa-qrcode me-1"></i> رمز صفحة الـ QR على الموقع
+                        </div>
+
+                        <div class="qr-master-frame bg-white p-3 rounded-4 shadow position-relative mb-3">
+                            <div class="frame-corner c-top-left"></div>
+                            <div class="frame-corner c-top-right"></div>
+                            <div class="frame-corner c-bottom-left"></div>
+                            <div class="frame-corner c-bottom-right"></div>
+                            <div class="scan-laser-line"></div>
+                            <img src="images/khadamawy_qr_web.png" 
+                                 alt="QR Code صفحة QR خدماوي" 
+                                 class="img-fluid rounded-3" 
+                                 style="max-width: 220px; height: auto;" />
+                        </div>
+
+                        <span class="small text-muted mb-3 d-block">يربط مباشرة بصفحة الـ QR الترويجية (/qr)</span>
+
+                        <div class="d-flex flex-wrap gap-2 justify-content-center w-100 no-print">
+                            <a href="images/khadamawy_qr_web.png" download="khadamawy_qr_web.png" 
+                               @onclick='() => OnQrDownloaded("web_qr")'
+                               class="btn btn-outline-primary rounded-pill px-3 py-2 btn-sm d-inline-flex align-items-center gap-2">
+                                <i class="fa-solid fa-download"></i>
+                                <span>تحميل الرمز (PNG)</span>
+                            </a>
+                            <button class="btn btn-outline-secondary rounded-pill px-3 py-2 btn-sm d-inline-flex align-items-center gap-2" @onclick="SharePageUrl">
+                                <i class="fa-solid fa-share-nodes"></i>
+                                <span>مشاركة الرابط</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 5. كيف يعمل خدماوي؟ (How It Works)                    -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section class="py-5 bg-light-subtle">
+        <div class="container" style="max-width: 980px;">
+
+            <div class="text-center mb-5">
+                <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill fw-bold mb-2">
+                    خطوات بسيطة وسريعة
+                </span>
+                <h2 class="fw-bold mb-2 text-dark">كيف يعمل تطبيق خدماوي؟</h2>
+                <p class="text-muted fs-6">سواء كنت صاحب مهارة تقدم خدماتك أو عميلاً تبحث عن فني، العملية في غاية السهولة:</p>
+            </div>
+
+            <!-- ألسنة التبديل بين مقدم الخدمة والعميل -->
+            <div class="d-flex justify-content-center mb-4 no-print">
+                <div class="btn-group p-1 bg-white rounded-pill shadow-sm border" role="group">
+                    <button type="button" class="btn rounded-pill px-4 py-2 fw-bold @(stepsTab == "provider" ? "btn-primary" : "btn-light")" 
+                            @onclick='() => stepsTab = "provider"'>
+                        <i class="fa-solid fa-briefcase me-1"></i> لمقدم الخدمة
+                    </button>
+                    <button type="button" class="btn rounded-pill px-4 py-2 fw-bold @(stepsTab == "client" ? "btn-primary" : "btn-light")" 
+                            @onclick='() => stepsTab = "client"'>
+                        <i class="fa-solid fa-user me-1"></i> للعميل
+                    </button>
+                </div>
+            </div>
+
+            @if (stepsTab == "provider")
+            {
+                <!-- خطوات مقدم الخدمة -->
+                <div class="row g-4 animate-fade-in">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">1</div>
+                            <div class="step-icon text-primary mb-3"><i class="fa-solid fa-download fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">تحميل التطبيق</h5>
+                            <p class="text-muted small mb-0">حمّل تطبيق خدماوي مجاناً من متجر Google Play على هاتفك.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">2</div>
+                            <div class="step-icon text-warning mb-3"><i class="fa-solid fa-user-plus fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">تسجيل الحساب وتفعيله</h5>
+                            <p class="text-muted small mb-0">أنشئ حسابك وسجل بيانات مهنتك ليتم تفعيل عرض الـ 3 شهور مجاناً فوراً.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">3</div>
+                            <div class="step-icon text-info mb-3"><i class="fa-solid fa-bullhorn fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">نشر أول خدمة وموقعك</h5>
+                            <p class="text-muted small mb-0">أضف تفاصيل خدمتك، صور أعمالك، وموقعك الجغرافي لتظهر لأهالي منطقتك.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">4</div>
+                            <div class="step-icon text-success mb-3"><i class="fa-solid fa-phone-volume fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">استقبال طلبات العملاء</h5>
+                            <p class="text-muted small mb-0">استقبل مكالمات ورسائل العملاء مباشرة واتفق على العمل دون وسيط أو عمولة.</p>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- خطوات العميل -->
+                <div class="row g-4 animate-fade-in">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">1</div>
+                            <div class="step-icon text-primary mb-3"><i class="fa-solid fa-mobile-screen fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">تحميل التطبيق</h5>
+                            <p class="text-muted small mb-0">حمّل تطبيق خدماوي من المتجر أو افتح المنصة من المتصفح في ثوانٍ.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">2</div>
+                            <div class="step-icon text-info mb-3"><i class="fa-solid fa-magnifying-glass fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">البحث عن الخدمة</h5>
+                            <p class="text-muted small mb-0">تصفح أقسام الصيانة، الحرف، المكاتب، والخدمات المختلفة بسهولة.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">3</div>
+                            <div class="step-icon text-warning mb-3"><i class="fa-solid fa-filter fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">الفلترة بالموقع والمدينة</h5>
+                            <p class="text-muted small mb-0">حدد موقعك في سرس الليان أو مدن المنوفية لرؤية أقرب الفنيين لموقعك.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="step-card bg-white p-4 rounded-4 shadow-sm text-center h-100 position-relative">
+                            <div class="step-badge-num">4</div>
+                            <div class="step-icon text-success mb-3"><i class="fa-solid fa-handshake fs-1"></i></div>
+                            <h5 class="fw-bold mb-2">التواصل والاتفاق المباشر</h5>
+                            <p class="text-muted small mb-0">تواصل هاتفياً أو عبر واتساب مع مقدم الخدمة فوراً دون أي تكاليف إضافية.</p>
+                        </div>
+                    </div>
+                </div>
+            }
+
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- 6. قنوات الدعم والتواصل المباشر (Contact & Support)   -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <section class="py-5 bg-white border-top">
+        <div class="container" style="max-width: 980px;">
+
+            <div class="text-center mb-5">
+                <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold mb-2">
+                    دعم متواصل لخدمتكم
+                </span>
+                <h2 class="fw-bold mb-2 text-dark">فريق الدعم الفني وإدارة المنصة في خدمتكم</h2>
+                <p class="text-muted fs-6">لديك أي استفسار أو ترغب في مساعدة للتسجيل وإضافة خدماتك؟ تواصل معنا عبر قنواتنا المباشرة:</p>
+            </div>
+
+            <div class="row g-4 justify-content-center">
+
+                <!-- 1. محادثة فورية WhatsApp -->
+                <div class="col-md-4">
+                    <a href="@WhatsAppSupportUrl" target="_blank" rel="noopener noreferrer" 
+                       @onclick='() => OnContactClicked("whatsapp")'
+                       class="contact-channel-card p-4 rounded-4 shadow-sm text-center d-block text-decoration-none border h-100">
+                        <div class="contact-icon bg-success text-white rounded-circle mx-auto mb-3 shadow">
+                            <i class="fa-brands fa-whatsapp fs-2"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-1">محادثة WhatsApp فورية</h5>
+                        <p class="text-muted small mb-3">تواصل معنا مباشرة عبر واتساب للرد الفوري على أسئلتك ومساعدتك.</p>
+                        <span class="btn btn-outline-success rounded-pill px-4 py-2 btn-sm fw-bold">
+                            ابدأ المحادثة الآن ←
+                        </span>
+                    </a>
+                </div>
+
+                <!-- 2. صفحة فيسبوك -->
+                <div class="col-md-4">
+                    <a href="@FacebookUrl" target="_blank" rel="noopener noreferrer" 
+                       @onclick='() => OnContactClicked("facebook")'
+                       class="contact-channel-card p-4 rounded-4 shadow-sm text-center d-block text-decoration-none border h-100">
+                        <div class="contact-icon bg-primary text-white rounded-circle mx-auto mb-3 shadow">
+                            <i class="fa-brands fa-facebook-f fs-2"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-1">صفحتنا على Facebook</h5>
+                        <p class="text-muted small mb-3">تابع أحدث الخدمات والعروض الحصرية وشارك في مجتمع خدماوي.</p>
+                        <span class="btn btn-outline-primary rounded-pill px-4 py-2 btn-sm fw-bold">
+                            متابعة الصفحة الرسمية ←
+                        </span>
+                    </a>
+                </div>
+
+                <!-- 3. الاتصال الهاتفي المباشر -->
+                <div class="col-md-4">
+                    <a href="tel:@SupportPhoneNumber" 
+                       @onclick='() => OnContactClicked("phone")'
+                       class="contact-channel-card p-4 rounded-4 shadow-sm text-center d-block text-decoration-none border h-100">
+                        <div class="contact-icon bg-warning text-dark rounded-circle mx-auto mb-3 shadow">
+                            <i class="fa-solid fa-phone fs-2"></i>
+                        </div>
+                        <h5 class="fw-bold text-dark mb-1">الاتصال الهاتفي المباشر</h5>
+                        <p class="text-muted small mb-3">خدمة العملاء والدعم الفني متاحة هاتفياً للإجابة على استفساراتكم.</p>
+                        <span class="btn btn-outline-dark rounded-pill px-4 py-2 btn-sm fw-bold font-monospace" dir="ltr">
+                            @SupportPhoneNumber
+                        </span>
+                    </a>
+                </div>
+
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- تذييل الصفحة البسيط                                    -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <footer class="py-4 text-center text-muted small bg-light border-top no-print">
+        <div class="container">
+            <p class="mb-1 fw-bold">© 2026 تطبيق ومنصة خدماوي - جميع الحقوق محفوظة</p>
+            <p class="mb-0 text-muted">سرس الليان • محافظة المنوفية • جمهورية مصر العربية</p>
+        </div>
+    </footer>
+
+    <!-- ── إشعار النسخ ── -->
+    @if (!string.IsNullOrEmpty(toastMessage))
+    {
+        <div class="floating-toast bg-dark text-white rounded-pill px-4 py-2 shadow-lg position-fixed bottom-0 start-50 translate-middle-x mb-4 d-flex align-items-center gap-2">
+            <i class="fa-solid fa-circle-check text-success"></i>
+            <span>@toastMessage</span>
+        </div>
+    }
+
+</div>
+
+<style>
+    .qr-landing-page {
+        font-family: inherit;
+        background-color: #f8fafc;
+        min-height: 100vh;
+    }
+
+    /* Hero Section */
+    .landing-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
+        padding-top: 4.5rem !important;
+        padding-bottom: 4.5rem !important;
+    }
+
+    .hero-bg-shapes .hero-shape {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.25;
+        pointer-events: none;
+    }
+    .shape-1 { width: 350px; height: 350px; background: #3b82f6; top: -50px; right: -50px; }
+    .shape-2 { width: 400px; height: 400px; background: #0284c7; bottom: -100px; left: -100px; }
+    .shape-3 { width: 250px; height: 250px; background: #f59e0b; top: 40%; left: 30%; }
+
+    .logo-wrapper {
+        width: 82px;
+        height: 82px;
+    }
+    .landing-logo {
+        height: 58px;
+        width: auto;
+        object-fit: contain;
+    }
+
+    .hero-title {
+        font-size: 2.3rem;
+        letter-spacing: -0.5px;
+        color: #ffffff !important;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    .highlight-text {
+        color: #fbbf24;
+        text-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+    }
+    .location-chip {
+        display: inline-flex;
+        align-items: center;
+        background: #ffffff;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1;
+        padding: 4px 14px;
+        border-radius: 20px;
+        font-weight: 800;
+        margin: 3px 5px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-google-play {
+        background: #0f172a;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-google-play:hover {
+        transform: translateY(-3px);
+        background: #000000;
+        color: #ffffff;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
+    }
+
+    /* Choice Cards */
+    .choice-card {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        cursor: pointer;
+        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .choice-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08) !important;
+    }
+    .choice-card.active {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15), 0 15px 30px rgba(37, 99, 235, 0.1) !important;
+    }
+    .choice-icon-wrap {
+        width: 60px;
+        height: 60px;
+    }
+    .offer-floating-badge {
+        position: absolute;
+        top: -12px;
+        left: 20px;
+        background: #f59e0b;
+        color: #ffffff;
+        padding: 5px 14px;
+        border-radius: 30px;
+        font-size: 0.8rem;
+    }
+    .choice-tag-badge {
+        position: absolute;
+        top: -12px;
+        left: 20px;
+        background: #0ea5e9;
+        color: #ffffff;
+        padding: 5px 14px;
+        border-radius: 30px;
+        font-size: 0.8rem;
+    }
+    .feature-bullets li {
+        margin-bottom: 8px;
+    }
+
+    /* Action Drawer */
+    .drawer-icon-circle {
+        width: 50px;
+        height: 50px;
+    }
+
+    /* 3 Months Offer Banner */
+    .bg-gradient-offer {
+        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #1d4ed8 100%);
+    }
+    .offer-banner-card {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(10px);
+    }
+    .free-circle-badge {
+        width: 90px;
+        height: 90px;
+        background: #fbbf24;
+        color: #0f172a;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+    }
+    .months-num { font-size: 2.2rem; line-height: 1; }
+    .months-text { font-size: 0.75rem; }
+
+    /* QR Showcase */
+    .qr-master-frame {
+        display: inline-block;
+        border: 2px dashed rgba(37, 99, 235, 0.35);
+        overflow: hidden;
+    }
+    .frame-corner {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        border: 3px solid #2563eb;
+    }
+    .c-top-left { top: 6px; left: 6px; border-right: none; border-bottom: none; border-radius: 6px 0 0 0; }
+    .c-top-right { top: 6px; right: 6px; border-left: none; border-bottom: none; border-radius: 0 6px 0 0; }
+    .c-bottom-left { bottom: 6px; left: 6px; border-right: none; border-top: none; border-radius: 0 0 0 6px; }
+    .c-bottom-right { bottom: 6px; right: 6px; border-left: none; border-top: none; border-radius: 0 0 6px 0; }
+
+    .scan-laser-line {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        right: 6px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #2563eb, transparent);
+        box-shadow: 0 0 12px #2563eb;
+        animation: laserScan 3s infinite ease-in-out;
+        z-index: 3;
+    }
+    @@keyframes laserScan {
+        0%, 100% { top: 6px; opacity: 0.2; }
+        50% { top: calc(100% - 8px); opacity: 1; }
+    }
+
+    /* Steps */
+    .step-card {
+        transition: transform 0.2s ease;
+    }
+    .step-card:hover {
+        transform: translateY(-4px);
+    }
+    .step-badge-num {
+        position: absolute;
+        top: -12px;
+        right: 15px;
+        width: 28px;
+        height: 28px;
+        background: #1e3a8a;
+        color: #ffffff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 0.85rem;
+    }
+
+    /* Contact channels */
+    .contact-channel-card {
+        background: #ffffff;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .contact-channel-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 25px rgba(0, 0, 0, 0.08) !important;
+    }
+    .contact-icon {
+        width: 64px;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .floating-toast {
+        z-index: 9999;
+        animation: fadeIn 0.2s ease;
+    }
+
+    @@keyframes fadeIn {
+        from { opacity: 0; transform: translate(-50%, 15px); }
+        to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    @@media print {
+        .no-print, header, footer, nav, .app-header-premium, .app-footer, .landing-hero, .hero-cta-group {
+            display: none !important;
+        }
+        .qr-landing-page {
+            background: #ffffff !important;
+            padding: 0 !important;
+        }
+        .qr-showcase-card {
+            border: 1px solid #000 !important;
+            box-shadow: none !important;
+            page-break-inside: avoid;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .hero-title { font-size: 1.8rem; }
+        .hero-subtitle { font-size: 1rem !important; }
+        .choice-card { margin-bottom: 1.5rem; }
+    }
+</style>
+
+@code {
+    private const string StoreUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy&pcampaignid=web_share";
+    private const string FacebookUrl = "https://www.facebook.com/khadamawy";
+    private const string SupportPhoneNumber = "01065016032";
+    private const string WhatsAppSupportUrl = "https://wa.me/201065016032?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D9%88%D8%AF%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D9%85%D9%86%D8%B5%D8%A9%20%D9%88%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%AE%D8%AF%D9%85%D8%A7%D9%88%D9%8A";
+
+    private string? selectedUserType;
+    private string stepsTab = "provider";
+    private string? toastMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("landingTracker.init");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LandingTracker Init Error]: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task SelectUserType(string type)
+    {
+        selectedUserType = type;
+        stepsTab = type; // Automatically sync steps tab
+        try
+        {
+            await JS.InvokeVoidAsync("landingTracker.trackUserType", type);
+        }
+        catch { }
+    }
+
+    private void CloseDrawer()
+    {
+        selectedUserType = null;
+    }
+
+    private async Task OnStoreDownloadClicked(string? source)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("landingTracker.trackStoreDownload", source ?? "general");
+        }
+        catch { }
+    }
+
+    private async Task OnQrDownloaded(string qrType)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("landingTracker.trackQrDownload", qrType);
+            ShowToast("تم بدء تنزيل رمز QR بدقة فائقة!");
+        }
+        catch { }
+    }
+
+    private async Task OnContactClicked(string channel)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("landingTracker.trackContact", channel);
+        }
+        catch { }
+    }
+
+    private async Task ContactWhatsAppSupport()
+    {
+        await OnContactClicked("whatsapp");
+        await JS.InvokeVoidAsync("open", WhatsAppSupportUrl, "_blank");
+    }
+
+    private async Task PrintPoster()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("window.print");
+        }
+        catch { }
+    }
+
+    private async Task SharePageUrl()
+    {
+        try
+        {
+            string shareTitle = "«لو عالشغل ناوي.. مفيش غير خدماوي!» - حمّل التطبيق الآن";
+            string shareUrl = Navigation.Uri;
+            await JS.InvokeVoidAsync("navigator.share", new { title = shareTitle, url = shareUrl });
+        }
+        catch
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("navigator.clipboard.writeText", Navigation.Uri);
+                ShowToast("تم نسخ رابط الصفحة للمشاركة بنجاح!");
+            }
+            catch { }
+        }
+    }
+
+    private void ShowToast(string msg)
+    {
+        toastMessage = msg;
+        StateHasChanged();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(2500);
+            toastMessage = null;
+            await InvokeAsync(StateHasChanged);
+        });
+    }
+}

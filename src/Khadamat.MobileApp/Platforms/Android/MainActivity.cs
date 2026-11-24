@@ -16,17 +16,23 @@ namespace Khadamat.MobileApp;
 [IntentFilter(new[] { "OPEN_APP", "com.nassar84.khadamawy.NOTIFICATION_OPEN" }, Categories = new[] { global::Android.Content.Intent.CategoryDefault })]
 public class MainActivity : MauiAppCompatActivity
 {
+    public static MainActivity? Instance { get; private set; }
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         try 
         {
             base.OnCreate(savedInstanceState);
+            Instance = this;
             
             // Force RTL Layout at the Activity level to ensure the Toolbar and Flyout respect the Right-to-Left flow.
             if (Window != null && Window.DecorView != null)
             {
                 Window.DecorView.LayoutDirection = Android.Views.LayoutDirection.Rtl;
             }
+
+            // Register modern Android gesture & hardware back button handler
+            OnBackPressedDispatcher.AddCallback(this, new KhadamatBackPressCallback(this));
 
             // Plugin.Fingerprint setup
             Plugin.Fingerprint.CrossFingerprint.SetCurrentActivityResolver(() => this);
@@ -39,6 +45,29 @@ public class MainActivity : MauiAppCompatActivity
             // Use native Android log in case Console.WriteLine is not attached
             Android.Util.Log.Error("MAUI_KHADAMAT", $"CRITICAL ERROR in OnCreate: {ex.Message}\n{ex.StackTrace}");
         }
+    }
+
+#pragma warning disable CA1422
+    public override void OnBackPressed()
+    {
+        if (Shell.Current != null && Shell.Current.SendBackButtonPressed())
+        {
+            return;
+        }
+        MoveTaskToBack(true);
+    }
+#pragma warning restore CA1422
+
+    public override bool OnKeyDown(Android.Views.Keycode keyCode, Android.Views.KeyEvent? e)
+    {
+        if (keyCode == Android.Views.Keycode.Back && e?.Action == Android.Views.KeyEventActions.Down)
+        {
+            if (Shell.Current != null && Shell.Current.SendBackButtonPressed())
+            {
+                return true;
+            }
+        }
+        return base.OnKeyDown(keyCode, e);
     }
 
     protected override void OnNewIntent(global::Android.Content.Intent? intent)
@@ -106,5 +135,27 @@ public class MainActivity : MauiAppCompatActivity
             Console.WriteLine($"[MainActivity] Notification tapped: '{tapData.Title}' (Route: '{tapData.Route}', FromReminder: {fromReminder}, FromPush: {tapData.FromPush})");
             Services.DeepLinkBridge.RaiseNotificationTapped(tapData);
         }
+    }
+}
+
+public class KhadamatBackPressCallback : AndroidX.Activity.OnBackPressedCallback
+{
+    private readonly MainActivity _activity;
+
+    public KhadamatBackPressCallback(MainActivity activity) : base(true)
+    {
+        _activity = activity;
+    }
+
+    public override void HandleOnBackPressed()
+    {
+        // 1. Give MAUI Shell and WebContainerPage the chance to navigate back
+        if (Shell.Current != null && Shell.Current.SendBackButtonPressed())
+        {
+            return; // Handled internally by MAUI / WebView
+        }
+
+        // 2. If completely unhandled by MAUI, minimize app (move task to back) cleanly
+        _activity.MoveTaskToBack(true);
     }
 }

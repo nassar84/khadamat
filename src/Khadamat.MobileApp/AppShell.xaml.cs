@@ -82,6 +82,31 @@ namespace Khadamat.MobileApp
             }
         }
 
+        protected override bool OnBackButtonPressed()
+        {
+            // 0. Close Flyout if open
+            if (FlyoutIsPresented)
+            {
+                FlyoutIsPresented = false;
+                return true;
+            }
+
+            // 1. Let the current active WebContainerPage handle internal WebView / Tab routing
+            if (CurrentPage is Views.WebContainerPage webPage)
+            {
+                return webPage.HandleBackButtonInternal();
+            }
+
+            // 2. Native MAUI Navigation Stack pop
+            if (Navigation.NavigationStack.Count > 1)
+            {
+                Navigation.PopAsync();
+                return true;
+            }
+
+            return base.OnBackButtonPressed();
+        }
+
         public async Task HandleDeepLink(string url)
         {
             try

@@ -1,0 +1,50 @@
+@implements IDisposable
+
+<span class="countdown-timer @(IsUrgent ? "urgent" : "")">
+    @FormattedTime
+</span>
+
+@code {
+    [Parameter, EditorRequired] public DateTime ExpiresAt { get; set; }
+
+    private System.Threading.Timer? _timer;
+    private TimeSpan _remaining;
+
+    protected override void OnInitialized()
+    {
+        CalculateRemaining();
+        _timer = new System.Threading.Timer(async _ =>
+        {
+            CalculateRemaining();
+            await InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    private void CalculateRemaining()
+    {
+        _remaining = ExpiresAt - DateTime.UtcNow;
+        if (_remaining < TimeSpan.Zero)
+            _remaining = TimeSpan.Zero;
+    }
+
+    private bool IsUrgent => _remaining > TimeSpan.Zero && _remaining.TotalHours < 2;
+
+    private string FormattedTime
+    {
+        get
+        {
+            if (_remaining <= TimeSpan.Zero)
+                return "انتهى العرض";
+
+            if (_remaining.TotalDays >= 1)
+                return $"{_remaining.Days} يوم {((int)_remaining.Hours):D2}:{_remaining.Minutes:D2}:{_remaining.Seconds:D2}";
+
+            return $"{((int)_remaining.Hours):D2}:{_remaining.Minutes:D2}:{_remaining.Seconds:D2}";
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

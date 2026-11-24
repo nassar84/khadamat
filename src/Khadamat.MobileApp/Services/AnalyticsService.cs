@@ -4,7 +4,7 @@ namespace Khadamat.MobileApp.Services;
 /// Firebase Analytics service for tracking user behaviour in Blazor pages.
 /// 
 /// Register as Singleton in MauiProgram.cs:
-///   builder.Services.AddSingleton<IAnalyticsService, AnalyticsService>();
+///   builder.Services.AddSingleton&lt;IAnalyticsService, AnalyticsService&gt;();
 ///
 /// Usage in Blazor:
 ///   @inject IAnalyticsService Analytics

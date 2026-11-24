@@ -102,7 +102,7 @@
 
         <!-- Action Buttons -->
         <div class="action-buttons p-3">
-            <button class="btn btn-primary btn-lg w-100 mb-2 rounded-pill" @onclick="CallProvider" disabled="@string.IsNullOrEmpty(service.Phone1)">
+            <button class="btn btn-primary btn-lg w-100 mb-2 rounded-pill" @onclick="CallProvider" disabled="@(string.IsNullOrEmpty(service.Phone1) && string.IsNullOrEmpty(service.Phone2))">
                 <i class="fa-solid fa-phone me-2"></i>
                 اتصل الآن
             </button>
@@ -241,9 +241,10 @@
 
     private async Task CallProvider()
     {
-        if (!string.IsNullOrEmpty(service?.Phone1))
+        var phone = !string.IsNullOrEmpty(service?.Phone1) ? service.Phone1 : service?.Phone2;
+        if (!string.IsNullOrEmpty(phone))
         {
-            await Phone.MakePhoneCallAsync(service.Phone1);
+            await Phone.MakePhoneCallAsync(phone);
         }
     }
 

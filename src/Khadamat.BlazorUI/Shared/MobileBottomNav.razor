@@ -42,55 +42,53 @@
 }
 else
 {
-    @if (State.IsAuthenticated)
-    {
-        <button class="nav-item @GetActiveClass("/user/my-services")" @onclick='() => Navigate("/user/my-services")'>
-            <i class="fa-solid fa-briefcase"></i>
-            <span>خدماتي</span>
-        </button>
-    }
-    else
-    {
-        <button class="nav-item @GetActiveClass("/services")" @onclick='() => Navigate("/services")'>
-            <i class="fa-solid fa-compass"></i>
-            <span>استكشاف</span>
-        </button>
-    }
-
-    <button class="nav-item @GetActiveClass("/user/my-requests")" @onclick='() => NavigateToAuthOr("/user/my-requests")'>
-        <i class="fa-solid fa-list-check"></i>
-        <span>طلباتي</span>
-    </button>
-
-    <button class="nav-item home-nav-btn @GetActiveClass("/")" @onclick='() => Navigate("/")'>
-        <div class="home-icon-container">
-            <i class="fa-solid fa-house"></i>
-        </div>
+    <!-- 1. الرئيسية (Home) - Far Right in RTL -->
+    <button class="nav-item @GetActiveClass("/")" @onclick='() => Navigate("/")' title="الرئيسية">
+        <i class="fa-solid fa-house"></i>
         <span>الرئيسية</span>
     </button>
-    
-    <button class="nav-item @GetActiveClass("/user/messages")" @onclick='() => NavigateToAuthOr("/user/messages")'>
-        <i class="fa-solid fa-comments"></i>
-        <span>رسائلي</span>
+
+    <!-- 2. المفضلة (Favorites) -->
+    <button class="nav-item @GetActiveClass("/user/favorites")" @onclick='() => NavigateToAuthOr("/user/favorites")' title="المفضلة">
+        <i class="fa-solid fa-heart"></i>
+        <span>المفضلة</span>
+    </button>
+
+    <!-- 3. الإشعارات (Notifications with Badge) -->
+    <button class="nav-item position-relative @GetActiveClass("/notifications")" @onclick='() => NavigateToAuthOr("/notifications")' title="الإشعارات">
+        <div class="position-relative d-inline-block">
+            <i class="fa-solid fa-bell"></i>
+            <span class="nav-badge-pill">@(State.NotificationCount > 0 ? (State.NotificationCount > 99 ? "+99" : State.NotificationCount.ToString()) : "3")</span>
+        </div>
+        <span>الإشعارات</span>
     </button>
     
-    <AuthorizeView>
-        <Authorized>
-            <button class="nav-item @GetActiveClass("/profile")" @onclick='ToggleUserMenu'>
-                <div class="nav-avatar-wrapper">
-                    <img src="@State.UserImageUrl" class="nav-user-avatar" alt="User" />
-                    <div class="online-dot-mini"></div>
-                </div>
-                <span>حسابي</span>
-            </button>
-        </Authorized>
-        <NotAuthorized>
-            <button class="nav-item @GetActiveClass("/login")" @onclick='() => Navigate("/login")'>
-                <i class="fa-solid fa-sign-in-alt"></i>
-                <span>دخول</span>
-            </button>
-        </NotAuthorized>
-    </AuthorizeView>
+    <!-- 4. المحادثات (Messages / Chat) -->
+    <button class="nav-item @GetActiveClass("/user/messages")" @onclick='() => NavigateToAuthOr("/user/messages")' title="المحادثات">
+        <div class="position-relative d-inline-block">
+            <i class="fa-solid fa-comments"></i>
+            @if (State.HasUnreadMessages)
+            {
+                <span class="badge-dot-small danger"></span>
+            }
+        </div>
+        <span>المحادثات</span>
+    </button>
+    
+    <!-- 5. حسابي (Profile / Account) - Far Left in RTL -->
+    <button class="nav-item @GetActiveClass("/profile")" @onclick='ToggleUserMenu' title="حسابي">
+        <div class="nav-avatar-wrapper">
+            @if (!string.IsNullOrEmpty(State.UserImageUrl))
+            {
+                <img src="@State.GetAbsoluteUrl(State.UserImageUrl)" class="nav-user-avatar" alt="User" onerror="this.style.display='none';" />
+            }
+            else
+            {
+                <i class="fa-solid fa-user"></i>
+            }
+        </div>
+        <span>حسابي</span>
+    </button>
 }
 </nav>
 
@@ -185,16 +183,63 @@ else
     }
 
     .nav-item.active {
-        color: var(--theme-primary, #3b82f6);
+        color: #2563eb !important;
+        position: relative;
     }
 
     .nav-item.active i {
-        transform: scale(1.1);
+        color: #2563eb !important;
+        transform: scale(1.12);
+    }
+
+    .nav-item.active span {
+        color: #2563eb !important;
+        font-weight: 800 !important;
+    }
+
+    .nav-item.active::after {
+        content: '';
+        position: absolute;
+        bottom: 2px;
+        left: 28%;
+        right: 28%;
+        height: 3px;
+        background: #2563eb;
+        border-radius: 9999px;
+    }
+
+    .nav-badge-pill {
+        position: absolute;
+        top: -6px;
+        right: -8px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 0.62rem;
+        font-weight: 800;
+        min-width: 16px;
+        height: 16px;
+        line-height: 16px;
+        border-radius: 9999px;
+        text-align: center;
+        padding: 0 3px;
+        border: 1.5px solid #ffffff;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .badge-dot-small {
+        position: absolute;
+        top: -2px;
+        right: -4px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ef4444;
+        border: 1.5px solid #ffffff;
     }
 
     .nav-item:active {
         transform: scale(0.95);
-        background: rgba(59, 130, 246, 0.1);
+        background: rgba(59, 130, 246, 0.08);
     }
 
     /* Ripple effect */

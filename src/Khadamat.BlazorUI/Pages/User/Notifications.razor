@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<div class="container py-4 py-md-5" style="max-width: 860px;" dir="rtl">
+<div class="container py-3 py-md-5" style="max-width: 860px; width: 100%; box-sizing: border-box; overflow-x: hidden;" dir="rtl">
     <!-- Header Section -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 text-end">
         <div>
@@ -137,7 +137,7 @@
         }
 
         <!-- Notifications Card List -->
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white notifications-card" style="max-width: 100%; width: 100%; box-sizing: border-box;">
             @if (isLoading)
             {
                 <div class="p-4">
@@ -160,7 +160,7 @@
             }
             else
             {
-                <div class="notification-list divide-y">
+                <div class="notification-list divide-y" style="max-width: 100%; box-sizing: border-box;">
                     @foreach (var n in filteredNotifications)
                     {
                         var typeStyle = GetTypeStyle(n.Type);
@@ -168,7 +168,7 @@
                         var isSwiping = swipingNotificationId == n.Id;
                         var currentOffset = isSwiping ? swipeOffset : 0;
 
-                        <div class="swipe-container position-relative overflow-hidden border-bottom @(isSelected ? "selected-row-border" : "")">
+                        <div class="swipe-container position-relative overflow-hidden border-bottom @(isSelected ? "selected-row-border" : "")" style="max-width: 100%; box-sizing: border-box;">
                             <!-- Background Underlayer for Swipe (Delete Action on Left and Right) -->
                             <div class="swipe-action-background d-flex justify-content-between align-items-center px-4 bg-danger text-white position-absolute top-0 bottom-0 start-0 end-0">
                                 <div class="d-flex align-items-center gap-1 fs-6 fw-bold">
@@ -182,8 +182,8 @@
                             </div>
 
                             <!-- Notification Foreground Row -->
-                            <div class="notification-row p-3 p-md-3.5 d-flex align-items-start gap-3 bg-white position-relative @(!n.IsRead ? "unread-bg" : "") @(isSelected ? "selected-bg" : "")"
-                                 style="transform: translateX(@(currentOffset)px); transition: @(isSwiping ? "none" : "transform 0.25s ease"); touch-action: pan-y;"
+                            <div class="notification-row p-2.5 p-md-3.5 d-flex align-items-start gap-2 gap-md-3 bg-white position-relative @(!n.IsRead ? "unread-bg" : "") @(isSelected ? "selected-bg" : "")"
+                                 style="transform: translateX(@(currentOffset)px); transition: @(isSwiping ? "none" : "transform 0.25s ease"); touch-action: pan-y; min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box;"
                                  @ontouchstart="(e) => HandleTouchStart(e, n)"
                                  @ontouchmove="(e) => HandleTouchMove(e, n)"
                                  @ontouchend="(e) => HandleTouchEnd(e, n)"
@@ -209,7 +209,7 @@
                                 <div class="notification-icon-wrap flex-shrink-0" style="background-color: @typeStyle.Bg; color: @typeStyle.Color;">
                                     @if ((n.Type?.ToLower() == "system" || n.Type?.ToLower() == "reminder" || string.IsNullOrEmpty(n.Type)) && !string.IsNullOrEmpty(State.AppLogo))
                                     {
-                                        <img src="@State.GetAbsoluteUrl(State.AppLogo)" alt="App Icon" style="width: 26px; height: 26px; object-fit: contain; border-radius: 6px;" />
+                                        <img src="@State.GetAbsoluteUrl(State.AppLogo)" alt="App Icon" style="width: 24px; height: 24px; object-fit: contain; border-radius: 6px;" />
                                     }
                                     else
                                     {
@@ -218,41 +218,41 @@
                                 </div>
 
                                 <!-- Content -->
-                                <div class="flex-grow-1 min-w-0">
-                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1 flex-wrap">
-                                        <div class="d-flex align-items-center gap-2 min-w-0 flex-shrink-1">
-                                            <h6 class="mb-0 fw-bold @(!n.IsRead ? "text-dark" : "text-secondary") text-truncate" style="max-width: 220px;">
+                                <div class="flex-grow-1 min-w-0" style="min-width: 0; overflow: hidden;">
+                                    <div class="d-flex justify-content-between align-items-start gap-1 mb-1" style="min-width: 0;">
+                                        <div class="d-flex align-items-center gap-1.5 flex-wrap" style="min-width: 0; flex: 1 1 auto;">
+                                            <h6 class="mb-0 fw-bold @(!n.IsRead ? "text-dark" : "text-secondary") text-truncate" style="min-width: 0; max-width: 100%; font-size: 0.92rem;">
                                                 @n.Title
                                             </h6>
                                             <span class="badge rounded-pill flex-shrink-0 px-2" style="font-size: 0.65rem; background-color: @typeStyle.Bg; color: @typeStyle.Color; font-weight: 700;">
                                                 @GetTypeLabel(n.Type)
                                             </span>
                                         </div>
-                                        <span class="text-muted smaller flex-shrink-0 ms-auto">
+                                        <span class="text-muted smaller flex-shrink-0 ms-1" style="white-space: nowrap; font-size: 0.72rem;">
                                             @FormatTimeAgo(n.CreatedAt)
                                         </span>
                                     </div>
-                                    <p class="mb-0 text-muted small text-break">
+                                    <p class="mb-0 text-muted small text-break" style="word-break: break-word; overflow-wrap: break-word; font-size: 0.82rem; line-height: 1.45;">
                                         @n.Message
                                     </p>
                                     @if (!string.IsNullOrWhiteSpace(n.ImageUrl))
                                     {
-                                        <div class="mt-2 rounded-3 overflow-hidden border" style="max-height: 140px; max-width: 280px;">
+                                        <div class="mt-2 rounded-3 overflow-hidden border" style="max-height: 140px; max-width: 100%;">
                                             <img src="@n.ImageUrl" alt="صورة التنبيه" style="width: 100%; max-height: 140px; object-fit: cover;" />
                                         </div>
                                     }
                                 </div>
 
                                 <!-- Unread Dot, Arrow & Single Delete -->
-                                <div class="d-flex align-items-center gap-2 flex-shrink-0 pt-1">
+                                <div class="d-flex align-items-center gap-1.5 flex-shrink-0 pt-1">
                                     @if (!n.IsRead)
                                     {
                                         <span class="unread-dot-badge" title="غير مقروء"></span>
                                     }
                                     @if (!isSelectionMode)
                                     {
-                                        <button type="button" class="btn btn-link text-muted p-0 opacity-40 hover-opacity-100 delete-btn-hover" 
-                                                @onclick:stopPropagation="true" @onclick="() => DeleteSingleNotification(n.Id)" title="حذف هذا التنبيه">
+                                        <button type="button" class="btn btn-link text-muted p-1 opacity-50 hover-opacity-100 delete-btn-hover" 
+                                                @onclick:stopPropagation="true" @onclick="() => DeleteSingleNotification(n.Id)" title="حذف هذا التنبيه" style="line-height: 1;">
                                             <i class="fa-solid fa-trash-can fs-7 text-danger"></i>
                                         </button>
                                     }
@@ -443,6 +443,34 @@
     .delete-btn-hover:hover {
         opacity: 1 !important;
         transform: scale(1.1);
+    }
+
+    .min-w-0 {
+        min-width: 0 !important;
+    }
+
+    .notifications-card,
+    .swipe-container,
+    .notification-row {
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    @@media (max-width: 576px) {
+        .container {
+            padding-left: 10px !important;
+            padding-right: 10px !important;
+        }
+        .notification-row {
+            padding: 10px 8px !important;
+            gap: 8px !important;
+        }
+        .notification-icon-wrap {
+            width: 36px !important;
+            height: 36px !important;
+            font-size: 0.95rem !important;
+            border-radius: 10px !important;
+        }
     }
 </style>
 

@@ -73,8 +73,15 @@ public class PostsController : ControllerBase
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
 
-        var commentUserIds = posts.SelectMany(p => p.Comments).Select(c => c.UserId).Distinct().ToList();
-        var commentUserDict = await _userService.GetUsersBasicInfoAsync(commentUserIds);
+        var commentUserIds = posts
+            .SelectMany(p => p.Comments)
+            .Where(c => !string.IsNullOrEmpty(c.UserId))
+            .Select(c => c.UserId)
+            .Distinct()
+            .ToList();
+        var commentUserDict = commentUserIds.Any()
+            ? await _userService.GetUsersBasicInfoAsync(commentUserIds)
+            : new Dictionary<string, (string Name, string Avatar)>();
 
         var postDtos = posts.Select(p => new PostDto
         {
@@ -86,13 +93,15 @@ public class PostsController : ControllerBase
             CommentsCount = p.Comments.Count,
             Comments = p.Comments.Select(c =>
             {
-                commentUserDict.TryGetValue(c.UserId, out var cUser);
+                var userName = (!string.IsNullOrEmpty(c.UserId) && commentUserDict.TryGetValue(c.UserId, out var cUser) && !string.IsNullOrEmpty(cUser.Name))
+                    ? cUser.Name
+                    : "مستخدم";
                 return new CommentDto
                 {
                     Id = c.Id,
                     Text = c.Text,
                     CreatedAt = c.CreatedAt,
-                    UserName = !string.IsNullOrEmpty(cUser.Name) ? cUser.Name : "مستخدم"
+                    UserName = userName
                 };
             }).OrderByDescending(c => c.CreatedAt).ToList()
         }).ToList();

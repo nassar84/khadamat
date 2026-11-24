@@ -20,6 +20,29 @@ public class ProvidersController : ControllerBase
         _context = context;
     }
 
+    [HttpGet("lookup")]
+    [Authorize]
+    public async Task<IActionResult> GetProvidersLookup()
+    {
+        var providers = await _context.ProviderProfiles
+            .Where(p => !p.IsDeleted)
+            .Include(p => p.City)
+            .OrderByDescending(p => p.BusinessName.Contains("إدارة خدماوي"))
+            .ThenBy(p => p.BusinessName)
+            .Select(p => new ProviderLookupDto
+            {
+                Id = p.Id,
+                UserId = p.UserId,
+                BusinessName = !string.IsNullOrWhiteSpace(p.BusinessName) ? p.BusinessName : "بدون اسم تجاري",
+                ContactNumber = p.ContactNumber,
+                CityName = p.City != null ? p.City.City_Name_AR : null,
+                Verified = p.Verified
+            })
+            .ToListAsync();
+
+        return Ok(ApiResponse<List<ProviderLookupDto>>.Succeed(providers));
+    }
+
     [HttpPost("apply")]
     [Authorize]
     public async Task<IActionResult> Apply([FromBody] ApplyProviderDto dto)

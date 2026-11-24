@@ -1,0 +1,253 @@
+@page "/provider/services/{ServiceId:int}/orders"
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@inject OrderApi OrderApi
+@inject NavigationManager Navigation
+@inject IFeedbackService Feedback
+@inject SoundService Sound
+
+<div class="container py-4 incoming-orders-container" style="max-width: 900px;">
+    <!-- Top Bar -->
+    <div class="d-flex align-items-center justify-content-between p-3 mb-4 glass-card rounded-4">
+        <div class="d-flex align-items-center gap-3">
+            <button class="btn btn-light btn-sm rounded-circle" @onclick='() => Navigation.NavigateTo("/provider/services")'>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <div>
+                <h4 class="mb-0 fw-bold">الطلبات الواردة للمنيو 📦</h4>
+                <small class="text-muted">متابعة وتحديث طلبات الزبائن لحظياً</small>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-warning rounded-pill" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{ServiceId}")'>
+                <i class="fa-solid fa-utensils me-1"></i>المنيو
+            </button>
+            <button class="btn btn-sm btn-primary rounded-pill px-3" @onclick="LoadOrders">
+                <i class="fa-solid fa-rotate-right me-1"></i>تحديث
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3">
+        <button class="btn btn-sm rounded-pill px-3 @(_selectedFilter == -1 ? "btn-dark" : "btn-light border")"
+                @onclick="() => _selectedFilter = -1">
+            الكل (@_orders.Count)
+        </button>
+        <button class="btn btn-sm rounded-pill px-3 @(_selectedFilter == 0 ? "btn-warning text-dark fw-bold" : "btn-light border")"
+                @onclick="() => _selectedFilter = 0">
+            ⏳ قيد الانتظار (@_orders.Count(o => o.Status == 0))
+        </button>
+        <button class="btn btn-sm rounded-pill px-3 @(_selectedFilter == 2 ? "btn-primary fw-bold" : "btn-light border")"
+                @onclick="() => _selectedFilter = 2">
+            👨‍🍳 جاري التجهيز (@_orders.Count(o => o.Status == 2))
+        </button>
+        <button class="btn btn-sm rounded-pill px-3 @(_selectedFilter == 3 ? "btn-info text-dark fw-bold" : "btn-light border")"
+                @onclick="() => _selectedFilter = 3">
+            🛵 خرج للتوصيل (@_orders.Count(o => o.Status == 3))
+        </button>
+        <button class="btn btn-sm rounded-pill px-3 @(_selectedFilter == 4 ? "btn-success fw-bold" : "btn-light border")"
+                @onclick="() => _selectedFilter = 4">
+            ✅ تم التسليم (@_orders.Count(o => o.Status == 4))
+        </button>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">جاري تحميل الطلبات الواردة...</p>
+        </div>
+    }
+    else if (!FilteredOrders.Any())
+    {
+        <div class="glass-card text-center p-5 rounded-4 my-4">
+            <div class="display-3 text-muted mb-3">📋</div>
+            <h5 class="fw-bold">لا توجد طلبات في هذا القسم</h5>
+            <p class="text-muted small">ستظهر هنا أي طلبات جديدة يقوم الزبائن بطلبها من قائمة المنتجات فوراً.</p>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var order in FilteredOrders)
+            {
+                <div class="glass-card p-3 rounded-4 shadow-sm border @(order.Status == 0 ? "border-warning border-2" : "border-light-subtle")">
+                    <!-- Top Details -->
+                    <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold fs-6 text-dark">طلب رقم #@order.Id</span>
+                                <span class="badge rounded-pill @order.StatusBadgeClass d-flex align-items-center gap-1 x-small px-2 py-1">
+                                    <i class="@order.StatusIcon"></i>
+                                    <span>@order.StatusArabic</span>
+                                </span>
+                            </div>
+                            <div class="small fw-bold text-dark d-flex align-items-center gap-2">
+                                <span><i class="fa-solid fa-user text-primary me-1"></i>@order.CustomerName</span>
+                                @if (!string.IsNullOrWhiteSpace(order.CustomerPhone))
+                                {
+                                    <span class="text-muted font-monospace">(@order.CustomerPhone)</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="text-end">
+                            <span class="fw-bold text-primary fs-5">@order.TotalAmount.ToString("N0") ج.م</span>
+                            <div class="text-muted xx-small">@order.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd hh:mm tt")</div>
+                        </div>
+                    </div>
+
+                    <!-- Customer Contact Quick Actions -->
+                    @if (!string.IsNullOrWhiteSpace(order.CustomerPhone))
+                    {
+                        var cleanPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(order.CustomerPhone);
+                        var waPhone = cleanPhone.StartsWith("01") ? "2" + cleanPhone : cleanPhone;
+                        <div class="d-flex gap-2 mb-2">
+                            <a href="tel:@cleanPhone" class="btn btn-xs btn-outline-primary rounded-pill px-2.5 py-1 x-small">
+                                <i class="fa-solid fa-phone me-1"></i>اتصال بالزبون
+                            </a>
+                            <a href="https://wa.me/@waPhone" target="_blank" class="btn btn-xs btn-outline-success rounded-pill px-2.5 py-1 x-small">
+                                <i class="fa-brands fa-whatsapp me-1"></i>واتساب
+                            </a>
+                        </div>
+                    }
+
+                    <!-- Items Table -->
+                    <div class="bg-light p-2.5 rounded-3 mb-2">
+                        <div class="fw-bold xx-small text-muted mb-1.5">تفاصيل الأصناف المطلوبة:</div>
+                        <div class="d-flex flex-column gap-1">
+                            @foreach (var item in order.Items)
+                            {
+                                <div class="d-flex justify-content-between align-items-center x-small">
+                                    <span class="text-dark">
+                                        • <span class="fw-bold">@item.ItemName</span> × @item.Quantity
+                                        @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                        {
+                                            <span class="badge bg-secondary-subtle text-dark ms-1">@item.Notes</span>
+                                        }
+                                    </span>
+                                    <span class="text-muted fw-bold">@item.SubTotal.ToString("N0") ج</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Delivery & Notes -->
+                    @if (!string.IsNullOrWhiteSpace(order.DeliveryAddress) || !string.IsNullOrWhiteSpace(order.Notes))
+                    {
+                        <div class="x-small text-muted mb-3 bg-white p-2 rounded-2 border">
+                            @if (!string.IsNullOrWhiteSpace(order.DeliveryAddress))
+                            {
+                                <div class="mb-1"><i class="fa-solid fa-location-dot me-1 text-danger"></i><strong>عنوان التوصيل:</strong> @order.DeliveryAddress</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(order.Notes))
+                            {
+                                <div><i class="fa-solid fa-note-sticky me-1 text-warning"></i><strong>ملاحظات العميل:</strong> @order.Notes</div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Status Change Stepper Buttons -->
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+                        <span class="x-small text-muted fw-bold">تحديث الحالة:</span>
+                        <div class="d-flex flex-wrap gap-1.5">
+                            @if (order.Status == 0) // Pending
+                            {
+                                <button class="btn btn-sm btn-primary rounded-pill px-3"
+                                        @onclick="() => UpdateStatus(order, 2)">
+                                    <i class="fa-solid fa-fire-burner me-1"></i>بدء التجهيز
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger rounded-pill px-2"
+                                        @onclick="() => UpdateStatus(order, 5)">
+                                    إلغاء
+                                </button>
+                            }
+                            else if (order.Status == 2) // Preparing
+                            {
+                                <button class="btn btn-sm btn-info text-dark rounded-pill px-3 fw-bold"
+                                        @onclick="() => UpdateStatus(order, 3)">
+                                    <i class="fa-solid fa-motorcycle me-1"></i>خرج للتوصيل
+                                </button>
+                                <button class="btn btn-sm btn-success rounded-pill px-3"
+                                        @onclick="() => UpdateStatus(order, 4)">
+                                    <i class="fa-solid fa-check me-1"></i>تم التسليم
+                                </button>
+                            }
+                            else if (order.Status == 3) // OutForDelivery
+                            {
+                                <button class="btn btn-sm btn-success rounded-pill px-3"
+                                        @onclick="() => UpdateStatus(order, 4)">
+                                    <i class="fa-solid fa-circle-check me-1"></i>تم التسليم للزبون
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="badge @order.StatusBadgeClass rounded-pill px-2 py-1">مكتمل</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int ServiceId { get; set; }
+
+    private bool _loading = true;
+    private int _selectedFilter = -1;
+    private List<OrderViewModel> _orders = new();
+
+    private IEnumerable<OrderViewModel> FilteredOrders => _selectedFilter == -1
+        ? _orders
+        : _orders.Where(o => o.Status == _selectedFilter);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        _loading = true;
+        try
+        {
+            _orders = await OrderApi.GetServiceOrdersAsync(ServiceId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading service orders: {ex.Message}");
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task UpdateStatus(OrderViewModel order, int newStatus)
+    {
+        var ok = await OrderApi.UpdateOrderStatusAsync(order.Id, newStatus);
+        if (ok)
+        {
+            order.Status = newStatus;
+            order.StatusArabic = newStatus switch
+            {
+                0 => "قيد الانتظار",
+                1 => "تم التأكيد",
+                2 => "جاري التجهيز",
+                3 => "خرج للتوصيل",
+                4 => "تم التسليم",
+                5 => "ملغي",
+                _ => "غير محدد"
+            };
+            Feedback.ShowSuccess("تم تحديث حالة الطلب وإرسال إشعار للزبون! ✅");
+            StateHasChanged();
+        }
+        else
+        {
+            Feedback.ShowError("تعذر تحديث حالة الطلب.");
+        }
+    }
+}

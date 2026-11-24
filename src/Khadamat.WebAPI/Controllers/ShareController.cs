@@ -234,11 +234,12 @@ public class ShareController : ControllerBase
         if (shortDesc.Length > 120) shortDesc = shortDesc[..117] + "...";
         var safeDesc = HttpUtility.HtmlEncode(shortDesc);
 
-        // App download URLs
-        var appStoreUrl = $"{baseUrl}/downloads/khadamat.apk";
+        // App download & official social URLs
+        var appStoreUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+        var fbPageUrl = "https://www.facebook.com/share/1bpy2Jh2NF/";
 
         // OG description — Must be PROMOTIONAL with app invitation and download link
-        var inviteText = $"📲 حمّل تطبيق ومنصة خدماوي مجاناً وتصفح آلاف الخدمات والمهنيين وتواصل مباشرة: {appStoreUrl}";
+        var inviteText = $"📲 حمّل تطبيق ومنصة خدماوي مجاناً وتصفح آلاف الخدمات والمهنيين وتواصل مباشرة: {appStoreUrl} | تابع صفحتنا على فيسبوك: {fbPageUrl}";
         var combined = $"🌟 {service.Title} | {location} — {inviteText}";
         if (combined.Length > 300) combined = combined[..297] + "...";
         var safeOgDesc = HttpUtility.HtmlEncode(combined);
@@ -615,7 +616,8 @@ public class ShareController : ControllerBase
         html.AppendLine("      <div class=\"promo-box\" style=\"background: linear-gradient(135deg, #1d6070 0%, #2a7f8f 60%, #f47c30 100%); color: white; padding: 16px; border-radius: 16px; margin-bottom: 18px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.15);\">");
         html.AppendLine("        <div style=\"font-weight: 800; font-size: 1.05rem; margin-bottom: 6px;\">📲 حمل تطبيق ومنصة خدماوي مجاناً</div>");
         html.AppendLine("        <div style=\"font-size: 0.85rem; margin-bottom: 12px; opacity: 0.95;\">سوق الخدمات والأعمال الأول في مصر — تصفح آلاف الخدمات القريبة منك وتواصل مباشرة مع مقدميها مجاناً!</div>");
-        html.AppendLine($"        <a href=\"{appStoreUrl}\" class=\"btn-promo btn-promo-app\" style=\"display: inline-block; background: white; color: #1d6070; font-weight: 800; padding: 9px 24px; border-radius: 25px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-size: 0.9rem;\">📲 تحميل تطبيق خدماوي (APK)</a>");
+        html.AppendLine($"        <a href=\"{appStoreUrl}\" target=\"_blank\" class=\"btn-promo btn-promo-app\" style=\"display: inline-block; background: white; color: #1d6070; font-weight: 800; padding: 9px 20px; border-radius: 25px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-size: 0.9rem; margin: 4px;\">📲 تحميل من Google Play</a>");
+        html.AppendLine($"        <a href=\"{fbPageUrl}\" target=\"_blank\" class=\"btn-promo\" style=\"display: inline-block; background: #1877f2; color: white; font-weight: 800; padding: 9px 20px; border-radius: 25px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-size: 0.9rem; margin: 4px;\">👍 تابع صفحتنا على فيسبوك</a>");
         html.AppendLine("      </div>");
 
         // Redirect Notice
@@ -700,7 +702,8 @@ public class ShareController : ControllerBase
         html.AppendLine("    <div class=\"promo-box\">");
         html.AppendLine("      <p class=\"promo-title\">📲 حمل تطبيق خدماوي مجاناً</p>");
         html.AppendLine("      <p class=\"promo-text\">منصة خدماوي هي سوق الخدمات والأعمال الأول في مصر. تصفح آلاف الخدمات والمنتجات القريبة منك، وتواصل مباشرة مع الحرفيين ومقدمي الخدمات بكل سهولة وأمان!</p>");
-        html.AppendLine($"        <a href=\"{appStoreUrl}\" class=\"btn-promo btn-promo-app\">📲 تحميل تطبيق خدماوي (APK)</a>");
+        html.AppendLine($"        <a href=\"{appStoreUrl}\" target=\"_blank\" class=\"btn-promo btn-promo-app\" style=\"margin-inline-end: 8px;\">📲 تحميل من Google Play</a>");
+        html.AppendLine($"        <a href=\"{fbPageUrl}\" target=\"_blank\" class=\"btn-promo\" style=\"background: #1877f2; color: white;\">👍 تابع صفحتنا على فيسبوك</a>");
         html.AppendLine("      </div>");
         html.AppendLine("    </div>");
 

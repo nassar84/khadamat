@@ -33,4 +33,5 @@ public record UpdateServiceCommand : IRequest<bool>
     
     // Set by Controller from Claims
     public string UserId { get; set; } = string.Empty;
+    public bool IsAdmin { get; set; }
 }

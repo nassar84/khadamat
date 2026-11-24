@@ -28,6 +28,7 @@ public class AppSettingsDto
     public string WelcomeMessage { get; set; } = string.Empty;
 
     // Sound Settings
+    public bool EnableAppSounds { get; set; } = true;
     public string OpenAppSound { get; set; } = string.Empty;
     public string FindServiceSound { get; set; } = string.Empty;
     public string OpenDetailsSound { get; set; } = string.Empty;
@@ -40,7 +41,7 @@ public class AppSettingsDto
     public int MaxServicesPerProvider { get; set; }
     public int MaxServiceImages { get; set; } = 3; // الحد الأقصى لصور الخدمة
     public bool EnableReviewAutoApproval { get; set; }
-    public bool EnableTesterTracking { get; set; } = true;
+    public bool EnableTesterTracking { get; set; } = false;
     public bool ShowContactNumbers { get; set; } = false;
     public bool RequireLoginToViewContactNumbers { get; set; } = true;
 
@@ -55,6 +56,11 @@ public class AppSettingsDto
     public string TwitterUrl { get; set; } = string.Empty;
     public string InstagramUrl { get; set; } = string.Empty;
 
+    // Facebook Page Auto-Post Settings
+    public bool FacebookAutoPostEnabled { get; set; } = true;
+    public string FacebookPageId { get; set; } = string.Empty;
+    public string FacebookPageAccessToken { get; set; } = string.Empty;
+
     // Legal
     public string TermsAndConditions { get; set; } = string.Empty;
     public string PrivacyPolicy { get; set; } = string.Empty;
@@ -64,6 +70,14 @@ public class AppSettingsDto
     public string AppShareText { get; set; } = string.Empty;
     public string AppStoreUrl { get; set; } = string.Empty;
     public string GooglePlayUrl { get; set; } = string.Empty;
+
+    // Mobile App Version Management & Force Update
+    public string MinSupportedMobileVersion { get; set; } = "1.0.0";
+    public int MinSupportedMobileBuild { get; set; } = 1;
+    public string LatestMobileVersion { get; set; } = "2.9.8";
+    public int LatestMobileBuild { get; set; } = 30;
+    public bool IsForceUpdateEnabled { get; set; } = false;
+    public string ForceUpdateMessage { get; set; } = "يتوفر إصدار جديد وهام من تطبيق خدماوي. يرجى التحديث للمتابعة واستخدام أحدث الميزات.";
 }
 
 public class UpdateAppSettingsRequest : AppSettingsDto

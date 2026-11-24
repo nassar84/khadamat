@@ -13,11 +13,11 @@ public class RegisterRequest
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "اسم المستخدم مطلوب")]
-    [RegularExpression(@"^[a-zA-Z0-9_\u0600-\u06FF]{3,20}$", ErrorMessage = "اسم المستخدم يجب أن يتكون من 3 إلى 20 حرف (أحرف عربية أو إنجليزية، أرقام، أو _) ولا يسمح بعلامة @")]
+    [RegularExpression(@"^[a-zA-Z0-9_\u0600-\u06FF]{3,20}$", ErrorMessage = "اسم المستخدم يجب أن يتكون من 3 إلى 20 حرف (أحرف عربية أو إنجليزية، أرقام مثل رقم الهاتف، أو _) ولا يسمح بعلامة @")]
     public string UserName
     {
         get => _userName;
-        set => _userName = value?.Trim() ?? string.Empty;
+        set => _userName = PhoneNumberHelper.NormalizeDigits(value?.Trim() ?? string.Empty);
     }
 
     [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
@@ -40,6 +40,13 @@ public class RegisterRequest
         set => _phoneNumber = PhoneNumberHelper.NormalizeDigits(value?.Trim() ?? string.Empty);
     }
 
+    private string? _whatsApp;
+    public string? WhatsApp
+    {
+        get => _whatsApp;
+        set => _whatsApp = !string.IsNullOrWhiteSpace(value) ? PhoneNumberHelper.NormalizeForWhatsApp(value) : null;
+    }
+
     [Required(ErrorMessage = "الرجاء اختيار المدينة")]
     [Range(1, int.MaxValue, ErrorMessage = "الرجاء اختيار المدينة")]
     public int CityId { get; set; }
@@ -52,7 +59,7 @@ public class LoginRequest
 {
     private string _userName = string.Empty;
 
-    [Required(ErrorMessage = "اسم المستخدم مطلوب")]
+    [Required(ErrorMessage = "اسم المستخدم أو رقم الهاتف مطلوب")]
     public string UserName
     {
         get => _userName;
@@ -130,6 +137,13 @@ public class UpdateProfileRequest
         set => _phoneNumber = PhoneNumberHelper.NormalizeDigits(value?.Trim() ?? string.Empty);
     }
 
+    private string? _whatsApp;
+    public string? WhatsApp
+    {
+        get => _whatsApp;
+        set => _whatsApp = !string.IsNullOrWhiteSpace(value) ? PhoneNumberHelper.NormalizeForWhatsApp(value) : null;
+    }
+
     [Required(ErrorMessage = "الرجاء اختيار المدينة")]
     [Range(1, int.MaxValue, ErrorMessage = "الرجاء اختيار المدينة")]
     public int CityId { get; set; }
@@ -162,9 +176,8 @@ public class CreateUserDto
     [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
     public string Email { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "كلمة المرور مطلوبة")]
     [MinLength(6, ErrorMessage = "كلمة المرور يجب أن لا تقل عن 6 أحرف")]
-    public string Password { get; set; } = string.Empty;
+    public string? Password { get; set; } = "Khadamat123";
 
     public string? UserName { get; set; }
     public string? PhoneNumber { get; set; }

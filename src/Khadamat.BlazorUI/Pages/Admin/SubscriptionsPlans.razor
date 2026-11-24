@@ -113,19 +113,21 @@
 
                 <!-- Global & Bulk Control Actions -->
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <button class="btn btn-outline-primary rounded-pill btn-sm px-3"
-                            @onclick='() => OpenExtendModal(isAll: true)'>
-                        <i class="fa-solid fa-clock-rotate-left me-1"></i> تمديد للجميع (+90 يوم)
+                    <button class="btn btn-primary rounded-pill btn-sm px-3 shadow-sm"
+                            @onclick='() => OpenExtendModal("all")'>
+                        <i class="fa-solid fa-clock-rotate-left me-1"></i> تمديد الاشتراكات
                     </button>
 
                     @if (selectedProviderIds.Any())
                     {
                         <div class="vr mx-1 d-none d-md-block"></div>
-                        <span class="badge bg-primary rounded-pill px-3 py-2 small">محدد: @selectedProviderIds.Count</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 small fw-bold">
+                            <i class="fa-solid fa-check-double me-1"></i> محدد: @selectedProviderIds.Count
+                        </span>
 
-                        <button class="btn btn-primary rounded-pill btn-sm px-3"
-                                @onclick='() => OpenExtendModal(isAll: false)'>
-                            <i class="fa-solid fa-calendar-plus me-1"></i> تمديد للمحددين
+                        <button class="btn btn-outline-primary rounded-pill btn-sm px-3"
+                                @onclick='() => OpenExtendModal("selected")'>
+                            <i class="fa-solid fa-calendar-plus me-1"></i> تمديد للمحددين (@selectedProviderIds.Count)
                         </button>
 
                         <button class="btn btn-outline-danger rounded-pill btn-sm px-3"
@@ -136,6 +138,12 @@
                         <button class="btn btn-outline-success rounded-pill btn-sm px-3"
                                 @onclick="() => ToggleSelectedStatus(true)">
                             <i class="fa-solid fa-check me-1"></i> تفعيل المحددين
+                        </button>
+
+                        <button class="btn btn-light rounded-pill btn-sm px-2 text-muted border"
+                                title="إلغاء التحديد"
+                                @onclick="() => selectedProviderIds.Clear()">
+                            <i class="fa-solid fa-xmark"></i>
                         </button>
                     }
                 </div>
@@ -212,13 +220,28 @@
                                         <div class="x-small text-muted font-monospace">@p.PhoneNumber</div>
                                     </td>
                                     <td>
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3">
-                                            <i class="fa-solid fa-crown text-warning me-1"></i> @p.PlanName
-                                        </span>
+                                        @if (p.IsGovernment)
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3">
+                                                <i class="fa-solid fa-landmark me-1"></i> دليل حكومي (دائم)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3">
+                                                <i class="fa-solid fa-crown text-warning me-1"></i> @p.PlanName
+                                            </span>
+                                        }
                                         <div class="x-small text-muted mt-1">@p.ServicesCount خدمة</div>
                                     </td>
                                     <td>
-                                        @if (p.StartDate.HasValue && p.EndDate.HasValue)
+                                        @if (p.IsGovernment)
+                                        {
+                                            <span class="badge bg-light text-muted border rounded-pill px-2 py-1 x-small">
+                                                <i class="fa-solid fa-infinity me-1 text-primary"></i> غير محدد (دائم)
+                                            </span>
+                                        }
+                                        else if (p.StartDate.HasValue && p.EndDate.HasValue)
                                         {
                                             <div class="x-small font-monospace text-dark">@p.StartDate.Value.ToString("yyyy/MM/dd")</div>
                                             <div class="x-small font-monospace text-muted">إلى @p.EndDate.Value.ToString("yyyy/MM/dd")</div>
@@ -229,7 +252,13 @@
                                         }
                                     </td>
                                     <td>
-                                        @if (p.EndDate.HasValue)
+                                        @if (p.IsGovernment)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                                                <i class="fa-solid fa-shield-halved me-1"></i> معفى من الاشتراكات
+                                            </span>
+                                        }
+                                        else if (p.EndDate.HasValue)
                                         {
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="fw-bold small @(p.DaysRemainingCount > 7 ? "text-success" : (p.DaysRemainingCount > 0 ? "text-warning" : "text-danger"))">
@@ -247,7 +276,13 @@
                                         }
                                     </td>
                                     <td>
-                                        @if (p.IsActive && !p.IsExpired)
+                                        @if (p.IsGovernment)
+                                        {
+                                            <span class="badge bg-success rounded-pill px-2 py-1">
+                                                <i class="fa-solid fa-check me-1"></i> دائم ومتاح
+                                            </span>
+                                        }
+                                        else if (p.IsActive && !p.IsExpired)
                                         {
                                             <span class="badge bg-success rounded-pill px-2 py-1">نشط</span>
                                         }
@@ -262,10 +297,10 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="btn-group">
-                                            <button class="btn btn-light btn-sm rounded-pill px-2"
-                                                    title="تمديد 3 أشهر سريعة"
-                                                    @onclick="() => QuickExtendProvider(p.ProviderId, 90)">
-                                                <i class="fa-solid fa-plus text-primary"></i> 90يوم
+                                            <button class="btn btn-light btn-sm rounded-pill px-2 border"
+                                                    title="تمديد الاشتراك (تحديد أي مدة)"
+                                                    @onclick='() => OpenExtendModal("single", p.ProviderId, p.BusinessName)'>
+                                                <i class="fa-solid fa-clock-rotate-left text-primary me-1"></i> تمديد
                                             </button>
                                             <button class="btn btn-light btn-sm rounded-circle ms-1"
                                                     title="@(p.IsActive ? "إيقاف الاشتراك" : "تفعيل الاشتراك")"
@@ -314,7 +349,11 @@
                                 </div>
                             </div>
 
-                            @if (p.IsActive && !p.IsExpired)
+                            @if (p.IsGovernment)
+                            {
+                                <span class="badge bg-success rounded-pill px-2 py-1">دائم ومتاح</span>
+                            }
+                            else if (p.IsActive && !p.IsExpired)
                             {
                                 <span class="badge bg-success rounded-pill px-2 py-1">نشط</span>
                             }
@@ -331,24 +370,36 @@
                         <!-- Subscription info box -->
                         <div class="bg-light p-2 rounded-3 mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge bg-primary-subtle text-primary rounded-pill">
-                                    <i class="fa-solid fa-crown text-warning me-1"></i> @p.PlanName
-                                </span>
-                                <span class="x-small fw-bold @(p.DaysRemainingCount > 7 ? "text-success" : (p.DaysRemainingCount > 0 ? "text-warning" : "text-danger"))">
-                                    @(p.DaysRemainingCount > 0 ? $"متبقي {p.DaysRemainingCount} يوم" : "اشتراك منتهي")
-                                </span>
+                                @if (p.IsGovernment)
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary rounded-pill">
+                                        <i class="fa-solid fa-landmark me-1"></i> دليل حكومي (دائم)
+                                    </span>
+                                    <span class="badge bg-success-subtle text-success rounded-pill x-small">
+                                        <i class="fa-solid fa-shield-halved me-1"></i> بدون اشتراك
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary-subtle text-primary rounded-pill">
+                                        <i class="fa-solid fa-crown text-warning me-1"></i> @p.PlanName
+                                    </span>
+                                    <span class="x-small fw-bold @(p.DaysRemainingCount > 7 ? "text-success" : (p.DaysRemainingCount > 0 ? "text-warning" : "text-danger"))">
+                                        @(p.DaysRemainingCount > 0 ? $"متبقي {p.DaysRemainingCount} يوم" : "اشتراك منتهي")
+                                    </span>
+                                }
                             </div>
                             <div class="d-flex justify-content-between x-small text-muted mt-2">
-                                <span>البداية: @(p.StartDate?.ToString("yyyy/MM/dd") ?? "-")</span>
-                                <span>النهاية: @(p.EndDate?.ToString("yyyy/MM/dd") ?? "-")</span>
+                                <span>البداية: @(p.IsGovernment ? "دائم" : (p.StartDate?.ToString("yyyy/MM/dd") ?? "-"))</span>
+                                <span>النهاية: @(p.IsGovernment ? "مفتوح" : (p.EndDate?.ToString("yyyy/MM/dd") ?? "-"))</span>
                             </div>
                         </div>
 
                         <!-- Mobile Action Buttons -->
                         <div class="d-flex gap-2">
                             <button class="btn btn-outline-primary btn-sm rounded-pill flex-grow-1"
-                                    @onclick="() => QuickExtendProvider(p.ProviderId, 90)">
-                                <i class="fa-solid fa-plus me-1"></i> تمديد 90 يوم
+                                    @onclick='() => OpenExtendModal("single", p.ProviderId, p.BusinessName)'>
+                                <i class="fa-solid fa-clock-rotate-left me-1"></i> تمديد الاشتراك
                             </button>
                             <button class="btn btn-light btn-sm rounded-pill flex-grow-1"
                                     @onclick="() => ToggleSingleProviderStatus(p.ProviderId, !p.IsActive)">
@@ -453,63 +504,169 @@
 </div>
 
 <!-- ══════════════════════════════════════════════════════════════════════ -->
-<!-- MODAL: EXTEND SUBSCRIPTION (All / Selected / Single)                  -->
+<!-- MODAL: EXTEND SUBSCRIPTION (All / Selected / Expired / Single)         -->
 <!-- ══════════════════════════════════════════════════════════════════════ -->
 @if (showExtendModal)
 {
     <div class="modal-overlay" @onclick="() => showExtendModal = false">
-        <div class="modal-card glass-card p-4 rounded-4 animate-pop" @onclick:stopPropagation>
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h5 class="fw-bold mb-0">
-                    <i class="fa-solid fa-calendar-plus text-primary me-2"></i>
-                    @(extendIsAll ? "تمديد لجميع مقدمي الخدمات" : $"تمديد لـ ({selectedProviderIds.Count}) مقدم خدمة محدد")
+        <div class="modal-card glass-card p-4 rounded-4 animate-pop" style="max-width: 580px; width: 95%;" @onclick:stopPropagation>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 text-dark">
+                    <i class="fa-solid fa-clock-rotate-left text-primary me-2"></i> تمديد الاشتراكات
                 </h5>
                 <button class="btn-close" @onclick="() => showExtendModal = false"></button>
             </div>
 
-            <p class="text-muted small mb-3">
-                @(extendIsAll 
-                    ? "سيتم إضافة المدة المختارة لتاريخ نهاية الاشتراك الحالي لكافة مقدمي الخدمات المسجلين على المنصة." 
-                    : "سيتم تمديد اشتراك الحسابات المحددة بالمدة التالية.")
-            </p>
-
+            <!-- 1. Target Scope Selection -->
             <div class="mb-3">
-                <label class="form-label small fw-bold">اختر مدة التمديد:</label>
+                <label class="form-label small fw-bold text-muted mb-2">
+                    <i class="fa-solid fa-users me-1 text-primary"></i> حدد الفئة المستهدفة بالتمديد:
+                </label>
+                <div class="d-flex flex-column gap-2">
+                    @if (extendScope == "single" && extendSingleProviderId.HasValue)
+                    {
+                        <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge bg-primary rounded-pill me-2">مقدم خدمة محدد</span>
+                                <strong class="text-dark">@extendSingleProviderName</strong>
+                            </div>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill" @onclick='() => { extendScope = "all"; extendSingleProviderId = null; }'>
+                                تغيير للجميع
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 border cursor-pointer @(extendScope == "all" ? "border-primary bg-primary-subtle text-primary fw-bold" : "bg-light text-dark")"
+                                     @onclick='() => extendScope = "all"'>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="scope" id="scopeAll" checked="@(extendScope == "all")" />
+                                        <label class="form-check-label small cursor-pointer" for="scopeAll">
+                                            👥 للجميع (@providers.Count)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 border cursor-pointer @(extendScope == "selected" ? "border-primary bg-primary-subtle text-primary fw-bold" : "bg-light text-dark") @(selectedProviderIds.Any() ? "" : "opacity-50")"
+                                     @onclick='() => { if(selectedProviderIds.Any()) extendScope = "selected"; }'>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="scope" id="scopeSelected" checked="@(extendScope == "selected")" disabled="@(!selectedProviderIds.Any())" />
+                                        <label class="form-check-label small cursor-pointer" for="scopeSelected">
+                                            🎯 المحددين (@selectedProviderIds.Count)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 border cursor-pointer @(extendScope == "expired" ? "border-primary bg-primary-subtle text-primary fw-bold" : "bg-light text-dark")"
+                                     @onclick='() => extendScope = "expired"'>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="scope" id="scopeExpired" checked="@(extendScope == "expired")" />
+                                        <label class="form-check-label small cursor-pointer" for="scopeExpired">
+                                            ⏳ المنتهية فقط (@providers.Count(p => p.IsExpired))
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 rounded-3 border cursor-pointer @(extendScope == "expiring_soon" ? "border-primary bg-primary-subtle text-primary fw-bold" : "bg-light text-dark")"
+                                     @onclick='() => extendScope = "expiring_soon"'>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="radio" name="scope" id="scopeSoon" checked="@(extendScope == "expiring_soon")" />
+                                        <label class="form-check-label small cursor-pointer" for="scopeSoon">
+                                            ⚠️ تنتهي قريباً (@providers.Count(p => !p.IsExpired && p.DaysRemainingCount <= 7))
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- 2. Flexible Days Selection -->
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted mb-2">
+                    <i class="fa-solid fa-calendar-day me-1 text-primary"></i> مدة التمديد السريعة:
+                </label>
                 <div class="row g-2">
                     <div class="col-4">
-                        <button class="btn w-100 rounded-4 py-2 @(extendDays == 30 ? "btn-primary" : "btn-light border")"
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 15 ? "btn-primary shadow-sm" : "btn-light border")"
+                                @onclick="() => extendDays = 15">
+                            15 يوم (نصف شهر)
+                        </button>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 30 ? "btn-primary shadow-sm" : "btn-light border")"
                                 @onclick="() => extendDays = 30">
                             30 يوم (شهر)
                         </button>
                     </div>
                     <div class="col-4">
-                        <button class="btn w-100 rounded-4 py-2 @(extendDays == 90 ? "btn-primary" : "btn-light border")"
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 60 ? "btn-primary shadow-sm" : "btn-light border")"
+                                @onclick="() => extendDays = 60">
+                            60 يوم (شهران)
+                        </button>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 90 ? "btn-primary shadow-sm" : "btn-light border")"
                                 @onclick="() => extendDays = 90">
                             90 يوم (3 أشهر)
                         </button>
                     </div>
                     <div class="col-4">
-                        <button class="btn w-100 rounded-4 py-2 @(extendDays == 180 ? "btn-primary" : "btn-light border")"
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 180 ? "btn-primary shadow-sm" : "btn-light border")"
                                 @onclick="() => extendDays = 180">
                             180 يوم (6 أشهر)
+                        </button>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn w-100 rounded-3 py-2 small @(extendDays == 365 ? "btn-primary shadow-sm" : "btn-light border")"
+                                @onclick="() => extendDays = 365">
+                            365 يوم (سنة كاملة)
                         </button>
                     </div>
                 </div>
             </div>
 
-            <div class="mb-4">
-                <label class="form-label small fw-bold">أو أدخل عدد الأيام يدوياً:</label>
-                <input type="number" class="form-control premium-input" min="1" max="3650" @bind="extendDays" />
+            <!-- 3. Custom Days Input -->
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted mb-1">
+                    أو حدد عدد الأيام بدقة (أي مدة تختارها):
+                </label>
+                <div class="input-group">
+                    <button class="btn btn-outline-secondary px-3" type="button" @onclick="() => { if(extendDays > 1) extendDays--; }">
+                        <i class="fa-solid fa-minus"></i>
+                    </button>
+                    <input type="number" class="form-control text-center fw-bold fs-5" min="1" max="3650" @bind="extendDays" @bind:event="oninput" />
+                    <button class="btn btn-outline-secondary px-3" type="button" @onclick="() => extendDays++">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                    <span class="input-group-text bg-light fw-bold text-muted">يوماً</span>
+                </div>
             </div>
 
+            <!-- Summary Alert -->
+            <div class="alert alert-info border-0 rounded-3 py-2 px-3 small d-flex align-items-center mb-4">
+                <i class="fa-solid fa-circle-info fs-5 me-2 text-info"></i>
+                <div>
+                    سيتم تمديد اشتراك <strong>@GetExtendTargetSummary()</strong> بمقدار <strong>@extendDays يوماً</strong>
+                    @GetDaysHumanReadable(extendDays).
+                </div>
+            </div>
+
+            <!-- Footer Buttons -->
             <div class="d-flex gap-2 justify-content-end">
                 <button class="btn btn-light rounded-pill px-4" @onclick="() => showExtendModal = false">إلغاء</button>
-                <button class="btn btn-primary-premium rounded-pill px-4" @onclick="ExecuteExtend" disabled="@isExecutingAction">
+                <button class="btn btn-primary rounded-pill px-4 shadow-sm" @onclick="ExecuteExtend" disabled="@(isExecutingAction || extendDays <= 0)">
                     @if (isExecutingAction)
                     {
                         <span class="spinner-border spinner-border-sm me-2"></span>
                     }
-                    <span>تأكيد التمديد</span>
+                    <span>تأكيد التمديد (+@extendDays يوم)</span>
                 </button>
             </div>
         </div>
@@ -725,8 +882,10 @@
 
     // Modals & Actions
     private bool showExtendModal = false;
-    private bool extendIsAll = false;
-    private int extendDays = 90;
+    private string extendScope = "all"; // "all", "selected", "expired", "expiring_soon", "single"
+    private int? extendSingleProviderId = null;
+    private string? extendSingleProviderName = null;
+    private int extendDays = 30;
 
     private bool showAssignModal = false;
     private AdminProviderSubscriptionDto? selectedProviderForPlan;
@@ -852,24 +1011,111 @@
             selectedProviderIds.Add(providerId);
     }
 
-    // ── Extend Actions (All / Selected / Single) ────────────────────────
+    // ── Extend Actions (All / Selected / Single / Filtered) ──────────────
 
-    private void OpenExtendModal(bool isAll)
+    private void OpenExtendModal(string scope = "all", int? singleProviderId = null, string? singleProviderName = null)
     {
-        extendIsAll = isAll;
-        extendDays = 90;
+        extendScope = scope;
+        extendSingleProviderId = singleProviderId;
+        extendSingleProviderName = singleProviderName;
+
+        if (scope == "selected" && !selectedProviderIds.Any())
+        {
+            extendScope = "all";
+        }
+
+        if (extendDays <= 0) extendDays = 30;
         showExtendModal = true;
+    }
+
+    private string GetExtendTargetSummary()
+    {
+        if (extendScope == "single" && !string.IsNullOrWhiteSpace(extendSingleProviderName))
+            return $"({extendSingleProviderName})";
+        if (extendScope == "selected")
+            return $"({selectedProviderIds.Count} مقدم خدمة محدد)";
+        if (extendScope == "expired")
+            return $"({providers.Count(p => p.IsExpired)} مقدم خدمة منتهي اشتراكه)";
+        if (extendScope == "expiring_soon")
+            return $"({providers.Count(p => !p.IsExpired && p.DaysRemainingCount <= 7)} مقدم خدمة ينتهي قريباً)";
+        return $"جميع مقدمي الخدمات ({providers.Count} حساب)";
+    }
+
+    private string GetDaysHumanReadable(int days)
+    {
+        if (days <= 0) return "";
+        if (days == 30) return " (شهر تقريباً)";
+        if (days == 60) return " (شهران)";
+        if (days == 90) return " (3 أشهر)";
+        if (days == 180) return " (6 أشهر)";
+        if (days == 365) return " (سنة كاملة)";
+        if (days >= 30)
+        {
+            var months = days / 30;
+            var remDays = days % 30;
+            if (remDays == 0) return $" ({months} أشهر)";
+            return $" (حوالي {months} شهر و {remDays} يوم)";
+        }
+        return "";
     }
 
     private async Task ExecuteExtend()
     {
+        if (extendDays <= 0)
+        {
+            ShowFeedback("يرجى إدخال عدد أيام أكبر من الصفر", false);
+            return;
+        }
+
         isExecutingAction = true;
         try
         {
+            List<int> targetIds = new();
+            bool isAll = false;
+
+            if (extendScope == "all")
+            {
+                isAll = true;
+            }
+            else if (extendScope == "selected")
+            {
+                targetIds = selectedProviderIds.ToList();
+                if (!targetIds.Any())
+                {
+                    ShowFeedback("لم يتم تحديد أي مقدم خدمة في القائمة", false);
+                    isExecutingAction = false;
+                    return;
+                }
+            }
+            else if (extendScope == "expired")
+            {
+                targetIds = providers.Where(p => p.IsExpired).Select(p => p.ProviderId).ToList();
+                if (!targetIds.Any())
+                {
+                    ShowFeedback("لا يوجد مقدمو خدمات باشتراكات منتهية حالياً", false);
+                    isExecutingAction = false;
+                    return;
+                }
+            }
+            else if (extendScope == "expiring_soon")
+            {
+                targetIds = providers.Where(p => !p.IsExpired && p.DaysRemainingCount <= 7).Select(p => p.ProviderId).ToList();
+                if (!targetIds.Any())
+                {
+                    ShowFeedback("لا توجد اشتراكات تنتهي قريباً (خلال 7 أيام)", false);
+                    isExecutingAction = false;
+                    return;
+                }
+            }
+            else if (extendScope == "single" && extendSingleProviderId.HasValue)
+            {
+                targetIds = new List<int> { extendSingleProviderId.Value };
+            }
+
             var req = new ExtendSubscriptionsRequest
             {
-                All = extendIsAll,
-                ProviderIds = extendIsAll ? new List<int>() : selectedProviderIds.ToList(),
+                All = isAll,
+                ProviderIds = targetIds,
                 DaysToAdd = extendDays
             };
 
@@ -879,7 +1125,7 @@
                 showExtendModal = false;
                 selectedProviderIds.Clear();
                 await LoadProviders();
-                ShowFeedback(res.Message ?? "تم تمديد الاشتراكات بنجاح", true);
+                ShowFeedback(res.Message ?? $"تم تمديد الاشتراكات بنجاح بمقدار {extendDays} يوماً", true);
             }
             else
             {

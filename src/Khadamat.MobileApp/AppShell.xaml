@@ -8,6 +8,7 @@
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
     x:DataType="viewModels:ShellViewModel"
     Title="{Binding AppName}"
+    Shell.NavBarIsVisible="True"
     FlyoutBackgroundColor="#ffffff"
     FlyoutBehavior="Flyout"
     FlowDirection="RightToLeft">
@@ -63,38 +64,38 @@
         </DataTemplate>
     </Shell.MenuItemTemplate>
 
+
+
     <Shell.TitleView>
-        <Grid Padding="10,0" VerticalOptions="Fill" FlowDirection="RightToLeft">
+        <Grid VerticalOptions="Fill" HorizontalOptions="FillAndExpand" FlowDirection="RightToLeft">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
             
-            <HorizontalStackLayout Grid.Column="0" HorizontalOptions="Start" VerticalOptions="Center" Spacing="8">
+            <!-- Center Brand: Logo + AppName + City (Perfect Center) -->
+            <HorizontalStackLayout Grid.Column="0" HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <HorizontalStackLayout.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="home" />
                 </HorizontalStackLayout.GestureRecognizers>
-                <Image Source="{Binding AppLogo}" HeightRequest="28" WidthRequest="28" Aspect="AspectFit"/>
-                <Label Text="{Binding AppName}" FontSize="18" FontAttributes="Bold" TextColor="White" VerticalOptions="Center"/>
+                <Image Source="{Binding AppLogo}" HeightRequest="28" WidthRequest="28" Aspect="AspectFit" VerticalOptions="Center"/>
+                <VerticalStackLayout VerticalOptions="Center" Spacing="0">
+                    <Label Text="{Binding AppName}" FontSize="17" FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center"/>
+                    <Label Text="سرس الليان" FontSize="10" FontAttributes="Bold" TextColor="#facc15" HorizontalOptions="Center" Margin="0,-2,0,0"/>
+                </VerticalStackLayout>
             </HorizontalStackLayout>
-            
-            <!-- تمت إزالة صورة المستخدم من الشريط العلوى:
-                 تظهر فقط على الشريط السفلى (BottomNavBar) -->
 
-            <ImageButton Grid.Column="2" Source="{FontImageSource FontFamily=OpenSansRegular, Glyph='&#x1F3A8;', Color=White}"
-                         HeightRequest="30" WidthRequest="30" Margin="5,0"
-                         Command="{Binding ShowThemePickerCommand}" />
-
-            <!-- Notification Bell with Red Badge -->
-            <Grid Grid.Column="3" WidthRequest="34" HeightRequest="34" Margin="4,0" VerticalOptions="Center"
-                  IsVisible="{Binding IsAuthenticated}">
-                <ImageButton Source="{FontImageSource FontFamily=OpenSansRegular, Glyph='&#x1F514;', Color=White}"
-                             HeightRequest="28" WidthRequest="28"
-                             HorizontalOptions="Center" VerticalOptions="Center"
-                             Command="{Binding NavigateCommand}" CommandParameter="notifications" />
+            <!-- Left Side (RTL): Notification Bell with Red Badge (Width 48 balances hamburger on right) -->
+            <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" HorizontalOptions="Center" VerticalOptions="Center">
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="notifications" />
+                </Grid.GestureRecognizers>
+                <Label Text="&#xf0f3;"
+                       FontFamily="FA6Solid"
+                       TextColor="White"
+                       FontSize="20"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
                 
                 <!-- Red Badge Counter -->
                 <Border IsVisible="{Binding HasUnreadNotifications}"
@@ -106,8 +107,7 @@
                         HeightRequest="17"
                         MinimumWidthRequest="17"
                         Padding="3,0"
-                        TranslationX="3"
-                        TranslationY="-2"
+                        Margin="0,4,4,0"
                         InputTransparent="True">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="8.5" />
@@ -120,10 +120,6 @@
                            VerticalOptions="Center" />
                 </Border>
             </Grid>
-            
-            <ImageButton Grid.Column="4" Source="{FontImageSource FontFamily=OpenSansRegular, Glyph='&#x1F50D;', Color=White}"
-                         HeightRequest="30" WidthRequest="30" Margin="5,0"
-                         Command="{Binding NavigateCommand}" CommandParameter="search" />
         </Grid>
     </Shell.TitleView>
 

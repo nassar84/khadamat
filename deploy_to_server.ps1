@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Script: deploy_to_server.ps1
 # Description: Compiles WebAPI + Blazor WASM and deploys directly to SmarterASP
 #              via WebDeploy (MsDeploy) without manual zip/unzip steps.
@@ -33,32 +33,20 @@ if (-not $SkipApk) {
     }
 
     Write-Host "`n==========================================================" -ForegroundColor Cyan
-    Write-Host " 2. Building Android APK (Release - Single APK)..." -ForegroundColor Cyan
+    Write-Host " 2. Building Android APK (Release - Single APK, signed with release keystore)..." -ForegroundColor Cyan
     Write-Host "==========================================================" -ForegroundColor Cyan
 
-    dotnet publish src/Khadamat.MobileApp/Khadamat.MobileApp.csproj -f net9.0-android -c Release
+    & "$PSScriptRoot\build_mobile_release.ps1" -Target apk
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Android APK build failed!"
         exit $LASTEXITCODE
     }
 
-    $apkSource = "src/Khadamat.MobileApp/bin/Release/net9.0-android/android-arm64/publish/com.nassar84.khadamawy-Signed.apk"
-    if (-not (Test-Path $apkSource)) {
-        $apkSource = "src/Khadamat.MobileApp/bin/Release/net9.0-android/android-arm64/com.nassar84.khadamawy-Signed.apk"
+    # Ensure wwwroot/downloads/khadamat.apk has the current timestamp
+    if (Test-Path "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk") {
+        (Get-Item "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk").CreationTime = $now
+        (Get-Item "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk").LastWriteTime = $now
     }
-
-    if (-not (Test-Path $apkSource)) {
-        Write-Error "Could not find generated APK at: $apkSource"
-        exit 1
-    }
-
-    Write-Host "APK Built successfully: $apkSource" -ForegroundColor Green
-
-    # Copy to WebAPI downloads with current timestamp
-    New-Item -ItemType Directory -Force -Path "src/Khadamat.WebAPI/wwwroot/downloads" | Out-Null
-    Copy-Item -Force $apkSource -Destination "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk"
-    (Get-Item "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk").CreationTime = $now
-    (Get-Item "src/Khadamat.WebAPI/wwwroot/downloads/khadamat.apk").LastWriteTime = $now
 } else {
     Write-Host "Skipping APK build as requested (-SkipApk)." -ForegroundColor Yellow
 }
@@ -70,15 +58,41 @@ Write-Host "`n==========================================================" -Foreg
 Write-Host " 3. Publishing WebAPI (win-x64, Self-Contained)..." -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-dotnet publish src/Khadamat.WebAPI/Khadamat.WebAPI.csproj `
-    -c Release `
-    -r win-x64 `
-    --self-contained true `
-    -o $publishDir
+dotnet build-server shutdown
 
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "WebAPI publish failed!"
+$publishSuccess = $false
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    Write-Host "Publish attempt $attempt of 3..." -ForegroundColor Cyan
+    dotnet publish src/Khadamat.WebAPI/Khadamat.WebAPI.csproj `
+        -c Release `
+        -r win-x64 `
+        --self-contained true `
+        -m:1 `
+        /nodeReuse:false `
+        -o $publishDir
+
+    if ($LASTEXITCODE -eq 0) {
+        $publishSuccess = $true
+        break
+    }
+    Write-Host "Publish attempt $attempt encountered locked files, retrying in 2 seconds..." -ForegroundColor Yellow
+    dotnet build-server shutdown
+    Start-Sleep -Seconds 2
+}
+
+if (-not $publishSuccess) {
+    Write-Error "WebAPI publish failed after 3 attempts!"
     exit 1
+}
+
+# Ensure real Windows x64 runtime assemblies are in root (preventing PlatformNotSupportedException on IIS)
+if (Test-Path "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll") {
+    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll" "$publishDir\Microsoft.Data.SqlClient.dll"
+    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\System.Drawing.Common.dll" "$publishDir\System.Drawing.Common.dll" -ErrorAction SilentlyContinue
+    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\System.Windows.Extensions.dll" "$publishDir\System.Windows.Extensions.dll" -ErrorAction SilentlyContinue
+    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\Microsoft.Win32.SystemEvents.dll" "$publishDir\Microsoft.Win32.SystemEvents.dll" -ErrorAction SilentlyContinue
+    Copy-Item -Force "$publishDir\runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll" "$publishDir\Microsoft.Data.SqlClient.SNI.dll" -ErrorAction SilentlyContinue
+    Write-Host "  [Runtime Fix Applied] Windows x64 SqlClient and native assemblies copied to root." -ForegroundColor Green
 }
 
 # Exclude heavy uploaded image directories from publish output
@@ -116,14 +130,25 @@ New-Item -ItemType Directory -Force -Path "$publishDir\wwwroot\downloads" | Out-
 Get-ChildItem -Path "$publishDir\wwwroot\downloads" -Filter "*.apk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "khadamat.apk" } | Remove-Item -Force -ErrorAction SilentlyContinue
 
 if (Test-Path $webApiApk) {
-    Copy-Item -Path $webApiApk -Destination "$publishDir\wwwroot\downloads\khadamat.apk" -Force
-    (Get-Item "$publishDir\wwwroot\downloads\khadamat.apk").CreationTime = $now
-    (Get-Item "$publishDir\wwwroot\downloads\khadamat.apk").LastWriteTime = $now
+    for ($i = 0; $i -lt 5; $i++) {
+        try {
+            Copy-Item -Path $webApiApk -Destination "$publishDir\wwwroot\downloads\khadamat.apk" -Force
+            break
+        } catch {
+            Start-Sleep -Milliseconds 600
+        }
+    }
+    if (Test-Path "$publishDir\wwwroot\downloads\khadamat.apk") {
+        (Get-Item "$publishDir\wwwroot\downloads\khadamat.apk").CreationTime = $now
+        (Get-Item "$publishDir\wwwroot\downloads\khadamat.apk").LastWriteTime = $now
+    }
 
     # Update root convenience copy
-    Copy-Item -Force $webApiApk -Destination "khadamat.apk"
-    (Get-Item "khadamat.apk").CreationTime = $now
-    (Get-Item "khadamat.apk").LastWriteTime = $now
+    try {
+        Copy-Item -Force $webApiApk -Destination "khadamat.apk"
+        (Get-Item "khadamat.apk").CreationTime = $now
+        (Get-Item "khadamat.apk").LastWriteTime = $now
+    } catch { }
 }
 
 $publishedApks = Get-ChildItem -Path "$publishDir\wwwroot\downloads" -Filter "*.apk"
@@ -168,6 +193,7 @@ $skipRules = @(
     "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\marketplace.*`"",
     "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\share_cards.*`"",
     "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\general.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*logs.*`"",
     "-skip:objectName=filePath,absolutePath=`".*appsettings\.Secrets\.json.*`""
 )
 
@@ -178,18 +204,30 @@ $deployArgs = @(
     "-source:contentPath=`"$publishDir`"",
     "-dest:$destArg",
     "-enableRule:AppOffline",
+    "-retryAttempts:5",
+    "-retryInterval:5000",
     "-allowUntrusted"
 ) + $skipRules
 
-& $msDeployPath $deployArgs
+$deploySuccess = $false
+for ($deployAttempt = 1; $deployAttempt -le 4; $deployAttempt++) {
+    Write-Host "WebDeploy sync attempt $deployAttempt of 4..." -ForegroundColor Cyan
+    & $msDeployPath $deployArgs
+    if ($LASTEXITCODE -eq 0) {
+        $deploySuccess = $true
+        break
+    }
+    Write-Host "WebDeploy attempt $deployAttempt returned code $LASTEXITCODE. Waiting 12 seconds before retry..." -ForegroundColor Yellow
+    Start-Sleep -Seconds 12
+}
 
-if ($LASTEXITCODE -eq 0) {
+if ($deploySuccess) {
     Write-Host "`n==========================================================" -ForegroundColor Green
     Write-Host " DEPLOYMENT COMPLETED SUCCESSFULLY TO SERVER! 🚀" -ForegroundColor Green
     Write-Host " Target URL: https://khadamawy.eis-dev.com/" -ForegroundColor Green
     Write-Host "==========================================================" -ForegroundColor Green
     $publishedApks | Select-Object Name, Length, LastWriteTime, CreationTime | Format-Table -AutoSize
 } else {
-    Write-Error "WebDeploy failed with exit code $LASTEXITCODE"
+    Write-Error "WebDeploy failed after multiple attempts."
     exit 1
 }

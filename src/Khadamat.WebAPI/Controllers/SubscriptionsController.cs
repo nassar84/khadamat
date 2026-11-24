@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Khadamat.Application.Common.Models;
 using Khadamat.Application.DTOs;
+using Khadamat.Infrastructure.Identity;
 using Khadamat.Infrastructure.Persistence;
 using Khadamat.Domain.Entities;
 using System.Security.Claims;
@@ -155,72 +156,108 @@ public class SubscriptionsController : ControllerBase
     [HttpGet("admin/providers")]
     public async Task<IActionResult> GetAdminProviders([FromQuery] string? search = null, [FromQuery] string? status = null)
     {
-        var query = _context.ProviderProfiles
-            .Include(p => p.Subscription)
-            .ThenInclude(s => s!.Plan)
-            .Include(p => p.City)
-            .Include(p => p.Services)
-            .AsNoTracking()
-            .AsQueryable();
-
-        var providers = await query.ToListAsync();
-
-        // Fetch User accounts
-        var userIds = providers.Select(p => p.UserId).Distinct().ToList();
-        var users = await _context.Users
-            .Where(u => userIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u);
-
-        var list = providers.Select(p =>
+        try
         {
-            users.TryGetValue(p.UserId, out var user);
-            var sub = p.Subscription;
-            var plan = sub?.Plan;
+            var query = _context.ProviderProfiles
+                .Include(p => p.Subscription)
+                .ThenInclude(s => s!.Plan)
+                .Include(p => p.City)
+                .Include(p => p.Services)
+                .AsNoTracking()
+                .AsQueryable();
 
-            return new AdminProviderSubscriptionDto
+            var providers = await query.ToListAsync();
+
+            // Fetch User accounts safely without null IDs
+            var userIds = providers
+                .Where(p => !string.IsNullOrEmpty(p.UserId))
+                .Select(p => p.UserId!)
+                .Distinct()
+                .ToList();
+
+            var users = new Dictionary<string, ApplicationUser>();
+            if (userIds.Any())
             {
-                ProviderId = p.Id,
-                UserId = p.UserId,
-                BusinessName = !string.IsNullOrEmpty(p.BusinessName) ? p.BusinessName : (user?.FullName ?? "بدون اسم"),
-                OwnerName = user?.FullName ?? p.BusinessName,
-                Email = user?.Email ?? "",
-                PhoneNumber = !string.IsNullOrEmpty(p.ContactNumber) ? p.ContactNumber : (user?.PhoneNumber ?? ""),
-                CityName = p.City?.City_Name_AR,
-                Photo = p.Photo,
-                SubscriptionId = sub?.Id,
-                PlanId = sub?.PlanId,
-                PlanName = plan?.Name ?? (sub != null ? "الخطة المجانية" : "غير مشترك"),
-                StartDate = sub?.StartDate,
-                EndDate = sub?.EndDate,
-                IsActive = sub?.IsActive ?? false,
-                ServicesCount = p.Services?.Count ?? 0,
-                MaxServices = plan?.MaxServices ?? 5
-            };
-        }).ToList();
+                var userList = await _context.Users
+                    .Where(u => userIds.Contains(u.Id))
+                    .ToListAsync();
+                users = userList.ToDictionary(u => u.Id, u => u);
+            }
 
-        // Filtering
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            string s = search.Trim().ToLower();
-            list = list.Where(x => 
-                (x.BusinessName?.ToLower().Contains(s) ?? false) ||
-                (x.OwnerName?.ToLower().Contains(s) ?? false) ||
-                (x.Email?.ToLower().Contains(s) ?? false) ||
-                (x.PhoneNumber?.Contains(s) ?? false)
-            ).ToList();
+            var list = providers.Select(p =>
+            {
+                ApplicationUser? user = null;
+                if (!string.IsNullOrEmpty(p.UserId))
+                {
+                    users.TryGetValue(p.UserId, out user);
+                }
+                var sub = p.Subscription;
+                var plan = sub?.Plan;
+
+                var businessName = !string.IsNullOrWhiteSpace(p.BusinessName) 
+                    ? p.BusinessName 
+                    : (!string.IsNullOrWhiteSpace(user?.FullName) ? user.FullName : "بدون اسم");
+
+                var ownerName = !string.IsNullOrWhiteSpace(user?.FullName) 
+                    ? user.FullName 
+                    : businessName;
+
+                bool isGov = p.Id == 17 || 
+                    (!string.IsNullOrWhiteSpace(p.BusinessName) && p.BusinessName.Contains("حكوم")) ||
+                    (p.Services != null && p.Services.Any(s => s.CategoryId == 10));
+
+                return new AdminProviderSubscriptionDto
+                {
+                    ProviderId = p.Id,
+                    UserId = p.UserId ?? "",
+                    BusinessName = businessName,
+                    OwnerName = ownerName,
+                    Email = user?.Email ?? "",
+                    PhoneNumber = !string.IsNullOrWhiteSpace(p.ContactNumber) ? p.ContactNumber : (user?.PhoneNumber ?? ""),
+                    CityName = p.City?.City_Name_AR,
+                    Photo = p.Photo,
+                    SubscriptionId = sub?.Id,
+                    PlanId = sub?.PlanId,
+                    PlanName = isGov ? "دليل حكومي (دائم - بدون اشتراك)" : (plan?.Name ?? (sub != null ? "الخطة المجانية" : "غير مشترك")),
+                    StartDate = isGov ? (sub?.StartDate ?? p.CreatedAt) : sub?.StartDate,
+                    EndDate = isGov ? new DateTime(2099, 12, 31, 23, 59, 59, DateTimeKind.Utc) : sub?.EndDate,
+                    IsActive = isGov || (sub?.IsActive ?? false),
+                    IsGovernment = isGov,
+                    ServicesCount = p.Services?.Count ?? 0,
+                    MaxServices = isGov ? 999 : (plan?.MaxServices ?? 5)
+                };
+            }).ToList();
+
+            // Filtering
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                string s = search.Trim().ToLower();
+                list = list.Where(x => 
+                    (x.BusinessName?.ToLower().Contains(s) ?? false) ||
+                    (x.OwnerName?.ToLower().Contains(s) ?? false) ||
+                    (x.Email?.ToLower().Contains(s) ?? false) ||
+                    (x.PhoneNumber?.Contains(s) ?? false) ||
+                    (x.CityName?.ToLower().Contains(s) ?? false)
+                ).ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                if (status.Equals("active", StringComparison.OrdinalIgnoreCase))
+                    list = list.Where(x => x.IsGovernment || (x.IsActive && !x.IsExpired)).ToList();
+                else if (status.Equals("expired", StringComparison.OrdinalIgnoreCase))
+                    list = list.Where(x => !x.IsGovernment && (x.IsExpired || !x.IsActive)).ToList();
+                else if (status.Equals("expiring", StringComparison.OrdinalIgnoreCase))
+                    list = list.Where(x => !x.IsGovernment && x.IsActive && !x.IsExpired && x.DaysRemainingCount <= 7).ToList();
+            }
+
+            return Ok(list.OrderBy(x => x.DaysRemainingCount).ToList());
         }
-
-        if (!string.IsNullOrWhiteSpace(status))
+        catch (Exception ex)
         {
-            if (status.Equals("active", StringComparison.OrdinalIgnoreCase))
-                list = list.Where(x => x.IsActive && !x.IsExpired).ToList();
-            else if (status.Equals("expired", StringComparison.OrdinalIgnoreCase))
-                list = list.Where(x => x.IsExpired || !x.IsActive).ToList();
-            else if (status.Equals("expiring", StringComparison.OrdinalIgnoreCase))
-                list = list.Where(x => x.IsActive && !x.IsExpired && x.DaysRemainingCount <= 7).ToList();
+            Serilog.Log.Error(ex, "Error occurred in GetAdminProviders");
+            return StatusCode(500, new { message = "Error loading admin providers: " + ex.Message });
         }
-
-        return Ok(list.OrderBy(x => x.DaysRemainingCount).ToList());
     }
 
     [Authorize(Roles = "SystemAdmin,SuperAdmin")]

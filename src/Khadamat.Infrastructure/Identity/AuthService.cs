@@ -5,6 +5,7 @@ using System.Text;
 using Khadamat.Application.Common.Models;
 using Khadamat.Application.DTOs;
 using Khadamat.Application.Interfaces;
+using Khadamat.Domain.Common;
 using Khadamat.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -117,6 +118,11 @@ public class AuthService : IAuthService
 
     public async Task<ApiResponse<AuthResponse>> RegisterAsync(RegisterRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.UserName) && !string.IsNullOrWhiteSpace(request.PhoneNumber))
+        {
+            request.UserName = request.PhoneNumber;
+        }
+
         var existingUserByEmail = await _userManager.Users.AnyAsync(u => u.Email.ToLower() == request.Email.ToLower());
         if (existingUserByEmail)
         {
@@ -126,7 +132,7 @@ public class AuthService : IAuthService
         var existingUserByName = await _userManager.Users.AnyAsync(u => u.UserName.ToLower() == request.UserName.ToLower());
         if (existingUserByName)
         {
-            return ApiResponse<AuthResponse>.Fail("اسم المستخدم مسجل مسبقاً.");
+            return ApiResponse<AuthResponse>.Fail("اسم المستخدم (أو رقم الهاتف) مسجل مسبقاً.");
         }
 
         if (!Enum.TryParse<UserRole>(request.UserType, true, out var role))
@@ -140,6 +146,7 @@ public class AuthService : IAuthService
             Email = request.Email,
             FullName = request.FullName,
             PhoneNumber = request.PhoneNumber,
+            WhatsApp = !string.IsNullOrWhiteSpace(request.WhatsApp) ? PhoneNumberHelper.NormalizeForWhatsApp(request.WhatsApp) : PhoneNumberHelper.NormalizeForWhatsApp(request.PhoneNumber),
             CityId = request.CityId,
             Gender = request.Gender,
             Role = role,
@@ -179,10 +186,14 @@ public class AuthService : IAuthService
 
     public async Task<ApiResponse<AuthResponse>> LoginAsync(LoginRequest request)
     {
-        // Try finding by username OR email (case-insensitive)
+        var rawInput = request.UserName?.Trim() ?? string.Empty;
+        var normalizedPhone = PhoneNumberHelper.NormalizeDigits(rawInput);
+
+        // Try finding by username OR email OR phone number (case-insensitive)
         var user = await _userManager.Users.FirstOrDefaultAsync(u => 
-            u.UserName.ToLower() == request.UserName.ToLower() || 
-            u.Email.ToLower() == request.UserName.ToLower());
+            u.UserName.ToLower() == rawInput.ToLower() || 
+            u.Email.ToLower() == rawInput.ToLower() ||
+            (!string.IsNullOrEmpty(u.PhoneNumber) && (u.PhoneNumber == rawInput || u.PhoneNumber == normalizedPhone)));
 
         if (user == null)
             return ApiResponse<AuthResponse>.Fail("بيانات الاعتماد غير صالحة.");

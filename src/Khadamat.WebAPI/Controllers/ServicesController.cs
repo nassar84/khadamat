@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Khadamat.Application.DTOs;
 using Khadamat.Application.Features.Services.Queries;
 using Khadamat.Application.Features.Services.Commands;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,12 @@ using System.Threading.Tasks;
 using MediatR;
 using Khadamat.Infrastructure.Persistence;
 using Khadamat.Infrastructure.Services;
+using Khadamat.Infrastructure.Identity;
+using Khadamat.Domain.Common;
+using Microsoft.AspNetCore.Identity;
 using System.IO;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace Khadamat.WebAPI.Controllers;
 
@@ -19,12 +25,24 @@ public class ServicesController : ControllerBase
     private readonly IMediator _mediator;
     private readonly KhadamatDbContext _context;
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public ServicesController(IMediator mediator, KhadamatDbContext context, Khadamat.Application.Interfaces.IImageStorageService imageStorage)
+    public ServicesController(
+        IMediator mediator, 
+        KhadamatDbContext context, 
+        Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole> roleManager,
+        IServiceScopeFactory scopeFactory)
     {
         _mediator = mediator;
         _context = context;
         _imageStorage = imageStorage;
+        _userManager = userManager;
+        _roleManager = roleManager;
+        _scopeFactory = scopeFactory;
     }
 
     [HttpGet]
@@ -40,6 +58,30 @@ public class ServicesController : ControllerBase
         var result = await _mediator.Send(new GetServiceByIdQuery(id));
         if (result == null) return NotFound();
 
+        // Increment ViewsCount and ensure fresh verification / count data
+        try
+        {
+            var service = await _context.Services
+                .Include(s => s.ProviderProfile)
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            if (service != null)
+            {
+                service.IncrementViews();
+                await _context.SaveChangesAsync();
+                result.ViewsCount = service.ViewsCount;
+
+                if (service.ProviderProfile != null)
+                {
+                    result.IsProviderVerified = service.ProviderProfile.Verified;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[GetServiceById] Error tracking view/provider: {ex.Message}");
+        }
+
         // Check if current user favorited this service
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!string.IsNullOrEmpty(userId))
@@ -54,14 +96,265 @@ public class ServicesController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Check whether a phone number is already registered with any existing service.
+    /// Returns details of any matching services so admin/user can see if it's already linked.
+    /// </summary>
+    [HttpGet("check-phone")]
+    [AllowAnonymous]
+    public async Task<IActionResult> CheckPhone([FromQuery] string phone, [FromQuery] int? excludeServiceId = null)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return Ok(new List<ServicePhoneLookupDto>());
+        }
+
+        var digits = new string(phone.Where(char.IsDigit).ToArray());
+        if (digits.Length < 7)
+        {
+            return Ok(new List<ServicePhoneLookupDto>());
+        }
+
+        // Match using the last 9 digits (handles 010..., 2010..., +2010...) or full digits if shorter
+        var suffix = digits.Length >= 9 ? digits.Substring(digits.Length - 9) : digits;
+
+        var query = _context.Services.AsNoTracking()
+            .Where(s => !s.IsDeleted);
+
+        if (excludeServiceId.HasValue && excludeServiceId.Value > 0)
+        {
+            query = query.Where(s => s.Id != excludeServiceId.Value);
+        }
+
+        var matches = await query
+            .Where(s =>
+                (!string.IsNullOrEmpty(s.Phone1) && s.Phone1.Contains(suffix)) ||
+                (!string.IsNullOrEmpty(s.Phone2) && s.Phone2.Contains(suffix)) ||
+                (!string.IsNullOrEmpty(s.WhatsApp) && s.WhatsApp.Contains(suffix)))
+            .Select(s => new ServicePhoneLookupDto
+            {
+                Id = s.Id,
+                Title = s.Name,
+                CategoryName = s.Category != null ? s.Category.Name : null,
+                SubCategoryName = s.SubCategory != null ? s.SubCategory.Name : null,
+                MainCategoryName = s.Category != null && s.Category.MainCategory != null
+                    ? s.Category.MainCategory.Name
+                    : (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategory != null
+                        ? s.SubCategory.Category.MainCategory.Name
+                        : null),
+                CityName = s.City != null ? s.City.City_Name_AR : null,
+                GovernorateName = s.City != null && s.City.Governorate != null ? s.City.Governorate.Governorate_Name_AR : null,
+                ProviderName = s.ProviderProfile != null ? s.ProviderProfile.BusinessName : null,
+                Phone1 = s.Phone1,
+                WhatsApp = s.WhatsApp,
+                IsApproved = s.Approved,
+                CreatedAt = s.CreatedAt,
+                ImageUrl = s.ImageUrl
+            })
+            .Take(5)
+            .ToListAsync();
+
+        return Ok(matches);
+    }
+
     [HttpPost]
     [Authorize]
     public async Task<IActionResult> CreateService([FromBody] CreateServiceCommand command)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value;
+        if (string.IsNullOrEmpty(currentUserId)) return Unauthorized();
 
-        command.UserId = userId;
+        var isAdmin = User.IsInRole("Admin") || User.IsInRole("SuperAdmin") || User.IsInRole("SystemAdmin")
+            || User.Claims.Any(c => (c.Type == ClaimTypes.Role || c.Type == "role" || c.Type.EndsWith("/role")) 
+                                    && (c.Value == "SuperAdmin" || c.Value == "SystemAdmin" || c.Value == "Admin"));
+
+        if (!isAdmin)
+        {
+            var currentUser = await _userManager.FindByIdAsync(currentUserId);
+            if (currentUser != null && (currentUser.Role == Domain.Enums.UserRole.SuperAdmin || currentUser.Role == Domain.Enums.UserRole.SystemAdmin))
+            {
+                isAdmin = true;
+            }
+        }
+
+        string? targetUserId = null;
+        bool isNewUserCreated = false;
+        string? resolvedPhone = null;
+
+        if (!isAdmin)
+        {
+            command.ProviderProfileId = null;
+            command.AutoApprove = false;
+            command.UserId = currentUserId;
+            targetUserId = currentUserId;
+        }
+        else
+        {
+            // If created by Admin: Search for user by service contact phone number
+
+            // 1. If Admin explicitly selected an existing provider profile
+            if (command.ProviderProfileId.HasValue && command.ProviderProfileId.Value > 0)
+            {
+                var profile = await _context.ProviderProfiles.FindAsync(command.ProviderProfileId.Value);
+                // If it's a specific provider (not the default "إدارة خدماوي" placeholder), link to that provider:
+                bool isDefaultAdminProfile = profile?.BusinessName != null && profile.BusinessName.Contains("إدارة خدماوي");
+                if (profile != null && !isDefaultAdminProfile && !string.IsNullOrEmpty(profile.UserId))
+                {
+                    targetUserId = profile.UserId;
+                    resolvedPhone = profile.ContactNumber;
+                }
+            }
+
+            // 2. If no target user resolved yet, search by contact phone number
+            if (string.IsNullOrEmpty(targetUserId))
+            {
+                var rawPhone = !string.IsNullOrWhiteSpace(command.Phone1) ? command.Phone1 :
+                               (!string.IsNullOrWhiteSpace(command.WhatsApp) ? command.WhatsApp : command.Phone2);
+
+                var normalizedPhone = !string.IsNullOrWhiteSpace(rawPhone) ? PhoneNumberHelper.NormalizeDigits(rawPhone) : null;
+
+                if (!string.IsNullOrWhiteSpace(normalizedPhone))
+                {
+                    var digits = new string(normalizedPhone.Where(char.IsDigit).ToArray());
+                    var suffix9 = digits.Length >= 9 ? digits.Substring(digits.Length - 9) : digits;
+
+                    string standardPhone;
+                    if (digits.StartsWith("20") && digits.Length == 12)
+                        standardPhone = "0" + digits.Substring(2);
+                    else if (digits.StartsWith("0020") && digits.Length == 14)
+                        standardPhone = "0" + digits.Substring(4);
+                    else if (!digits.StartsWith("0") && digits.Length == 10 && (digits.StartsWith("10") || digits.StartsWith("11") || digits.StartsWith("12") || digits.StartsWith("15")))
+                        standardPhone = "0" + digits;
+                    else if (digits.StartsWith("0"))
+                        standardPhone = digits;
+                    else
+                        standardPhone = "0" + digits;
+
+                    // Search existing users in the system (ignoring soft-deleted)
+                    var allUsers = await _userManager.Users.Where(u => !u.IsDeleted).ToListAsync();
+                    var existingUser = allUsers.FirstOrDefault(u =>
+                        (!string.IsNullOrEmpty(u.PhoneNumber) && new string(u.PhoneNumber.Where(char.IsDigit).ToArray()).EndsWith(suffix9)) ||
+                        (!string.IsNullOrEmpty(u.UserName) && new string(u.UserName.Where(char.IsDigit).ToArray()).EndsWith(suffix9)));
+
+                    if (existingUser != null)
+                    {
+                        // User found: Link service to this user
+                        targetUserId = existingUser.Id;
+                        resolvedPhone = existingUser.PhoneNumber ?? existingUser.UserName ?? standardPhone;
+                        if (!existingUser.IsProvider)
+                        {
+                            existingUser.IsProvider = true;
+                            await _userManager.UpdateAsync(existingUser);
+                        }
+
+                        try
+                        {
+                            if (_roleManager != null && !await _roleManager.RoleExistsAsync("Provider"))
+                            {
+                                await _roleManager.CreateAsync(new IdentityRole("Provider"));
+                            }
+                            if (!await _userManager.IsInRoleAsync(existingUser, "Provider"))
+                            {
+                                await _userManager.AddToRoleAsync(existingUser, "Provider");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"[CreateService] Role assignment warning for existing user: {ex.Message}");
+                        }
+                    }
+                    else
+                    {
+                        // User NOT found: Create new user with username = phone and default password "Khadamat123"
+                        var newUser = new ApplicationUser
+                        {
+                            UserName = standardPhone,
+                            PhoneNumber = standardPhone,
+                            Email = $"{standardPhone}@khadamawy.com",
+                            FullName = !string.IsNullOrWhiteSpace(command.Title) ? command.Title.Trim() : "مزود خدمة",
+                            CityId = command.CityId,
+                            Role = Domain.Enums.UserRole.User,
+                            IsProvider = true,
+                            IsActive = true,
+                            IsVerified = true,
+                            EmailConfirmed = true,
+                            PhoneNumberConfirmed = true,
+                            WhatsApp = !string.IsNullOrWhiteSpace(command.WhatsApp) 
+                                ? PhoneNumberHelper.NormalizeForWhatsApp(command.WhatsApp) 
+                                : PhoneNumberHelper.NormalizeForWhatsApp(standardPhone),
+                            CreatedAt = DateTime.UtcNow
+                        };
+
+                        var createResult = await _userManager.CreateAsync(newUser, "Khadamat123");
+                        if (createResult.Succeeded)
+                        {
+                            targetUserId = newUser.Id;
+                            isNewUserCreated = true;
+                            resolvedPhone = standardPhone;
+
+                            try
+                            {
+                                if (_roleManager != null && !await _roleManager.RoleExistsAsync("User"))
+                                {
+                                    await _roleManager.CreateAsync(new IdentityRole("User"));
+                                }
+                                if (!await _userManager.IsInRoleAsync(newUser, "User"))
+                                {
+                                    await _userManager.AddToRoleAsync(newUser, "User");
+                                }
+
+                                if (_roleManager != null && !await _roleManager.RoleExistsAsync("Provider"))
+                                {
+                                    await _roleManager.CreateAsync(new IdentityRole("Provider"));
+                                }
+                                if (!await _userManager.IsInRoleAsync(newUser, "Provider"))
+                                {
+                                    await _userManager.AddToRoleAsync(newUser, "Provider");
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"[CreateService] Role assignment warning for new user: {ex.Message}");
+                            }
+                        }
+                        else
+                        {
+                            var errorDescs = string.Join(", ", createResult.Errors.Select(e => e.Description));
+                            Console.WriteLine($"[CreateService] CreateAsync failed for {standardPhone}: {errorDescs}");
+
+                            // Fallback to find if username or email collided
+                            var fallbackUser = await _userManager.FindByNameAsync(standardPhone)
+                                               ?? await _userManager.FindByEmailAsync($"{standardPhone}@khadamawy.com");
+                            if (fallbackUser != null)
+                            {
+                                targetUserId = fallbackUser.Id;
+                                resolvedPhone = fallbackUser.PhoneNumber ?? fallbackUser.UserName ?? standardPhone;
+                                if (!fallbackUser.IsProvider)
+                                {
+                                    fallbackUser.IsProvider = true;
+                                    await _userManager.UpdateAsync(fallbackUser);
+                                }
+                            }
+                            else
+                            {
+                                targetUserId = currentUserId;
+                            }
+                        }
+                    }
+                }
+            }
+
+            command.UserId = targetUserId ?? currentUserId;
+
+            // Link to the user's provider profile if one already exists; otherwise set to null so CreateServiceHandler creates a fresh one for this user!
+            if (!string.IsNullOrEmpty(targetUserId) && targetUserId != currentUserId)
+            {
+                var userProfile = await _context.ProviderProfiles.FirstOrDefaultAsync(p => p.UserId == targetUserId && !p.IsDeleted);
+                command.ProviderProfileId = userProfile?.Id;
+            }
+        }
+
         var serviceId = await _mediator.Send(command);
         
         // Handle service image renaming to subc_{CategoryId}_{ServiceId}.ext
@@ -81,16 +374,165 @@ public class ServicesController : ControllerBase
                 }
             }
         }
-        
-        return CreatedAtAction(nameof(GetServices), new { id = serviceId }, new { id = serviceId });
+
+        // Auto-mark any matching provider nomination as "تم الانضمام"
+        try
+        {
+            var phones = new List<string>();
+            if (!string.IsNullOrWhiteSpace(command.Phone1)) phones.Add(command.Phone1);
+            if (!string.IsNullOrWhiteSpace(command.WhatsApp)) phones.Add(command.WhatsApp);
+
+            var phoneSuffixes = new HashSet<string>();
+            foreach (var p in phones)
+            {
+                var d = new string(p.Where(char.IsDigit).ToArray());
+                if (d.Length >= 9) phoneSuffixes.Add(d.Substring(d.Length - 9));
+            }
+
+            if (phoneSuffixes.Any())
+            {
+                var candidates = await _context.ProviderNominations
+                    .Where(n => !n.IsDeleted && n.Status != "تم الانضمام")
+                    .ToListAsync();
+
+                bool changed = false;
+                foreach (var cand in candidates)
+                {
+                    var cd = new string(cand.PhoneNumber.Where(char.IsDigit).ToArray());
+                    var cs = cd.Length >= 9 ? cd.Substring(cd.Length - 9) : cd;
+                    if (phoneSuffixes.Contains(cs))
+                    {
+                        cand.Status = "تم الانضمام";
+                        cand.UpdatedAt = DateTime.UtcNow;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    await _context.SaveChangesAsync();
+                }
+            }
+        }
+        catch { /* Non-blocking */ }
+
+        var baseUrl = GetBaseUrl();
+        var serviceUrl = $"{baseUrl}/service/{serviceId}";
+        var phoneForMsg = resolvedPhone ?? command.Phone1 ?? command.WhatsApp ?? "";
+        var defaultPassword = "Khadamat123";
+        var serviceTitle = service?.Name ?? command.Title;
+
+        var welcomeMessage =
+            $"مرحباً بك في منصة وتطبيق خدماوي! 🌸\n" +
+            $"تم إنشاء واعتماد خدمتك «{serviceTitle}» بنجاح 🎉\n\n" +
+            $"بيانات تسجيل الدخول لحسابك كمزود خدمة:\n" +
+            $"👤 اسم المستخدم (رقم الهاتف): {phoneForMsg}\n" +
+            $"🔑 كلمة المرور الافتراضية: {defaultPassword}\n\n" +
+            $"🔗 رابط صفحة خدمتك المباشر:\n{serviceUrl}\n\n" +
+            $"📲 يمكنك تسجيل الدخول لإدارة خدمتك واستقبال طلبات العملاء.\n" +
+            $"نتمنى لك كل التوفيق والنجاح! ✨";
+
+        var whatsAppUrl = !string.IsNullOrWhiteSpace(phoneForMsg)
+            ? PhoneNumberHelper.GetWhatsAppUrl(phoneForMsg, welcomeMessage)
+            : null;
+
+        // Send enriched In-App + FCM Push Notification to the target user if resolved
+        if (!string.IsNullOrEmpty(targetUserId))
+        {
+            try
+            {
+                var notifService = HttpContext.RequestServices.GetService<Khadamat.Application.Interfaces.INotificationService>();
+                if (notifService != null)
+                {
+                    await notifService.SendNotificationAsync(
+                        targetUserId,
+                        "بيانات الدخول واعتماد خدمتك 🔑🎉",
+                        $"تهانينا! تم إنشاء واعتماد خدمتك «{serviceTitle}» بنجاح.\nاسم المستخدم: {phoneForMsg}\nكلمة المرور: {defaultPassword}\nرابط الخدمة: {serviceUrl}",
+                        "ServiceApproved",
+                        $"/service/{serviceId}",
+                        service?.ImageUrl
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[CreateService] Notification dispatch error: {ex.Message}");
+            }
+        }
+
+        // Auto-post welcome announcement to Facebook Page in background (non-blocking)
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var fbService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.IFacebookPostService>();
+                await fbService.PostServiceWelcomeAsync(serviceId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[CreateService] Facebook auto-post background error: {ex.Message}");
+            }
+        });
+
+        return CreatedAtAction(nameof(GetServiceById), new { id = serviceId }, new
+        {
+            id = serviceId,
+            serviceId = serviceId,
+            serviceTitle = serviceTitle,
+            isNewUser = isNewUserCreated,
+            userId = targetUserId,
+            userName = phoneForMsg,
+            phoneNumber = phoneForMsg,
+            defaultPassword = defaultPassword,
+            serviceUrl = serviceUrl,
+            whatsAppUrl = whatsAppUrl,
+            messageText = welcomeMessage
+        });
+    }
+
+    private string GetBaseUrl()
+    {
+        var scheme = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme;
+        var host = Request.Headers["X-Forwarded-Host"].FirstOrDefault() ?? Request.Host.ToString();
+        string baseUrl = $"{scheme}://{host}".TrimEnd('/');
+
+        if (baseUrl.Contains("localhost") || baseUrl.Contains("127.0.0.1") || baseUrl.Contains("::1"))
+        {
+            var config = HttpContext.RequestServices.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            var configUrl = config?["ApiSettings:WebAppBaseUrl"];
+            if (!string.IsNullOrEmpty(configUrl) && !configUrl.Contains("localhost"))
+            {
+                baseUrl = configUrl.TrimEnd('/');
+            }
+            else
+            {
+                var allowedOrigins = config?.GetSection("Cors:AllowedOrigins").Get<string[]>();
+                var publicOrigin = allowedOrigins?.FirstOrDefault(o => o.StartsWith("https://") && !o.Contains("localhost"));
+                baseUrl = !string.IsNullOrEmpty(publicOrigin) ? publicOrigin.TrimEnd('/') : "https://khadamawy.eis-dev.com";
+            }
+        }
+        else if (baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            baseUrl = "https://" + baseUrl.Substring(7);
+        }
+        return baseUrl;
     }
 
     [HttpPut("{id}")]
-    [Authorize(Policy = "RequireProvider")]
+    [Authorize]
     public async Task<IActionResult> UpdateService(int id, [FromBody] UpdateServiceCommand command)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var isAdmin = User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("SystemAdmin");
+        var isProvider = User.HasClaim("is_provider", "true");
+
+        if (!isAdmin && !isProvider)
+        {
+            return Forbid();
+        }
 
         if (id != command.Id) return BadRequest("ID mismatch");
 
@@ -102,6 +544,7 @@ public class ServicesController : ControllerBase
 
         // 2. Send the update command
         command.UserId = userId;
+        command.IsAdmin = isAdmin;
         var result = await _mediator.Send(command);
         
         if (!result) return NotFound();
@@ -198,5 +641,69 @@ public class ServicesController : ControllerBase
         
         if (!result) return NotFound();
         return Ok(new { message = "تم إرسال طلب التعديل بنجاح" });
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteService(int id)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
+                     ?? User.FindFirst("nameid")?.Value;
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        var service = await _context.Services
+            .Include(s => s.ProviderProfile)
+            .Include(s => s.Images)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (service == null) return NotFound(new { message = "الخدمة غير موجودة" });
+
+        // Check permission: Must be Admin OR the service owner
+        var isAdmin = User.IsInRole("SuperAdmin") || User.IsInRole("SystemAdmin") || User.IsInRole("Admin");
+        var isOwner = service.UserCreated == userId || 
+                      (service.ProviderProfile != null && service.ProviderProfile.UserId == userId);
+
+        if (!isAdmin && !isOwner)
+        {
+            return Forbid("لا تملك الصلاحية لحذف هذه الخدمة.");
+        }
+
+        // Perform Soft Delete
+        service.Reject("تم حذف الخدمة");
+        service.IsDeleted = true;
+        service.DeletedAt = DateTime.UtcNow;
+        service.DeletedBy = userId;
+
+        // Also soft-delete any gallery images linked to this service
+        if (service.Images != null && service.Images.Any())
+        {
+            foreach (var img in service.Images)
+            {
+                img.IsDeleted = true;
+                img.DeletedAt = DateTime.UtcNow;
+                img.DeletedBy = userId;
+            }
+        }
+
+        // Clean up main image file if exists on disk (safely in try-catch so disk errors never block deletion)
+        if (!string.IsNullOrEmpty(service.ImageUrl))
+        {
+            try
+            {
+                var cleanImageName = ImageNamingHelper.ExtractFileName(service.ImageUrl);
+                if (!string.IsNullOrEmpty(cleanImageName))
+                {
+                    _imageStorage.DeleteFile("services", cleanImageName);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ServicesController.DeleteService] Error deleting service image: {ex.Message}");
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(new { success = true, message = "تم حذف الخدمة بنجاح" });
     }
 }

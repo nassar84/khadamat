@@ -171,12 +171,12 @@
     <link rel="stylesheet" href="_content/Khadamat.BlazorUI/lib/fontawesome/css/all.min.css" />
     <link rel="stylesheet" href="_content/Khadamat.BlazorUI/lib/swiper/swiper-bundle.min.css" />
     <!-- Favicon & Touch Icons -->
-    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=5" />
-    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=5" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=5" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=5" />
-    <link rel="icon" type="image/png" href="/favicon.png?v=5" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=6" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=6" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=6" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=6" />
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=6" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=6" />
     <link rel="manifest" href="manifest.json" />
     <!-- Antigravity Update: 2026-09-14 (Mobile UI Fix & Cache Purge) -->
     <meta name="version" content="1.2.0-20260914" />
@@ -1494,6 +1494,7 @@
     </script>
     <script src="js/app-dialogs.js?v=2030"></script>
     <script src="js/en-numbers-force.js?v=1"></script>
+    <script src="js/landing-tracker.js?v=1"></script>
     <script src="js/tester-tracker.js?v=20261024"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script>
@@ -1553,6 +1554,131 @@
         };
     </script>
 
+    <!-- Native & Web Contact Picker for Nomination -->
+    <script>
+        window._nominateDotNetRef = null;
+        window.pickContactFromDevice = async function (dotNetRef) {
+            window._nominateDotNetRef = dotNetRef;
+
+            // 1. Check if running inside Khadamawy Android MAUI App
+            const ua = (navigator && navigator.userAgent) ? navigator.userAgent : '';
+            const search = (window.location && window.location.search) ? window.location.search : '';
+            const isNative = window.isKhadamawyMobileApp ||
+                             ua.includes('KhadamatNativeApp') ||
+                             ua.includes('KhadamawyMobileApp') ||
+                             ua.includes('Khadamawy') ||
+                             search.includes('nativeapp=1') ||
+                             search.includes('mobileapp=1') ||
+                             (window.sessionStorage && (sessionStorage.getItem('nativeapp') === '1' || sessionStorage.getItem('mobileapp') === '1'));
+
+            const nativeSupportsContacts = window.nativeSupportsContactPicker === true ||
+                                           (window.sessionStorage && sessionStorage.getItem('nativeSupportsContactPicker') === '1');
+
+            if (isNative && nativeSupportsContacts) {
+                // Route through native bridge using a dedicated invisible iframe
+                try {
+                    let iframe = document.getElementById('__khadamat_contact_frame');
+                    if (!iframe) {
+                        iframe = document.createElement('iframe');
+                        iframe.id = '__khadamat_contact_frame';
+                        iframe.style.display = 'none';
+                        document.body.appendChild(iframe);
+                    }
+                    if (iframe.contentWindow) {
+                        iframe.contentWindow.location.replace('khadamat://pick_contact');
+                    } else {
+                        iframe.src = 'khadamat://pick_contact';
+                    }
+                    return { success: false, pendingNative: true };
+                } catch (e) {
+                    console.warn('[ContactPicker] Native iframe trigger failed:', e);
+                }
+            }
+
+            // 2. Check if Web Contact Picker API is supported (Android Chrome / Edge / Samsung Internet)
+            if ('contacts' in navigator && 'ContactsManager' in window) {
+                try {
+                    const props = ['name', 'tel'];
+                    const opts = { multiple: false };
+                    const contacts = await navigator.contacts.select(props, opts);
+                    if (contacts && contacts.length > 0) {
+                        const c = contacts[0];
+                        let name = (c.name && c.name.length > 0) ? c.name[0] : '';
+                        let tel = (c.tel && c.tel.length > 0) ? c.tel[0] : '';
+                        tel = tel.replace(/[\s\-\(\)]/g, '');
+                        return { success: true, name: name, phone: tel };
+                    }
+                    return { success: false, cancelled: true };
+                } catch (err) {
+                    console.warn('Web contact pick error:', err);
+                    return { success: false, error: err.message };
+                }
+            }
+
+            // 3. Fallback for desktop or older APK build
+            const fallbackMsg = isNative
+                ? 'يرجى تحديث تطبيق خدماوي لآخر إصدار من Google Play لتفعيل قراءة جهات الاتصال تلقائياً، أو إدخال البيانات يدوياً.'
+                : 'خاصية اختيار جهات الاتصال متاحة على الهواتف الذكية (عبر تطبيق خدماوي أو متصفح Chrome على الهاتف). يمكنك كتابة الاسم ورقم الهاتف يدوياً.';
+
+            return {
+                success: false,
+                notSupported: true,
+                message: fallbackMsg
+            };
+        };
+
+        window.addEventListener('native_contact_picked', function (e) {
+            if (window._nominateDotNetRef && e.detail) {
+                window._nominateDotNetRef.invokeMethodAsync('OnNativeContactPicked', e.detail.name || '', e.detail.phone || '');
+            }
+        });
+    </script>
+
+    <!-- Direct JS File Reader Failsafe (bypasses Blazor WASM detached DOM element race condition) -->
+    <script>
+        window.khadamawyFileUpload = {
+            readFileAsBase64: function(inputIdOrElement) {
+                return new Promise(function(resolve, reject) {
+                    try {
+                        var el = typeof inputIdOrElement === 'string' ? document.getElementById(inputIdOrElement) : inputIdOrElement;
+                        if (!el || !el.files || el.files.length === 0) {
+                            var allInputs = document.querySelectorAll('input[type="file"]');
+                            for (var i = 0; i < allInputs.length; i++) {
+                                if (allInputs[i].files && allInputs[i].files.length > 0) {
+                                    el = allInputs[i];
+                                    break;
+                                }
+                            }
+                        }
+                        if (!el || !el.files || el.files.length === 0) {
+                            resolve(null);
+                            return;
+                        }
+                        var file = el.files[0];
+                        var reader = new FileReader();
+                        reader.onload = function() {
+                            var res = reader.result;
+                            var comma = res.indexOf(',');
+                            var base64 = comma >= 0 ? res.substring(comma + 1) : res;
+                            resolve({
+                                name: file.name,
+                                type: file.type || 'image/jpeg',
+                                size: file.size,
+                                data: base64
+                            });
+                        };
+                        reader.onerror = function(err) {
+                            reject(err);
+                        };
+                        reader.readAsDataURL(file);
+                    } catch(e) {
+                        reject(e);
+                    }
+                });
+            }
+        };
+    </script>
+
     <!-- Smart Pull-to-Refresh Prevention: only prevent browser pull-to-refresh when at very top -->
     <script>
         (function () {
@@ -1596,7 +1722,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js?v=5')
+                navigator.serviceWorker.register('/service-worker.js?v=6')
                     .then(function (reg) {
                         console.log('[SW] Registered successfully. Scope:', reg.scope);
                     })

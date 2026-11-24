@@ -89,6 +89,13 @@
                                 {
                                     <span class="badge rounded-pill badge-provider ms-1">مقدم خدمة</span>
                                 }
+                                @if (!string.IsNullOrEmpty(user.ServiceUrl))
+                                {
+                                    <a href="@user.ServiceUrl" target="_blank" class="badge rounded-pill bg-light text-primary border text-decoration-none ms-1 d-inline-flex align-items-center gap-1" title="فتح صفحة الخدمة: @user.ServiceName">
+                                        <i class="fa-solid fa-arrow-up-right-from-square xx-small"></i>
+                                        <span class="text-truncate" style="max-width: 130px;">@(string.IsNullOrWhiteSpace(user.ServiceName) ? "صفحة الخدمة" : user.ServiceName)</span>
+                                    </a>
+                                }
                             </td>
                             <td>
                                 <div class="form-check form-switch p-0">
@@ -110,6 +117,12 @@
                                     <button class="btn btn-sm btn-icon btn-light-info border-0 rounded-circle me-1" title="كلمة المرور" @onclick="() => OpenChangePassword(user)">
                                         <i class="fa-solid fa-key"></i>
                                     </button>
+                                    @if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+                                    {
+                                        <button class="btn btn-sm btn-icon btn-light-success border-0 rounded-circle me-1" title="إرسال رسالة ترحيب عبر واتساب" @onclick="() => SendWelcomeWhatsApp(user)">
+                                            <i class="fa-brands fa-whatsapp text-success"></i>
+                                        </button>
+                                    }
                                     @if (CurrentUserRole == "SuperAdmin" || (CurrentUserRole == "SystemAdmin" && (user.Role == "User" || user.Role == "Provider")))
                                     {
                                         <button class="btn btn-sm btn-icon btn-light-danger border-0 rounded-circle" title="حذف" @onclick="() => ConfirmDelete(user)">
@@ -154,6 +167,13 @@
                             {
                                 <span class="badge rounded-pill badge-provider px-2 py-1" style="font-size: 0.7rem;">مقدم خدمة</span>
                             }
+                            @if (!string.IsNullOrEmpty(user.ServiceUrl))
+                            {
+                                <a href="@user.ServiceUrl" target="_blank" class="badge rounded-pill bg-light text-primary border text-decoration-none px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size: 0.68rem;" title="@user.ServiceName">
+                                    <i class="fa-solid fa-arrow-up-right-from-square xx-small"></i>
+                                    <span class="text-truncate" style="max-width: 100px;">@(string.IsNullOrWhiteSpace(user.ServiceName) ? "الخدمة" : user.ServiceName)</span>
+                                </a>
+                            }
                         </div>
                     </div>
 
@@ -176,6 +196,12 @@
                             <button class="btn btn-sm btn-light-info px-2 py-1 rounded-3 d-flex align-items-center" title="كلمة المرور" @onclick="() => OpenChangePassword(user)">
                                 <i class="fa-solid fa-key me-1"></i><span style="font-size: 0.75rem;">السر</span>
                             </button>
+                            @if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+                            {
+                                <button class="btn btn-sm btn-light-success px-2 py-1 rounded-3 d-flex align-items-center" title="واتساب" @onclick="() => SendWelcomeWhatsApp(user)">
+                                    <i class="fa-brands fa-whatsapp text-success me-1"></i><span style="font-size: 0.75rem;">واتس</span>
+                                </button>
+                            }
                             @if (CurrentUserRole == "SuperAdmin" || (CurrentUserRole == "SystemAdmin" && (user.Role == "User" || user.Role == "Provider")))
                             {
                                 <button class="btn btn-sm btn-light-danger px-2 py-1 rounded-3 d-flex align-items-center" title="حذف" @onclick="() => ConfirmDelete(user)">
@@ -262,6 +288,12 @@
                 <div class="small text-muted mb-1">تغيير كلمة المرور للمستخدم:</div>
                 <div class="fw-bold">@selectedUser.FullName</div>
                 <div class="small text-muted">@selectedUser.Email</div>
+                @if (!string.IsNullOrEmpty(selectedUser.PhoneNumber))
+                {
+                    <div class="small text-primary fw-bold mt-1" dir="ltr">
+                        <i class="fa-solid fa-phone me-1"></i>@selectedUser.PhoneNumber
+                    </div>
+                }
             </div>
 
             <div class="mb-3">
@@ -274,19 +306,63 @@
                         <i class="fa-solid @(showNewPassword ? "fa-eye-slash" : "fa-eye") text-muted"></i>
                     </button>
                 </div>
-                <div class="x-small text-muted mt-2 ps-3">
-                    <i class="fa-solid fa-circle-info me-1"></i>
-                    سيتم تغيير كلمة المرور فوراً دون الحاجة لكلمة المرور القديمة.
+                <div class="d-flex justify-content-between align-items-center mt-2 px-2">
+                    <span class="x-small text-muted">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        الحد الأدنى 6 أحرف/أرقام.
+                    </span>
+                    <button type="button" class="btn btn-link btn-sm p-0 x-small text-decoration-none" @onclick="GenerateRandomPassword">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>توليد كلمة مرور
+                    </button>
                 </div>
             </div>
+
+            @if (passwordChangedSuccess)
+            {
+                <div class="alert alert-success border-0 rounded-4 p-3 animate-fade-in mb-3">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="fa-solid fa-circle-check text-success fs-5 me-2"></i>
+                        <strong class="text-dark small">تم تغيير كلمة المرور بنجاح!</strong>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(selectedUser.PhoneNumber))
+                    {
+                        <div class="mt-2 text-center">
+                            <button type="button" class="btn btn-success rounded-pill px-4 w-100 shadow-sm" @onclick="SendPasswordResetViaWhatsApp">
+                                <i class="fa-brands fa-whatsapp fs-5 me-2"></i>
+                                إرسال كلمة المرور الجديدة عبر واتساب
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="x-small text-muted">المستخدم ليس لديه رقم هاتف مسجل لإرسال واتساب.</div>
+                    }
+                </div>
+            }
 
             <div class="d-flex gap-2 mt-4">
                 <button class="btn btn-primary-premium flex-grow-1 rounded-pill" 
                         @onclick="HandleChangePassword" 
-                        disabled="@(string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)">
-                    تحديث كلمة المرور
+                        disabled="@(isChangingPassword || string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)">
+                    @if (isChangingPassword)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                        <span>جاري التحديث...</span>
+                    }
+                    else
+                    {
+                        <span>@(passwordChangedSuccess ? "تحديث مرة أخرى" : "تحديث كلمة المرور")</span>
+                    }
                 </button>
-                <button class="btn btn-light flex-grow-1 rounded-pill" @onclick="() => showPasswordModal = false">إلغاء</button>
+                @if (!passwordChangedSuccess && !string.IsNullOrWhiteSpace(selectedUser.PhoneNumber) && !string.IsNullOrWhiteSpace(newPassword) && newPassword.Length >= 6)
+                {
+                    <button class="btn btn-outline-success rounded-pill px-3" title="تحديث وإرسال واتساب فوراً" @onclick="ChangePasswordAndSendWhatsApp" disabled="@isChangingPassword">
+                        <i class="fa-brands fa-whatsapp me-1"></i>حفظ وإرسال
+                    </button>
+                }
+                <button class="btn btn-light flex-grow-1 rounded-pill" @onclick="() => showPasswordModal = false">
+                    @(passwordChangedSuccess ? "إغلاق" : "إلغاء")
+                </button>
             </div>
         </div>
     </div>
@@ -426,6 +502,8 @@
     private bool showPasswordModal = false;
     private bool showNewPassword = false;
     private string newPassword = "";
+    private bool isChangingPassword = false;
+    private bool passwordChangedSuccess = false;
 
     // Delete State
     private bool showDeleteConfirm = false;
@@ -623,13 +701,25 @@
         selectedUser = user;
         newPassword = "";
         showNewPassword = false;
+        passwordChangedSuccess = false;
+        isChangingPassword = false;
         showPasswordModal = true;
+    }
+
+    private void GenerateRandomPassword()
+    {
+        var random = new Random();
+        var chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        var generated = new string(Enumerable.Repeat(chars, 8).Select(s => s[random.Next(s.Length)]).ToArray());
+        newPassword = generated;
+        showNewPassword = true;
     }
 
     private async Task HandleChangePassword()
     {
         if (selectedUser == null || string.IsNullOrWhiteSpace(newPassword)) return;
         
+        isChangingPassword = true;
         try
         {
             await AdminService.ChangePassword(new ChangePasswordDto 
@@ -638,13 +728,95 @@
                 NewPassword = newPassword 
             });
             
-            await JS.InvokeVoidAsync("alert", "تم تغيير كلمة المرور بنجاح");
-            showPasswordModal = false;
+            selectedUser.DefaultPassword = newPassword;
+            passwordChangedSuccess = true;
+            StateHasChanged();
         }
         catch (Exception ex)
         {
             await JS.InvokeVoidAsync("alert", "فشل تغيير كلمة المرور: " + ex.Message);
         }
+        finally
+        {
+            isChangingPassword = false;
+        }
+    }
+
+    private async Task ChangePasswordAndSendWhatsApp()
+    {
+        if (selectedUser == null || string.IsNullOrWhiteSpace(newPassword)) return;
+        await HandleChangePassword();
+        if (passwordChangedSuccess)
+        {
+            await SendPasswordResetViaWhatsApp();
+        }
+    }
+
+    private async Task SendPasswordResetViaWhatsApp()
+    {
+        if (selectedUser == null || string.IsNullOrWhiteSpace(selectedUser.PhoneNumber)) return;
+
+        var name = !string.IsNullOrWhiteSpace(selectedUser.FullName) ? selectedUser.FullName.Trim() : "عزيزنا العميل";
+        var username = !string.IsNullOrWhiteSpace(selectedUser.UserName) ? selectedUser.UserName : (!string.IsNullOrWhiteSpace(selectedUser.PhoneNumber) ? selectedUser.PhoneNumber : selectedUser.Email);
+        
+        var message = 
+            $"مرحباً أستاذ {name}، تحياتنا لك من منصة وتطبيق 'خدماوي' 🌟\n\n" +
+            $"تم تحديث وتعيين كلمة مرور جديدة لحسابك بنجاح:\n\n" +
+            $"🔐 بيانات الدخول المحدثة:\n" +
+            $"• اسم المستخدم: {username}\n" +
+            $"• كلمة المرور الجديدة: {newPassword}\n\n";
+
+        if (!string.IsNullOrWhiteSpace(selectedUser.ServiceUrl))
+        {
+            var serviceTitle = !string.IsNullOrWhiteSpace(selectedUser.ServiceName) ? $" ({selectedUser.ServiceName})" : "";
+            message += 
+                $"🔗 رابط صفحة خدمتك المباشر{serviceTitle}:\n" +
+                $"{selectedUser.ServiceUrl}\n\n";
+        }
+
+        message +=
+            $"🌐 رابط تسجيل الدخول:\n" +
+            $"https://khadamawy.eis-dev.com/login\n\n" +
+            $"📱 رابط تحميل تطبيق خدماوي من متجر Google Play:\n" +
+            $"https://play.google.com/store/apps/details?id=com.nassar84.khadamawy\n\n" +
+            $"يرجى الاحتفاظ بهذه البيانات وعدم مشاركتها مع أي شخص لضمان أمان حسابك. 💙";
+
+        var url = Khadamat.Domain.Common.PhoneNumberHelper.GetWhatsAppUrl(selectedUser.PhoneNumber, message);
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+
+    private async Task SendWelcomeWhatsApp(UserDto user)
+    {
+        if (string.IsNullOrWhiteSpace(user.PhoneNumber)) return;
+
+        var name = !string.IsNullOrWhiteSpace(user.FullName) ? user.FullName.Trim() : "عزيزنا العميل";
+        var username = !string.IsNullOrWhiteSpace(user.UserName) ? user.UserName : (!string.IsNullOrWhiteSpace(user.PhoneNumber) ? user.PhoneNumber : user.Email);
+        var password = !string.IsNullOrWhiteSpace(user.DefaultPassword) ? user.DefaultPassword : "Khadamat123";
+        
+        var message = 
+            $"أهلاً وسهلاً بك أستاذ {name} في منصة وتطبيق 'خدماوي' 🌟\n\n" +
+            $"يسعدنا وجودك معنا! تم تفعيل وتأكيد حسابك بالمنصة بنجاح.\n\n" +
+            $"🔐 بيانات تسجيل الدخول الخاصة بك:\n" +
+            $"• اسم المستخدم: {username}\n" +
+            $"• كلمة المرور: {password}\n\n";
+
+        if (!string.IsNullOrWhiteSpace(user.ServiceUrl))
+        {
+            var serviceTitle = !string.IsNullOrWhiteSpace(user.ServiceName) ? $" ({user.ServiceName})" : "";
+            message += 
+                $"🔗 رابط صفحة خدمتك المباشر{serviceTitle}:\n" +
+                $"{user.ServiceUrl}\n\n";
+        }
+
+        message +=
+            $"🌐 رابط الموقع وتسجيل الدخول:\n" +
+            $"https://khadamawy.eis-dev.com/login\n\n" +
+            $"📱 رابط تحميل تطبيق خدماوي من متجر Google Play:\n" +
+            $"https://play.google.com/store/apps/details?id=com.nassar84.khadamawy\n\n" +
+            $"في حال احتجت لأي استفسار أو مساعدة، فريقنا دائماً في خدمتك! 💙";
+
+        var url = Khadamat.Domain.Common.PhoneNumberHelper.GetWhatsAppUrl(user.PhoneNumber, message);
+        await JS.InvokeVoidAsync("open", url, "_blank");
     }
 
     private void ConfirmDelete(UserDto user) 

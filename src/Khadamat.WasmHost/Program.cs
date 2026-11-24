@@ -66,7 +66,7 @@ builder.Services.AddHttpClient("KhadamatAPI", client =>
     apiBaseUrl ??= builder.Configuration["ApiSettings:BaseUrl"];
 
     // ── Priority 3: Hosted model — same origin serves both API and WASM
-    if (string.IsNullOrEmpty(apiBaseUrl) || apiBaseUrl.Contains("localhost"))
+    if (string.IsNullOrEmpty(apiBaseUrl))
     {
         apiBaseUrl = builder.HostEnvironment.BaseAddress;
     }
@@ -81,7 +81,10 @@ builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpClientFactory>().Cre
 
 // 3. Application Services
 builder.Services.AddScoped<Khadamat.BlazorUI.Services.ApiClient>();
+builder.Services.AddScoped<Khadamat.BlazorUI.Services.MenuApi>();
+builder.Services.AddScoped<Khadamat.BlazorUI.Services.OrderApi>();
 builder.Services.AddSingleton<Khadamat.BlazorUI.State.AppState>();
+builder.Services.AddSingleton<Khadamat.BlazorUI.State.CartState>();
 builder.Services.AddSingleton<Khadamat.BlazorUI.Services.IFeedbackService, Khadamat.BlazorUI.Services.KhadamatFeedbackService>();
 
 // Auth Services

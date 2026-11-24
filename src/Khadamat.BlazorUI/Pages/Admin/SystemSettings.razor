@@ -280,42 +280,127 @@
             <!-- Sound Settings -->
             <div class="col-12 col-md-6 mb-2">
                 <div class="glass-card p-3 h-100">
-                    <h5 class="fw-bold mb-3 fs-6"><i class="fa-solid fa-volume-high me-2 text-primary"></i>نغمات وأصوات التطبيق</h5>
-                    <p class="text-muted small mb-3">الأصوات المحسنة لتفاعل المستخدم مع الأنشطة المختلفة.</p>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <h5 class="fw-bold mb-0 fs-6"><i class="fa-solid fa-volume-high me-2 text-primary"></i>نغمات وأصوات التطبيق</h5>
+                        <span class="badge @(settings.EnableAppSounds ? "bg-success" : "bg-danger") px-3 py-2 rounded-pill">
+                            @(settings.EnableAppSounds ? "الأصوات مفعّلة" : "الأصوات مكتومة نهائياً")
+                        </span>
+                    </div>
+                    <p class="text-muted small mb-3">تحكم كامل في تفعيل أو كتم أو تخصيص أصوات الموقع وتطبيق الموبايل.</p>
+
+                    <!-- Master switch -->
+                    <div class="p-3 mb-3 rounded-4 border @(settings.EnableAppSounds ? "bg-light" : "bg-danger-subtle border-danger") d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="fw-bold small @(settings.EnableAppSounds ? "text-dark" : "text-danger")">
+                                <i class="fa-solid @(settings.EnableAppSounds ? "fa-bell text-success" : "fa-bell-slash text-danger") me-1"></i>
+                                تشغيل كافة أصوات التطبيق والموقع
+                            </div>
+                            <small class="text-muted" style="font-size:0.75rem;">
+                                @(settings.EnableAppSounds ? "الأصوات تعمل عند الأحداث والتنبيهات" : "تم كتم وإيقاف جميع الأصوات نهائياً في النظام")
+                            </small>
+                        </div>
+                        <div class="form-check form-switch m-0 fs-4">
+                            <input class="form-check-input" type="checkbox" @bind="settings.EnableAppSounds" style="cursor:pointer;">
+                        </div>
+                    </div>
                     
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">صوت فتح التطبيق</label>
-                        <div class="sound-input-row">
-                            <input type="text" @bind="settings.OpenAppSound" class="form-control rounded-pill px-3" placeholder="open_app.mp3">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 sound-play-btn" @onclick='() => PlayPreview(settings.OpenAppSound ?? "")'><i class="fa-solid fa-play"></i></button>
+                    <!-- Sound item 1: Open App -->
+                    <div class="sound-card mb-3 p-2 rounded-3 border bg-white shadow-sm @(settings.EnableAppSounds ? "" : "opacity-50")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0"><i class="fa-solid fa-door-open text-primary me-1"></i> صوت فتح التطبيق (Startup)</label>
+                            @if (settings.OpenAppSound == "none")
+                            {
+                                <span class="badge bg-secondary" style="font-size:0.7rem;">معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" @bind="settings.OpenAppSound" class="form-control form-control-sm rounded-pill px-3" placeholder="bic_ring1.mp3">
+                            <div class="position-relative overflow-hidden btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" title="رفع ملف صوت (MP3/WAV)">
+                                <i class="fa-solid fa-upload"></i>
+                                <InputFile OnChange='(e) => HandleSoundUpload(e, "OpenApp")' accept=".mp3,.wav,.ogg,.m4a" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;" />
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => PlayPreview(settings.OpenAppSound ?? "")' title="استماع ومعاينة"><i class="fa-solid fa-play"></i></button>
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => settings.OpenAppSound = (settings.OpenAppSound == "none" ? "bic_ring1.mp3" : "none")' title="كتم / تفعيل"><i class="fa-solid @(settings.OpenAppSound == "none" ? "fa-volume-xmark" : "fa-volume-high")"></i></button>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">صوت إيجاد خدمة</label>
-                        <div class="sound-input-row">
-                            <input type="text" @bind="settings.FindServiceSound" class="form-control rounded-pill px-3" placeholder="find_service.mp3">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 sound-play-btn" @onclick='() => PlayPreview(settings.FindServiceSound ?? "")'><i class="fa-solid fa-play"></i></button>
+
+                    <!-- Sound item 2: Find Service -->
+                    <div class="sound-card mb-3 p-2 rounded-3 border bg-white shadow-sm @(settings.EnableAppSounds ? "" : "opacity-50")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0"><i class="fa-solid fa-magnifying-glass text-info me-1"></i> صوت إيجاد خدمة (Search Find)</label>
+                            @if (settings.FindServiceSound == "none")
+                            {
+                                <span class="badge bg-secondary" style="font-size:0.7rem;">معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" @bind="settings.FindServiceSound" class="form-control form-control-sm rounded-pill px-3" placeholder="find_service.mp3">
+                            <div class="position-relative overflow-hidden btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" title="رفع ملف صوت (MP3/WAV)">
+                                <i class="fa-solid fa-upload"></i>
+                                <InputFile OnChange='(e) => HandleSoundUpload(e, "FindService")' accept=".mp3,.wav,.ogg,.m4a" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;" />
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => PlayPreview(settings.FindServiceSound ?? "")' title="استماع ومعاينة"><i class="fa-solid fa-play"></i></button>
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => settings.FindServiceSound = (settings.FindServiceSound == "none" ? "find_service.mp3" : "none")' title="كتم / تفعيل"><i class="fa-solid @(settings.FindServiceSound == "none" ? "fa-volume-xmark" : "fa-volume-high")"></i></button>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">صوت فتح التفاصيل</label>
-                        <div class="sound-input-row">
-                            <input type="text" @bind="settings.OpenDetailsSound" class="form-control rounded-pill px-3" placeholder="open_details.mp3">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 sound-play-btn" @onclick='() => PlayPreview(settings.OpenDetailsSound ?? "")'><i class="fa-solid fa-play"></i></button>
+
+                    <!-- Sound item 3: Open Details -->
+                    <div class="sound-card mb-3 p-2 rounded-3 border bg-white shadow-sm @(settings.EnableAppSounds ? "" : "opacity-50")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0"><i class="fa-solid fa-circle-info text-primary me-1"></i> صوت فتح تفاصيل الخدمة (Details)</label>
+                            @if (settings.OpenDetailsSound == "none")
+                            {
+                                <span class="badge bg-secondary" style="font-size:0.7rem;">معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" @bind="settings.OpenDetailsSound" class="form-control form-control-sm rounded-pill px-3" placeholder="open_details.mp3">
+                            <div class="position-relative overflow-hidden btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" title="رفع ملف صوت (MP3/WAV)">
+                                <i class="fa-solid fa-upload"></i>
+                                <InputFile OnChange='(e) => HandleSoundUpload(e, "OpenDetails")' accept=".mp3,.wav,.ogg,.m4a" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;" />
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => PlayPreview(settings.OpenDetailsSound ?? "")' title="استماع ومعاينة"><i class="fa-solid fa-play"></i></button>
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => settings.OpenDetailsSound = (settings.OpenDetailsSound == "none" ? "open_details.mp3" : "none")' title="كتم / تفعيل"><i class="fa-solid @(settings.OpenDetailsSound == "none" ? "fa-volume-xmark" : "fa-volume-high")"></i></button>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">صوت استقبال رسالة</label>
-                        <div class="sound-input-row">
-                            <input type="text" @bind="settings.MessageReceivedSound" class="form-control rounded-pill px-3" placeholder="message.mp3">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 sound-play-btn" @onclick='() => PlayPreview(settings.MessageReceivedSound ?? "")'><i class="fa-solid fa-play"></i></button>
+
+                    <!-- Sound item 4: Message Received -->
+                    <div class="sound-card mb-3 p-2 rounded-3 border bg-white shadow-sm @(settings.EnableAppSounds ? "" : "opacity-50")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0"><i class="fa-solid fa-comments text-success me-1"></i> صوت استقبال رسالة جديدة (Chat)</label>
+                            @if (settings.MessageReceivedSound == "none")
+                            {
+                                <span class="badge bg-secondary" style="font-size:0.7rem;">معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" @bind="settings.MessageReceivedSound" class="form-control form-control-sm rounded-pill px-3" placeholder="message.mp3">
+                            <div class="position-relative overflow-hidden btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" title="رفع ملف صوت (MP3/WAV)">
+                                <i class="fa-solid fa-upload"></i>
+                                <InputFile OnChange='(e) => HandleSoundUpload(e, "Message")' accept=".mp3,.wav,.ogg,.m4a" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;" />
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => PlayPreview(settings.MessageReceivedSound ?? "")' title="استماع ومعاينة"><i class="fa-solid fa-play"></i></button>
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => settings.MessageReceivedSound = (settings.MessageReceivedSound == "none" ? "message.mp3" : "none")' title="كتم / تفعيل"><i class="fa-solid @(settings.MessageReceivedSound == "none" ? "fa-volume-xmark" : "fa-volume-high")"></i></button>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">صوت استقبال تنبيه</label>
-                        <div class="sound-input-row">
-                            <input type="text" @bind="settings.NotificationReceivedSound" class="form-control rounded-pill px-3" placeholder="notif.mp3">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 sound-play-btn" @onclick='() => PlayPreview(settings.NotificationReceivedSound ?? "")'><i class="fa-solid fa-play"></i></button>
+
+                    <!-- Sound item 5: Notification Received -->
+                    <div class="sound-card mb-3 p-2 rounded-3 border bg-white shadow-sm @(settings.EnableAppSounds ? "" : "opacity-50")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0"><i class="fa-solid fa-bell text-warning me-1"></i> صوت استقبال إشعار / تنبيه (Notification)</label>
+                            @if (settings.NotificationReceivedSound == "none")
+                            {
+                                <span class="badge bg-secondary" style="font-size:0.7rem;">معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" @bind="settings.NotificationReceivedSound" class="form-control form-control-sm rounded-pill px-3" placeholder="notif.mp3">
+                            <div class="position-relative overflow-hidden btn btn-sm btn-outline-primary rounded-pill px-2 flex-shrink-0" title="رفع ملف صوت (MP3/WAV)">
+                                <i class="fa-solid fa-upload"></i>
+                                <InputFile OnChange='(e) => HandleSoundUpload(e, "Notification")' accept=".mp3,.wav,.ogg,.m4a" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;" />
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => PlayPreview(settings.NotificationReceivedSound ?? "")' title="استماع ومعاينة"><i class="fa-solid fa-play"></i></button>
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-2 flex-shrink-0" @onclick='() => settings.NotificationReceivedSound = (settings.NotificationReceivedSound == "none" ? "notif.mp3" : "none")' title="كتم / تفعيل"><i class="fa-solid @(settings.NotificationReceivedSound == "none" ? "fa-volume-xmark" : "fa-volume-high")"></i></button>
                         </div>
                     </div>
                 </div>
@@ -392,6 +477,69 @@
                         <label class="form-label small fw-bold"><i class="fa-brands fa-instagram me-2"></i>Instagram</label>
                         <input type="text" @bind="settings.InstagramUrl" class="form-control rounded-pill px-3" placeholder="https://instagram.com/...">
                     </div>
+                </div>
+            </div>
+
+            <!-- Facebook Page Auto-Post Card -->
+            <div class="col-12 mb-3">
+                <div class="glass-card p-3 p-md-4 border border-primary border-opacity-25" style="background: linear-gradient(145deg, rgba(24, 119, 242, 0.04) 0%, rgba(255,255,255,0.98) 100%);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-1 fs-6 text-primary"><i class="fa-brands fa-facebook me-2"></i>النشر التلقائي للخدمات على صفحة فيسبوك</h5>
+                            <div class="small text-muted">نشر ترحيب تلقائي بالخدمة ومزودها مع كارت الخدمة في منشور على صفحة فيسبوك الرسمية فور إنشائها أو اعتمادها</div>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="fbAutoPostSwitch" @bind="settings.FacebookAutoPostEnabled" style="width: 2.7em; height: 1.4em;">
+                            <label class="form-check-label fw-bold small ms-2" for="fbAutoPostSwitch">
+                                @(settings.FacebookAutoPostEnabled ? "النشر التلقائي مُفعّل" : "النشر التلقائي مُعطّل")
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-id-badge me-1 text-primary"></i>معرّف الصفحة (Facebook Page ID)</label>
+                            <input type="text" @bind="settings.FacebookPageId" class="form-control rounded-pill px-3" placeholder="مثال: 104253928172911">
+                            <div class="x-small text-muted mt-1">معرّف صفحة فيسبوك الخاصة بخدماوي التي سيتم النشر عليها</div>
+                        </div>
+                        <div class="col-12 col-md-7">
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-key me-1 text-warning"></i>توكن الوصول الدائم للصفحة (Page Access Token)</label>
+                            <div class="input-group">
+                                <input type="@(showFbToken ? "text" : "password")" @bind="settings.FacebookPageAccessToken" class="form-control rounded-start-pill px-3 font-monospace small" placeholder="EAABwz...">
+                                <button class="btn btn-outline-secondary rounded-end-pill px-3" type="button" @onclick="() => showFbToken = !showFbToken">
+                                    <i class="fa-solid @(showFbToken ? "fa-eye-slash" : "fa-eye")"></i>
+                                </button>
+                            </div>
+                            <div class="x-small text-muted mt-1">يتطلب صلاحيات <code>pages_manage_posts</code> و <code>pages_read_engagement</code> من Meta for Developers</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+                        <div class="x-small text-muted">
+                            <i class="fa-solid fa-circle-info me-1 text-info"></i>
+                            عند إضافة أي خدمة، يقوم النظام تلقائياً بتجهيز كارت الخدمة ونشر منشور الترحيب على فيسبوك متضمناً تفاصيل الخدمة وروابط المنصة والتطبيق.
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold" @onclick="TestFacebookPost" disabled="@isTestingFacebook">
+                            @if (isTestingFacebook)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                <span>جاري تجربة النشر...</span>
+                            }
+                            else
+                            {
+                                <i class="fa-brands fa-facebook me-1"></i>
+                                <span>تجربة النشر الآن على فيسبوك</span>
+                            }
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(fbTestResult))
+                    {
+                        <div class="alert @(fbTestSuccess ? "alert-success" : "alert-danger") rounded-3 py-2 px-3 mt-3 mb-0 small">
+                            <i class="fa-solid @(fbTestSuccess ? "fa-circle-check" : "fa-triangle-exclamation") me-2"></i>
+                            @fbTestResult
+                        </div>
+                    }
                 </div>
             </div>
 
@@ -754,6 +902,7 @@
             OtherWalletNumber = settings.OtherWalletNumber ?? string.Empty,
             PaymentInstructions = settings.PaymentInstructions ?? string.Empty,
             IsMaintenanceMode = settings.IsMaintenanceMode,
+            EnableAppSounds = settings.EnableAppSounds,
             WelcomeMessage = settings.WelcomeMessage ?? string.Empty,
             OpenAppSound = settings.OpenAppSound ?? string.Empty,
             FindServiceSound = settings.FindServiceSound ?? string.Empty,
@@ -775,6 +924,9 @@
             FacebookUrl = settings.FacebookUrl ?? string.Empty,
             TwitterUrl = settings.TwitterUrl ?? string.Empty,
             InstagramUrl = settings.InstagramUrl ?? string.Empty,
+            FacebookAutoPostEnabled = settings.FacebookAutoPostEnabled,
+            FacebookPageId = settings.FacebookPageId ?? string.Empty,
+            FacebookPageAccessToken = settings.FacebookPageAccessToken ?? string.Empty,
             TermsAndConditions = settings.TermsAndConditions ?? string.Empty,
             PrivacyPolicy = settings.PrivacyPolicy ?? string.Empty,
             AppShareUrl = settings.AppShareUrl ?? string.Empty,
@@ -1001,11 +1153,111 @@
     }
     private async Task PlayPreview(string soundFile)
     {
-        if (string.IsNullOrEmpty(soundFile)) return;
+        if (string.IsNullOrWhiteSpace(soundFile) || soundFile.ToLower() == "none" || soundFile.ToLower() == "off")
+        {
+            statusMessage = "هذا الصوت معطل حالياً (بدون صوت)";
+            isSuccess = false;
+            return;
+        }
         
         var audioUrl = $"/sounds/{soundFile}";
         if (soundFile.StartsWith("http")) audioUrl = soundFile;
         
-        await JS.InvokeVoidAsync("eval", $"new Audio('{audioUrl}').play()");
+        try
+        {
+            await JS.InvokeVoidAsync("eval", $"new Audio('{audioUrl}').play()");
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "تعذر تشغيل الصوت: " + ex.Message;
+            isSuccess = false;
+        }
+    }
+
+    private async Task HandleSoundUpload(InputFileChangeEventArgs e, string soundTarget)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            statusMessage = "جاري رفع الملف الصوتي...";
+            isSuccess = true;
+            StateHasChanged();
+
+            var result = await Api.UploadSoundAsync(file);
+            if (result != null && result.Success && !string.IsNullOrEmpty(result.Filename))
+            {
+                switch (soundTarget)
+                {
+                    case "OpenApp":
+                        settings.OpenAppSound = result.Filename;
+                        break;
+                    case "FindService":
+                        settings.FindServiceSound = result.Filename;
+                        break;
+                    case "OpenDetails":
+                        settings.OpenDetailsSound = result.Filename;
+                        break;
+                    case "Message":
+                        settings.MessageReceivedSound = result.Filename;
+                        break;
+                    case "Notification":
+                        settings.NotificationReceivedSound = result.Filename;
+                        break;
+                }
+                statusMessage = $"تم رفع النغمة بنجاح ({result.Filename})! اضغط 'حفظ كافة الإعدادات' لتفعيلها.";
+                isSuccess = true;
+            }
+            else
+            {
+                statusMessage = result?.Message ?? "فشل رفع الملف الصوتي.";
+                isSuccess = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "خطأ أثناء الرفع: " + ex.Message;
+            isSuccess = false;
+        }
+    }
+
+    private bool showFbToken = false;
+    private bool isTestingFacebook = false;
+    private string? fbTestResult = null;
+    private bool fbTestSuccess = false;
+
+    private async Task TestFacebookPost()
+    {
+        isTestingFacebook = true;
+        fbTestResult = null;
+        StateHasChanged();
+        try
+        {
+            // Auto save current settings first to persist updated token/page ID
+            await SaveSettings();
+
+            var response = await Api.TestFacebookPostAsync("🚀 اختبار النشر التلقائي على صفحة فيسبوك من منصة خدماوي بنجاح! ✅");
+            if (response != null && response.Success)
+            {
+                fbTestSuccess = true;
+                fbTestResult = response.Message ?? "تم نشر المنشور التجريبي على صفحة فيسبوك بنجاح!";
+            }
+            else
+            {
+                fbTestSuccess = false;
+                fbTestResult = response?.Message ?? "فشل النشر على صفحة فيسبوك. يرجى التأكد من معرّف الصفحة وصلاحيات التوكن.";
+            }
+        }
+        catch (Exception ex)
+        {
+            fbTestSuccess = false;
+            fbTestResult = $"خطأ في الاتصال: {ex.Message}";
+        }
+        finally
+        {
+            isTestingFacebook = false;
+            StateHasChanged();
+        }
     }
 }

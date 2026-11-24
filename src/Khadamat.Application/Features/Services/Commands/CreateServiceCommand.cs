@@ -16,14 +16,12 @@ public record CreateServiceCommand : IRequest<int>
     public int? CityId { get; set; }
     
     [Required(ErrorMessage = "اسم النشاط مطلوب")]
-    [StringLength(100, MinimumLength = 3, ErrorMessage = "الاسم يجب أن يكون بين 3 و 100 حرف")]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "الاسم يجب أن يكون بين حرفين و 100 حرف")]
     public string Title { get; set; } = string.Empty;
     
-    [Required(ErrorMessage = "وصف النشاط مطلوب")]
-    [StringLength(2000, MinimumLength = 10, ErrorMessage = "الوصف يجب أن يكون بين 10 و 2000 حرف")]
+    [StringLength(2000, ErrorMessage = "الوصف يجب ألا يتجاوز 2000 حرف")]
     public string Description { get; set; } = string.Empty;
     
-    [Required(ErrorMessage = "العنوان مطلوب")]
     public string Address { get; set; } = string.Empty;
     
     public decimal? Price { get; set; }
@@ -45,6 +43,8 @@ public record CreateServiceCommand : IRequest<int>
     
     public string? YouTubeUrl { get; set; }
     
-    // Set by Controller from Claims
+    // Set by Controller from Claims or Admin Selection
     public string UserId { get; set; } = string.Empty;
+    public int? ProviderProfileId { get; set; }
+    public bool AutoApprove { get; set; }
 }

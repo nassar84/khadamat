@@ -1,0 +1,250 @@
+@using Khadamat.BlazorUI.Models
+@inject IJSRuntime JS
+
+<div class="menu-item-card @(!Item.IsAvailable ? "unavailable" : "")">
+    <!-- صورة العنصر -->
+    @if (!string.IsNullOrEmpty(Item.ImageUrl))
+    {
+        <div class="item-image">
+            <img src="@Item.ImageUrl" alt="@Item.Name" loading="lazy" />
+        </div>
+    }
+
+    <div class="item-info">
+        <!-- اسم العنصر + وسوم -->
+        <div class="item-header">
+            <h4 class="item-name">@Item.Name</h4>
+            <div class="item-tags">
+                @if (Item.IsRecommended)
+                {
+                    <span class="tag tag-recommended" title="موصى به">⭐ موصى به</span>
+                }
+                @if (Item.IsNew)
+                {
+                    <span class="tag tag-new">🆕 جديد</span>
+                }
+                @if (Item.IsBestSeller)
+                {
+                    <span class="tag tag-bestseller">🔥 الأكثر طلباً</span>
+                }
+            </div>
+        </div>
+
+        <!-- وصف العنصر -->
+        @if (!string.IsNullOrEmpty(Item.Description))
+        {
+            <p class="item-desc">@Item.Description</p>
+        }
+
+        <!-- عرض محدود المدة -->
+        @if (Item.Offer?.IsCurrentlyActive == true)
+        {
+            <div class="item-offer-badge">
+                <span class="offer-title">🎉 @Item.Offer.OfferTitle</span>
+                @if (Item.Offer.RemainingQuantity.HasValue)
+                {
+                    <span class="offer-qty">تبقى @Item.Offer.RemainingQuantity قطعة فقط!</span>
+                }
+                @if (Item.Offer.ExpiresAt.HasValue)
+                {
+                    <span class="offer-timer" id="timer-@Item.Id">
+                        ⏳ <CountdownTimer ExpiresAt="Item.Offer.ExpiresAt.Value" />
+                    </span>
+                }
+            </div>
+        }
+
+        <!-- السعر + زر الإضافة -->
+        <div class="item-footer">
+            <div class="item-price">
+                @if (Item.HasDiscount)
+                {
+                    <span class="price-original strikethrough">@Item.OriginalPriceDisplay</span>
+                    <span class="price-discounted">@Item.PriceDisplay</span>
+                    @if (!string.IsNullOrEmpty(Item.DiscountLabel))
+                    {
+                        <span class="discount-badge">@Item.DiscountLabel</span>
+                    }
+                }
+                else
+                {
+                    <span class="price-normal">@Item.PriceDisplay</span>
+                }
+            </div>
+
+            @if (Item.IsAvailable)
+            {
+                <button class="btn-add-to-cart" @onclick="() => AddToCart()">
+                    <span>+</span>
+                </button>
+            }
+            else
+            {
+                <span class="unavailable-badge">غير متاح</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MenuItemViewModel Item { get; set; } = null!;
+    [Parameter] public EventCallback<MenuItemViewModel> OnAddToCart { get; set; }
+
+    private async Task AddToCart()
+    {
+        await OnAddToCart.InvokeAsync(Item);
+    }
+}
+
+<style>
+    .menu-item-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 12px;
+        display: flex;
+        gap: 12px;
+        border: 1px solid #e2e8f0;
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .menu-item-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+        border-color: #cbd5e1;
+    }
+    .menu-item-card.unavailable {
+        opacity: 0.6;
+        background: #f8fafc;
+    }
+    .item-image {
+        width: 85px;
+        height: 85px;
+        border-radius: 12px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #f1f5f9;
+    }
+    .item-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .item-info {
+        flex-grow: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .item-name {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.3;
+    }
+    .item-desc {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin: 4px 0 6px;
+        line-height: 1.35;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .item-tags {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+    }
+    .tag {
+        font-size: 0.65rem;
+        padding: 1px 6px;
+        border-radius: 6px;
+        font-weight: 700;
+    }
+    .tag-recommended { background: #fef3c7; color: #b45309; }
+    .tag-new { background: #e0f2fe; color: #0369a1; }
+    .tag-bestseller { background: #fee2e2; color: #b91c1c; }
+
+    .item-offer-badge {
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        border: 1px dashed #f59e0b;
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 0.72rem;
+        color: #92400e;
+        margin: 4px 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    .offer-title { font-weight: 800; }
+    .offer-qty { color: #dc2626; font-weight: 700; }
+    .offer-timer { font-weight: 800; color: #d97706; }
+
+    .item-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 6px;
+        padding-top: 4px;
+    }
+    .item-price {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .price-normal {
+        font-size: 0.95rem;
+        font-weight: 900;
+        color: #1e40af;
+    }
+    .price-original.strikethrough {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        text-decoration: line-through;
+    }
+    .price-discounted {
+        font-size: 0.95rem;
+        font-weight: 900;
+        color: #15803d;
+    }
+    .discount-badge {
+        font-size: 0.65rem;
+        background: #fee2e2;
+        color: #dc2626;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 6px;
+    }
+    .btn-add-to-cart {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #1e40af;
+        color: #ffffff;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        box-shadow: 0 2px 6px rgba(30,64,175,0.3);
+    }
+    .btn-add-to-cart:hover {
+        background: #1e3a8a;
+        transform: scale(1.08);
+    }
+    .unavailable-badge {
+        font-size: 0.72rem;
+        color: #94a3b8;
+        font-weight: 700;
+    }
+</style>

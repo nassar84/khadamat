@@ -48,7 +48,7 @@ public class GetProviderServicesHandler : IRequestHandler<Queries.GetProviderSer
         
         // Fetch Provider Name & Photo
         string actualUserName = "مقدم خدمة";
-        if (provider != null)
+        if (provider != null && !string.IsNullOrEmpty(provider.UserId))
         {
             var pUserDict = await _userService.GetUsersBasicInfoAsync(new List<string> { provider.UserId });
             if (pUserDict.TryGetValue(provider.UserId, out var pUserInfo) && !string.IsNullOrWhiteSpace(pUserInfo.Name))

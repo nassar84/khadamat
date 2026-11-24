@@ -40,11 +40,16 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
             return false;
         }
 
-        // Verify ownership
-        var provider = await _providerRepository.GetAsync(p => p.UserId == request.UserId);
-        if (provider == null || service.ProviderProfileId != provider.Id)
+        // Verify ownership (allow Admins or the owner provider/creator)
+        if (!request.IsAdmin)
         {
-            throw new UnauthorizedAccessException("You do not have permission to edit this service.");
+            var provider = await _providerRepository.GetAsync(p => p.UserId == request.UserId);
+            var isOwner = (provider != null && service.ProviderProfileId == provider.Id)
+                          || (!string.IsNullOrEmpty(service.UserCreated) && service.UserCreated == request.UserId);
+            if (!isOwner)
+            {
+                throw new UnauthorizedAccessException("You do not have permission to edit this service.");
+            }
         }
 
         int? catId = request.CategoryId ?? service.CategoryId;
@@ -80,7 +85,8 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         {
             if (request.Images.Any())
             {
-                service.SetImage(request.Images.First());
+                var mainImg = CleanImageName(request.Images.First());
+                service.SetImage(mainImg);
             }
             else
             {
@@ -101,7 +107,8 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
                 {
                     if (!string.IsNullOrWhiteSpace(imgUrl))
                     {
-                        await _imageRepository.AddAsync(new ServiceImage(service.Id, imgUrl, order, order == 0));
+                        var cleanUrl = CleanImageName(imgUrl);
+                        await _imageRepository.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0));
                         order++;
                     }
                 }
@@ -115,6 +122,15 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         await _serviceRepository.UpdateAsync(service);
         
         return true;
+    }
+
+    private static string CleanImageName(string pathOrUrl)
+    {
+        if (string.IsNullOrWhiteSpace(pathOrUrl)) return pathOrUrl;
+        if (pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) || 
+            pathOrUrl.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            return pathOrUrl;
+        return System.IO.Path.GetFileName(pathOrUrl);
     }
 
     private async Task<bool> IsClinicCategoryAsync(int? categoryId, int? subCategoryId)

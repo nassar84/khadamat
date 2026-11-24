@@ -1,0 +1,977 @@
+@using Khadamat.Application.DTOs
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject Khadamat.BlazorUI.Services.ApiClient Api
+@inject Khadamat.BlazorUI.State.AppState AppState
+@inject IJSRuntime JS
+@inject IFeedbackService Feedback
+@inject AuthenticationStateProvider AuthStateProvider
+@implements IDisposable
+
+@if (IsOpen)
+{
+    <div class="modal fade show d-block" id="nominateProviderModal" tabindex="-1" style="background: rgba(0,0,0,0.65); z-index: 1055;" @onclick="CloseModal">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" @onclick:stopPropagation="true" style="max-width: 600px;">
+            <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+                <!-- Header Banner with High Quality 3D Artwork -->
+                <div class="position-relative overflow-hidden text-white border-0" style="min-height: 200px;">
+                    <!-- Background Image with Gradient Overlay -->
+                    <div class="position-absolute w-100 h-100 top-0 start-0" style="background-image: url('images/banners/nominate_banner.jpg'); background-size: cover; background-position: center 20%; filter: brightness(0.96);"></div>
+                    <div class="position-absolute w-100 h-100 top-0 start-0" style="background: linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(30,58,138,0.65) 50%, rgba(15,23,42,0.92) 100%);"></div>
+
+                    <!-- Close Button -->
+                    <button type="button" class="btn btn-sm btn-light bg-dark bg-opacity-50 text-white rounded-circle position-absolute top-0 end-0 m-3 border-0 shadow-sm z-3" @onclick="CloseModal" aria-label="Close" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
+                        <i class="fa-solid fa-xmark fs-6"></i>
+                    </button>
+
+                    <!-- Content on top of background -->
+                    <div class="position-relative z-2 p-3 p-md-4 text-center">
+                        <div class="d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill mb-2 shadow-sm" style="background: rgba(15, 23, 42, 0.75); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); backdrop-filter: blur(8px); font-size: 0.78rem;">
+                            <i class="fa-solid fa-star"></i>
+                            <span class="fw-bold">مبادرة مجتمع خدماوي - سرس الليان</span>
+                            <i class="fa-solid fa-star"></i>
+                        </div>
+
+                        <h4 class="fw-bold mb-1 text-white" style="text-shadow: 0 2px 8px rgba(0,0,0,0.85); font-size: 1.25rem;">
+                            رشّح أي صاحب خدمة.. وكن سبباً في زيادة رزقه
+                        </h4>
+
+                        <p class="text-white text-opacity-95 small mb-2 mx-auto" style="max-width: 460px; text-shadow: 0 1px 6px rgba(0,0,0,0.85); font-size: 0.85rem; line-height: 1.5;">
+                            تعرف دكتور، مدرس، فني، محل، أو أي شخص شاطر بيقدم خدمة في سرس الليان والمنوفية؟ رشّحه لخدماوي لدعمه ومساعدة أهل بلدك يوصلوا له بكل سهولة!
+                        </p>
+
+                        <!-- Highlights Pills -->
+                        <div class="d-flex justify-content-center align-items-center gap-1 gap-md-2 flex-wrap">
+                            <span class="rounded-pill px-2 py-1 fw-bold shadow-sm" style="background: rgba(15, 23, 42, 0.75); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); backdrop-filter: blur(6px); font-size: 0.74rem;">
+                                <i class="fa-solid fa-handshake text-warning me-1"></i> دعم أصحاب المهن والخدمات
+                            </span>
+                            <span class="rounded-pill px-2 py-1 fw-bold shadow-sm" style="background: rgba(15, 23, 42, 0.75); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); backdrop-filter: blur(6px); font-size: 0.74rem;">
+                                <i class="fa-solid fa-shield-halved text-success me-1"></i> أمان وثقة
+                            </span>
+                            <span class="rounded-pill px-2 py-1 fw-bold shadow-sm" style="background: rgba(15, 23, 42, 0.75); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); backdrop-filter: blur(6px); font-size: 0.74rem;">
+                                <i class="fa-brands fa-whatsapp text-success me-1"></i> تواصل سريع
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="modal-body p-3 p-md-4">
+                    @if (isSuccessSubmitted)
+                    {
+                        @if (isAdmin)
+                        {
+                            <!-- Admin Success View with WhatsApp Buttons and Form Preview -->
+                            <div class="text-center py-2">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary px-3 py-1 rounded-pill small">
+                                        <i class="fa-solid fa-shield-halved me-1"></i> لوحة الإدارة
+                                    </span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs" @onclick="ReturnToEdit">
+                                        <i class="fa-solid fa-arrow-right"></i>
+                                        <span class="small fw-bold">تعديل</span>
+                                    </button>
+                                </div>
+                                <div class="mb-3 text-success">
+                                    <i class="fa-solid fa-circle-check" style="font-size: 3.5rem;"></i>
+                                </div>
+                                <h5 class="fw-bold text-success mb-2">تم تسجيل الترشيح بنجاح!</h5>
+                                <p class="text-muted small mb-3">
+                                    تم حفظ ترشيح مقدم الخدمة. يمكنك الآن إرسال الدعوة والاستمارة لمقدم الخدمة مباشرة عبر واتساب:
+                                </p>
+
+                                <!-- Preview of Invitation Message -->
+                                <div class="text-start bg-light p-3 rounded-4 mb-3 border position-relative" style="font-size: 0.82rem; max-height: 200px; overflow-y: auto; direction: rtl; white-space: pre-line; line-height: 1.6;">
+                                    <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+                                        <span class="fw-bold text-primary small"><i class="fa-solid fa-message me-1"></i> نص رسالة الدعوة والاستمارة:</span>
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0" style="font-size: 0.72rem;" @onclick="CopyInviteText">
+                                            <i class="fa-solid @(isCopied ? "fa-check text-success" : "fa-copy") me-1"></i>
+                                            @(isCopied ? "تم النسخ!" : "نسخ")
+                                        </button>
+                                    </div>
+                                    @inviteMessageText
+                                </div>
+
+                                <div class="d-grid gap-2">
+                                    @if (!string.IsNullOrEmpty(whatsAppInviteProviderUrl))
+                                    {
+                                        <a href="@whatsAppInviteProviderUrl" target="_blank" 
+                                           class="btn btn-whatsapp text-white rounded-pill py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm"
+                                           style="background-color: #25D366 !important; border-color: #25D366 !important; color: #ffffff !important;">
+                                            <i class="fa-brands fa-whatsapp fs-5 text-white" style="color: #ffffff !important;"></i>
+                                            <span class="text-white" style="color: #ffffff !important;">إرسال الدعوة والاستمارة لمقدم الخدمة عبر واتساب 📲</span>
+                                        </a>
+                                    }
+                                    <button type="button" class="btn btn-outline-secondary rounded-pill py-2 fw-bold d-flex align-items-center justify-content-center gap-2" @onclick="CopyInviteText">
+                                        <i class="fa-solid @(isCopied ? "fa-check text-success" : "fa-copy")"></i>
+                                        @(isCopied ? "تم نسخ نص الدعوة للحافظة بنجاح!" : "نسخ نص الدعوة والاستمارة")
+                                    </button>
+                                    <button type="button" class="btn btn-light rounded-pill py-2 text-muted mt-1" @onclick="ResetForm">
+                                        ترشيح صاحب خدمة آخر
+                                    </button>
+                                    <button type="button" class="btn btn-link text-decoration-none text-muted py-1" @onclick="CloseModal">
+                                        إغلاق
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Regular User Confirmation View: Sent to Administration ONLY -->
+                            <div class="text-center py-3">
+                                <div class="mb-3 text-success">
+                                    <i class="fa-solid fa-circle-check" style="font-size: 4rem;"></i>
+                                </div>
+                                <h5 class="fw-bold text-success mb-2">تم إرسال بيانات الترشيح للإدارة بنجاح! 🌟</h5>
+                                <p class="text-muted small mb-3 mx-auto" style="line-height: 1.6; font-size: 0.9rem;">
+                                    شكراً لمساهمتك الكريمة في توسيع عائلة خدماوي ودعم أصحاب المهن.
+                                    <br />
+                                    تم استلام بيانات مقدم الخدمة <strong>(@providerName)</strong> من قِبل إدارة خدماوي، وسيقوم فريق العمل بمراجعتها والتواصل معه لاستكمال انضمامه.
+                                </p>
+
+                                <div class="p-3 mb-3 rounded-4 bg-light border text-start" style="font-size: 0.85rem;">
+                                    <div class="d-flex justify-content-between py-1 border-bottom">
+                                        <span class="text-muted">مقدم الخدمة المرشح:</span>
+                                        <span class="fw-bold text-dark">@providerName</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between py-1 border-bottom">
+                                        <span class="text-muted">رقم الهاتف:</span>
+                                        <span class="fw-bold text-dark" dir="ltr">@phoneNumber</span>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(GetFullProfessionSummary()))
+                                    {
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">المهنة / التخصص:</span>
+                                            <span class="fw-bold text-dark">@GetFullProfessionSummary()</span>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(GetFullLocationSummary()))
+                                    {
+                                        <div class="d-flex justify-content-between py-1 border-bottom">
+                                            <span class="text-muted">المنطقة / العنوان:</span>
+                                            <span class="fw-bold text-dark">@GetFullLocationSummary()</span>
+                                        </div>
+                                    }
+                                    <div class="d-flex justify-content-between pt-1">
+                                        <span class="text-muted">الحالة:</span>
+                                        <span class="badge bg-success-subtle text-success border border-success">تم الاستلام - قيد مراجعة الإدارة</span>
+                                    </div>
+                                </div>
+
+                                <div class="d-grid gap-2">
+                                    <button type="button" class="btn btn-primary rounded-pill py-2.5 fw-bold shadow-sm" @onclick="ResetForm">
+                                        ترشيح صاحب خدمة آخر
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary rounded-pill py-2 text-muted" @onclick="CloseModal">
+                                        إغلاق
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <!-- Input Form -->
+                        @if (!string.IsNullOrEmpty(errorMessage))
+                        {
+                            <div class="alert alert-danger py-2 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                <span>@errorMessage</span>
+                            </div>
+                        }
+
+                        <!-- بيانات مقدم الخدمة -->
+                        <div class="fw-bold small mb-2 text-primary d-flex align-items-center gap-1.5">
+                            <i class="fa-solid fa-id-card"></i>
+                            <span>بيانات مقدم الخدمة</span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">اسم مقدم الخدمة أو النشاط <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 rounded-start-pill"><i class="fa-solid fa-user text-muted"></i></span>
+                                <input type="text" @bind="providerName" class="form-control border-start-0 border-end-0 px-3" placeholder="مثال: د/ محمد، أ / أحمد، ورشة الأمل...">
+                                <button type="button" class="btn btn-light border border-start-0 rounded-end-pill px-3 text-primary d-inline-flex align-items-center justify-content-center shadow-2xs"
+                                        style="font-size: 0.95rem; background: #eff6ff; border-color: #bfdbfe !important;"
+                                        @onclick="PickContact" disabled="@isPickingContact" title="اختيار من جهات الاتصال المسجلة على هاتفك">
+                                    @if (isPickingContact)
+                                    {
+                                        <span class="spinner-border spinner-border-sm text-primary" style="width: 14px; height: 14px;"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-user-plus text-primary"></i>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">رقم هاتف صاحب الخدمة <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 rounded-start-pill"><i class="fa-solid fa-phone text-muted"></i></span>
+                                <input type="tel" @bind="phoneNumber" class="form-control border-start-0 rounded-end-pill px-3" placeholder="01xxxxxxxxx" style="direction:ltr;">
+                            </div>
+                        </div>
+
+                        <!-- نوع وتصنيف الخدمة (هرمي) -->
+                        <div class="p-3 mb-3 rounded-3 bg-light bg-opacity-75 border">
+                            <div class="fw-bold small mb-2 text-primary d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-layer-group"></i>
+                                <span>تصنيف ونوع الخدمة</span>
+                            </div>
+
+                            <!-- الفئة الرئيسية -->
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold mb-1">الفئة الرئيسية <span class="text-danger">*</span></label>
+                                @if (isLoadingMainCategories)
+                                {
+                                    <div class="form-control form-control-sm rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
+                                        <span class="spinner-border spinner-border-sm text-primary"></span> جاري التحميل...
+                                    </div>
+                                }
+                                else
+                                {
+                                    <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border" value="@selectedMainCategoryId" @onchange="OnMainCategoryChanged">
+                                        <option value="">اختر الفئة الرئيسية...</option>
+                                        @foreach (var mc in mainCategories)
+                                        {
+                                            <option value="@mc.Id">@mc.Name</option>
+                                        }
+                                    </select>
+                                }
+                            </div>
+
+                            <!-- الفئة الفرعية / القسم -->
+                            @if (selectedMainCategoryId.HasValue)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1">الفئة الفرعية / القسم @(categories.Any() ? "*" : "(مباشر)")</label>
+                                    @if (isLoadingCategories)
+                                    {
+                                        <div class="form-control form-control-sm rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
+                                            <span class="spinner-border spinner-border-sm text-primary"></span> جاري تحميل الأقسام...
+                                        </div>
+                                    }
+                                    else if (categories.Count == 0)
+                                    {
+                                        <div class="p-2 small rounded-3 bg-light border text-success">
+                                            <i class="fa-solid fa-circle-check me-1"></i> لا توجد أقسام فرعية — سيتم تقديم الترشيح مباشرة تحت هذه الفئة الرئيسية.
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border" value="@selectedCategoryId" @onchange="OnCategoryChanged">
+                                            <option value="">اختر القسم الفرعي...</option>
+                                            @foreach (var c in categories)
+                                            {
+                                                <option value="@c.Id">@c.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                </div>
+                            }
+
+                            <!-- التخصص الفرعي -->
+                            @if (selectedCategoryId.HasValue && subCategories.Any())
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold mb-1">الخدمة الفرعية / التخصص</label>
+                                    @if (isLoadingSubCategories)
+                                    {
+                                        <div class="form-control form-control-sm rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
+                                            <span class="spinner-border spinner-border-sm text-primary"></span> جاري التحميل...
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border" value="@selectedSubCategoryId" @onchange="OnSubCategoryChanged">
+                                            <option value="">اختر التخصص...</option>
+                                            @foreach (var sc in subCategories)
+                                            {
+                                                <option value="@sc.Id">@sc.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                </div>
+                            }
+
+                            <!-- الخدمة المحددة -->
+                            @if (selectedCategoryId.HasValue)
+                            {
+                                <div class="mb-1">
+                                    <label class="form-label small fw-bold mb-1">الخدمة بالتحديد (اختياري)</label>
+                                    <input type="text" @bind="specificServiceName" class="form-control form-control-sm rounded-pill px-3 shadow-sm border" placeholder="مثال: تأسيس وتشطيبات، صيانة فلاتر...">
+                                </div>
+
+                                <div class="p-2 bg-white rounded-3 border d-flex align-items-center gap-1 small text-muted mt-2 shadow-sm" style="font-size: 0.8rem;">
+                                    <i class="fa-solid fa-check text-success"></i>
+                                    <span class="text-secondary">المسار:</span>
+                                    <span class="fw-bold text-dark">@GetFullProfessionSummary()</span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- الموقع الجغرافي (المحافظة والمدينة) -->
+                        <div class="p-3 mb-3 rounded-3 bg-light bg-opacity-75 border">
+                            <div class="fw-bold small mb-2 text-primary d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                                <span>المنطقة والتواجد الجغرافي</span>
+                            </div>
+
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold mb-1">المحافظة <span class="text-danger">*</span></label>
+                                    @if (isLoadingGovernorates)
+                                    {
+                                        <div class="form-control form-control-sm rounded-pill text-muted small bg-white">
+                                            <span class="spinner-border spinner-border-sm text-primary"></span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border" value="@selectedGovernorateId" @onchange="OnGovernorateChanged">
+                                            <option value="">المحافظة...</option>
+                                            @foreach (var gov in governorates)
+                                            {
+                                                <option value="@gov.Id">@gov.NameAr</option>
+                                            }
+                                        </select>
+                                    }
+                                </div>
+
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold mb-1">المدينة / المركز <span class="text-danger">*</span></label>
+                                    @if (isLoadingCities)
+                                    {
+                                        <div class="form-control form-control-sm rounded-pill text-muted small bg-white">
+                                            <span class="spinner-border spinner-border-sm text-primary"></span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border" value="@selectedCityId" @onchange="OnCityChanged" disabled="@(!selectedGovernorateId.HasValue)">
+                                            <option value="">@(selectedGovernorateId.HasValue ? "المدينة..." : "المحافظة أولاً")</option>
+                                            @foreach (var c in cities)
+                                            {
+                                                <option value="@c.Id">@c.NameAr</option>
+                                            }
+                                        </select>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="mb-1">
+                                <label class="form-label small fw-bold mb-1">الحي / المنطقة أو الشارع (اختياري)</label>
+                                <input type="text" @bind="areaDetail" class="form-control form-control-sm rounded-pill px-3 shadow-sm border" placeholder="مثال: مدينة نصر، شارع التحرير...">
+                            </div>
+
+                            @if (selectedGovernorateId.HasValue && selectedCityId.HasValue)
+                            {
+                                <div class="p-2 bg-white rounded-3 border d-flex align-items-center gap-1 small text-muted mt-2 shadow-sm" style="font-size: 0.8rem;">
+                                    <i class="fa-solid fa-location-dot text-danger"></i>
+                                    <span class="text-secondary">الموقع:</span>
+                                    <span class="fw-bold text-dark">@GetFullLocationSummary()</span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- ملاحظات -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">ملاحظات عن جودة خدمته وأمانته (اختياري)</label>
+                            <textarea @bind="notes" rows="2" class="form-control rounded-3" placeholder="مثال: متميز جداً في مجاله، مواعيده دقيقة، وأسعاره معقولة..."></textarea>
+                        </div>
+
+                        <!-- بيانات مقدم الترشيح -->
+                        <div class="p-2 mb-3 rounded-3 bg-light border">
+                            <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-id-badge text-primary me-1"></i> بياناتك كمقدم الترشيح</label>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <input type="text" @bind="nominatedByName" class="form-control form-control-sm rounded-pill px-3" placeholder="اسمك">
+                                </div>
+                                <div class="col-6">
+                                    <input type="tel" @bind="nominatedByPhone" class="form-control form-control-sm rounded-pill px-3" placeholder="رقم هاتفك" style="direction:ltr;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mt-4">
+                            <button class="btn btn-primary rounded-pill py-2.5 fw-bold shadow-sm" disabled="@isSubmitting" @onclick="SubmitNomination">
+                                @if (isSubmitting)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                    <span>جاري إرسال بيانات الترشيح للإدارة...</span>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-paper-plane me-2"></i>
+                                    <span>@(isAdmin ? "تسجيل الترشيح وإرساله 🚀" : "إرسال بيانات الترشيح لإدارة خدماوي 🚀")</span>
+                                }
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+    [Parameter] public string? InitialProfession { get; set; }
+
+    private string providerName = "";
+    private string phoneNumber = "";
+    private string notes = "";
+    private string nominatedByName = "";
+    private string nominatedByPhone = "";
+
+    // Categories Hierarchy
+    private List<MainCategoryDto> mainCategories = new();
+    private List<CategoryDto> categories = new();
+    private List<SubCategoryDto> subCategories = new();
+    private int? selectedMainCategoryId;
+    private int? selectedCategoryId;
+    private int? selectedSubCategoryId;
+    private string specificServiceName = "";
+
+    private bool isLoadingMainCategories = false;
+    private bool isLoadingCategories = false;
+    private bool isLoadingSubCategories = false;
+
+    // Location Hierarchy
+    private List<GovernorateDto> governorates = new();
+    private List<CityDto> cities = new();
+    private int? selectedGovernorateId;
+    private int? selectedCityId;
+    private string areaDetail = "";
+
+    private bool isLoadingGovernorates = false;
+    private bool isLoadingCities = false;
+
+    private bool isSubmitting = false;
+    private bool isSuccessSubmitted = false;
+    private bool isAdmin = false;
+    private string errorMessage = "";
+    private string whatsAppAdminUrl = "";
+    private string whatsAppInviteProviderUrl = "";
+    private string inviteMessageText = "";
+    private bool isCopied = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            try
+            {
+                var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+                var user = authState.User;
+                if (user.Identity?.IsAuthenticated == true)
+                {
+                    isAdmin = user.IsInRole("Admin") ||
+                              user.IsInRole("SuperAdmin") ||
+                              user.IsInRole("SystemAdmin") ||
+                              AppState.IsAdmin;
+                }
+                else
+                {
+                    isAdmin = AppState.IsAdmin;
+                }
+            }
+            catch
+            {
+                isAdmin = AppState.IsAdmin;
+            }
+
+            if (!string.IsNullOrEmpty(InitialProfession))
+            {
+                specificServiceName = InitialProfession;
+            }
+
+            if (string.IsNullOrEmpty(nominatedByName) && AppState.IsAuthenticated)
+            {
+                nominatedByName = AppState.UserName ?? "";
+                nominatedByPhone = AppState.PhoneNumber ?? "";
+            }
+
+            if (!mainCategories.Any() || !governorates.Any())
+            {
+                await LoadInitialDataAsync();
+            }
+        }
+    }
+
+    private async Task LoadInitialDataAsync()
+    {
+        isLoadingMainCategories = true;
+        isLoadingGovernorates = true;
+        StateHasChanged();
+
+        try
+        {
+            var mainTask = Api.GetMainCategoriesAsync();
+            var govTask = Api.GetGovernoratesAsync();
+            await Task.WhenAll(mainTask, govTask);
+            mainCategories = await mainTask;
+            governorates = await govTask;
+
+            var defaultCraft = mainCategories.FirstOrDefault(m => m.Name.Contains("حرف") || m.Id == 6);
+            if (defaultCraft != null && !selectedMainCategoryId.HasValue)
+            {
+                selectedMainCategoryId = defaultCraft.Id;
+                await LoadCategoriesForMain(defaultCraft.Id);
+            }
+
+            // Default location: المنوفية - سرس الليان
+            await ApplyDefaultLocation();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[NominateModal] Error loading initial data: {ex.Message}");
+        }
+        finally
+        {
+            isLoadingMainCategories = false;
+            isLoadingGovernorates = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CloseModal()
+    {
+        IsOpen = false;
+        await IsOpenChanged.InvokeAsync(false);
+    }
+
+    private async Task OnMainCategoryChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedMainCategoryId = id;
+            await LoadCategoriesForMain(id);
+        }
+        else
+        {
+            selectedMainCategoryId = null;
+            categories.Clear();
+            selectedCategoryId = null;
+            subCategories.Clear();
+            selectedSubCategoryId = null;
+        }
+    }
+
+    private async Task LoadCategoriesForMain(int mainId)
+    {
+        isLoadingCategories = true;
+        selectedCategoryId = null;
+        subCategories.Clear();
+        selectedSubCategoryId = null;
+        StateHasChanged();
+
+        try
+        {
+            categories = await Api.GetCategoriesByMainIdAsync(mainId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[NominateModal] Error loading categories: {ex.Message}");
+            categories = new();
+        }
+        finally
+        {
+            isLoadingCategories = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnCategoryChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedCategoryId = id;
+            await LoadSubCategoriesForCat(id);
+        }
+        else
+        {
+            selectedCategoryId = null;
+            subCategories.Clear();
+            selectedSubCategoryId = null;
+        }
+    }
+
+    private async Task LoadSubCategoriesForCat(int catId)
+    {
+        isLoadingSubCategories = true;
+        selectedSubCategoryId = null;
+        StateHasChanged();
+
+        try
+        {
+            subCategories = await Api.GetSubCategoriesByCategoryIdAsync(catId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[NominateModal] Error loading subcategories: {ex.Message}");
+            subCategories = new();
+        }
+        finally
+        {
+            isLoadingSubCategories = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnSubCategoryChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedSubCategoryId = id;
+        }
+        else
+        {
+            selectedSubCategoryId = null;
+        }
+    }
+
+    private async Task OnGovernorateChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedGovernorateId = id;
+            isLoadingCities = true;
+            selectedCityId = null;
+            StateHasChanged();
+
+            try
+            {
+                cities = await Api.GetCitiesAsync(id);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[NominateModal] Error loading cities: {ex.Message}");
+                cities = new();
+            }
+            finally
+            {
+                isLoadingCities = false;
+                StateHasChanged();
+            }
+        }
+        else
+        {
+            selectedGovernorateId = null;
+            cities.Clear();
+            selectedCityId = null;
+        }
+    }
+
+    private void OnCityChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedCityId = id;
+        }
+        else
+        {
+            selectedCityId = null;
+        }
+    }
+
+    private string GetFullProfessionSummary()
+    {
+        var parts = new List<string>();
+        var m = mainCategories.FirstOrDefault(x => x.Id == selectedMainCategoryId);
+        if (m != null) parts.Add(m.Name);
+        var c = categories.FirstOrDefault(x => x.Id == selectedCategoryId);
+        if (c != null) parts.Add(c.Name);
+        var s = subCategories.FirstOrDefault(x => x.Id == selectedSubCategoryId);
+        if (s != null) parts.Add(s.Name);
+        if (!string.IsNullOrWhiteSpace(specificServiceName)) parts.Add(specificServiceName.Trim());
+        return parts.Any() ? string.Join(" ◀ ", parts) : "يرجى اختيار التصنيف";
+    }
+
+    private string GetFullLocationSummary()
+    {
+        var parts = new List<string>();
+        var g = governorates.FirstOrDefault(x => x.Id == selectedGovernorateId);
+        if (g != null) parts.Add(g.NameAr);
+        var c = cities.FirstOrDefault(x => x.Id == selectedCityId);
+        if (c != null) parts.Add(c.NameAr);
+        if (!string.IsNullOrWhiteSpace(areaDetail)) parts.Add($"({areaDetail.Trim()})");
+        return parts.Any() ? string.Join(" - ", parts) : "";
+    }
+
+    private async Task ApplyDefaultLocation()
+    {
+        if (governorates != null && governorates.Any())
+        {
+            var defaultGov = governorates.FirstOrDefault(g => g.NameAr.Contains("منوفية") || g.Id == 10);
+            if (defaultGov != null)
+            {
+                selectedGovernorateId = defaultGov.Id;
+                try
+                {
+                    cities = await Api.GetCitiesAsync(defaultGov.Id);
+                    var defaultCity = cities.FirstOrDefault(c => c.NameAr.Contains("سرس") || c.Id == 212);
+                    if (defaultCity != null)
+                    {
+                        selectedCityId = defaultCity.Id;
+                    }
+                    else if (cities.Any())
+                    {
+                        selectedCityId = cities.First().Id;
+                    }
+                }
+                catch { }
+            }
+        }
+    }
+
+    private void ReturnToEdit()
+    {
+        isSuccessSubmitted = false;
+        errorMessage = "";
+    }
+
+    private void ResetForm()
+    {
+        providerName = "";
+        phoneNumber = "";
+        notes = "";
+        specificServiceName = "";
+        areaDetail = "";
+        selectedSubCategoryId = null;
+        isSuccessSubmitted = false;
+        errorMessage = "";
+        whatsAppAdminUrl = "";
+        whatsAppInviteProviderUrl = "";
+        inviteMessageText = "";
+        isCopied = false;
+        _ = ApplyDefaultLocation();
+    }
+
+    private async Task CopyInviteText()
+    {
+        if (string.IsNullOrEmpty(inviteMessageText)) return;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", inviteMessageText);
+            isCopied = true;
+            StateHasChanged();
+            await Task.Delay(2500);
+            isCopied = false;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[NominateModal] Copy error: {ex.Message}");
+        }
+    }
+
+    private async Task SubmitNomination()
+    {
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(providerName))
+        {
+            errorMessage = "يرجى كتابة اسم صاحب الخدمة / الفني";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Trim().Length < 8)
+        {
+            errorMessage = "يرجى كتابة رقم هاتف صحيح";
+            return;
+        }
+
+        if (!selectedMainCategoryId.HasValue)
+        {
+            errorMessage = "يرجى اختيار الفئة الرئيسية للخدمة";
+            return;
+        }
+
+        if (categories.Any() && !selectedCategoryId.HasValue)
+        {
+            errorMessage = "يرجى اختيار الفئة الفرعية للخدمة";
+            return;
+        }
+
+        if (!selectedGovernorateId.HasValue || !selectedCityId.HasValue)
+        {
+            errorMessage = "يرجى اختيار المحافظة والمدينة";
+            return;
+        }
+
+        isSubmitting = true;
+
+        try
+        {
+            var mainCat = mainCategories.FirstOrDefault(m => m.Id == selectedMainCategoryId);
+            var cat = categories.FirstOrDefault(c => c.Id == selectedCategoryId);
+            var subCat = subCategories.FirstOrDefault(s => s.Id == selectedSubCategoryId);
+            var gov = governorates.FirstOrDefault(g => g.Id == selectedGovernorateId);
+            var cityItem = cities.FirstOrDefault(c => c.Id == selectedCityId);
+
+            var profParts = new List<string>();
+            if (mainCat != null) profParts.Add(mainCat.Name);
+            if (cat != null) profParts.Add(cat.Name);
+            if (subCat != null) profParts.Add(subCat.Name);
+            if (!string.IsNullOrWhiteSpace(specificServiceName)) profParts.Add(specificServiceName.Trim());
+            string fullProfession = string.Join(" > ", profParts);
+
+            var locParts = new List<string>();
+            if (gov != null) locParts.Add(gov.NameAr);
+            if (cityItem != null) locParts.Add(cityItem.NameAr);
+            if (!string.IsNullOrWhiteSpace(areaDetail)) locParts.Add($"({areaDetail.Trim()})");
+            string fullCity = string.Join(" - ", locParts);
+
+            var req = new CreateNominationRequest
+            {
+                ProviderName = providerName.Trim(),
+                PhoneNumber = phoneNumber.Trim(),
+                Profession = fullProfession,
+                City = fullCity,
+                Notes = notes?.Trim(),
+                NominatedByName = nominatedByName?.Trim(),
+                NominatedByPhone = nominatedByPhone?.Trim(),
+                MainCategoryId = selectedMainCategoryId,
+                MainCategoryName = mainCat?.Name,
+                CategoryId = selectedCategoryId,
+                CategoryName = cat?.Name,
+                SubCategoryId = selectedSubCategoryId,
+                SubCategoryName = subCat?.Name,
+                ServiceName = specificServiceName?.Trim(),
+                GovernorateId = selectedGovernorateId,
+                GovernorateName = gov?.NameAr,
+                CityId = selectedCityId,
+                CityName = cityItem?.NameAr,
+                AreaDetail = areaDetail?.Trim()
+            };
+
+            var response = await Api.PostAsync<NominationSubmitResponse>("v1/nominations", req);
+            if (response != null && response.Success)
+            {
+                isSuccessSubmitted = true;
+                whatsAppAdminUrl = response.WhatsAppUrl ?? "";
+
+                // Build invite link for provider with full attractive invitation and form
+                var downloadUrl = !string.IsNullOrEmpty(AppState.GooglePlayUrl)
+                    ? AppState.GooglePlayUrl
+                    : "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+
+                var appWhatsApp = !string.IsNullOrWhiteSpace(AppState.ContactWhatsApp) 
+                    ? AppState.ContactWhatsApp 
+                    : (!string.IsNullOrWhiteSpace(AppState.ContactPhone) ? AppState.ContactPhone : "01065016032");
+
+                var waDirectLink = PhoneNumberHelper.GetWhatsAppUrl(appWhatsApp, $"السلام عليكم، بخصوص ترشيح خدمتي ({providerName}) على تطبيق خدماوي:");
+
+                inviteMessageText =
+                    $"السلام عليكم أ / {providerName} 🌹\n" +
+                    $"تحياتنا لك من إدارة تطبيق ومنصة 'خدماوي'.\n" +
+                    $"ألف مبروك! أحد عملائك وجيرانك في منطقتك رشح خدماتك تقديراً لأنك متميز وشاطر وأمين في مجالك 🌟\n\n" +
+                    $"منصة وتطبيق 'خدماوي' هي همزة الوصل بين أصحاب ومقدمي الخدمات والعملاء في منطقتهم مباشرة، لمساعدتك في الوصول لعملاء جدد وتوسيع نطاق أعمالك بدون أي وسيط أو عمولة! 🤝\n\n" +
+                    $"🎁 التسجيل مجاناً تماماً، والاشتراك أول 3 شهور مجاناً 100% وبدون أي مصاريف إدارية أو عمولات!\n\n" +
+                    $"عشان ننشر صفحتك ونفعل حسابك ويظهر نشاطك للناس فوراً، محتاجين منك ترسل لنا بياناتك كاملة هنا:\n\n" +
+                    $"📝 استمارة انضمام مقدم أو صاحب خدمة (يرجى إرسال وتأكيد البيانات كاملة):\n" +
+                    $"• الاسم الكريم / الاسم التجاري: {providerName}\n" +
+                    $"• المهنة / التخصص أو نوع الخدمة: {fullProfession}\n" +
+                    $"• العنوان أو نطاق تقديم الخدمة (المحافظة / المدينة / المنطقة أو اسم المحل/المقر إن وُجد): {fullCity}\n" +
+                    $"• أرقام التواصل الأساسية والواتساب: {phoneNumber}\n" +
+                    $"• رابط صفحة فيسبوك أو وسائل التواصل (إن وُجد): .....\n" +
+                    $"• مواعيد وأيام العمل وسنين الخبرة: .....\n" +
+                    $"• نبذة مختصرة أو أي معلومات إضافية تحب نكتبها في صفحتك لتعريف العملاء بنشاطك: .....\n\n" +
+                    $"📸 فضلاً وليس أمراً، أرسل لنا هنا في نفس المحادثة:\n" +
+                    $"✅ كارت العمل (Business Card) أو لوجو النشاط أو بطاقتك (إن وُجد)\n" +
+                    $"✅ صورتك الشخصية أو شعار النشاط لو حابب يظهر على صفحتك\n" +
+                    $"✅ صور أو فيديوهات أو نماذج من شغلك وخدماتك السابقة لإبراز تميزك وخبرتك للعملاء! 🌟💼\n\n" +
+                    $"💬 كما يمكنك أيضاً مراسلتنا وتأكيد بياناتك مباشرة عبر رقم واتساب التطبيق:\n" +
+                    $"📞 رقم واتساب خدماوي: {appWhatsApp}\n" +
+                    $"🔗 رابط المحادثة المباشر مع إدارة التطبيق: {waDirectLink}\n\n" +
+                    $"📱 رابط تحميل تطبيق خدماوي من متجر Google Play:\n{downloadUrl}\n\n" +
+                    $"أو رابط الموقع والتحميل المباشر:\nhttps://khadamawy.eis-dev.com\n\n" +
+                    $"مستنيين ردك وبياناتك ونماذج شغلك عشان نطلق حسابك فوراً ونسعد بوجودك معنا في عائلة خدماوي! 💙\n" +
+                    $"فريق إدارة منصة خدماوي";
+
+                whatsAppInviteProviderUrl = PhoneNumberHelper.GetWhatsAppUrl(phoneNumber, inviteMessageText);
+            }
+            else
+            {
+                errorMessage = response?.Message ?? "تعذر تسجيل الترشيح، يرجى المحاولة لاحقاً";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "حدث خطأ: " + ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private bool isPickingContact = false;
+    private DotNetObjectReference<NominateProviderModal>? _dotNetRef;
+
+    private async Task PickContact()
+    {
+        isPickingContact = true;
+        StateHasChanged();
+        try
+        {
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            var res = await JS.InvokeAsync<ContactPickResult>("window.pickContactFromDevice", _dotNetRef);
+            if (res != null && res.Success)
+            {
+                ApplyContact(res.Name, res.Phone);
+            }
+            else if (res != null && res.NotSupported)
+            {
+                Feedback.ShowInfo(res.Message ?? "خاصية اختيار جهات الاتصال متاحة على الهواتف الذكية عبر متصفح أندرويد (Chrome) أو تطبيق خدماوي.");
+            }
+            else if (res != null && !res.Cancelled && !res.PendingNative)
+            {
+                Feedback.ShowWarning("لم نتمكن من قراءة جهة الاتصال، يرجى كتابتها يدوياً.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error picking contact: {ex.Message}");
+        }
+        finally
+        {
+            isPickingContact = false;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public void OnNativeContactPicked(string name, string phone)
+    {
+        ApplyContact(name, phone);
+    }
+
+    private void ApplyContact(string? name, string? phone)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            providerName = name.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var p = phone.Trim().Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "");
+            if (p.StartsWith("+201")) p = p.Substring(2);
+            else if (p.StartsWith("00201")) p = p.Substring(3);
+            else if (p.StartsWith("201")) p = p.Substring(1);
+            phoneNumber = p;
+        }
+        StateHasChanged();
+        Feedback.ShowSuccess("تم اختيار جهة الاتصال بنجاح وتعبئة البيانات! 👤📱");
+    }
+
+    public void Dispose()
+    {
+        _dotNetRef?.Dispose();
+    }
+}

@@ -10,14 +10,8 @@
 <div class="auth-container d-flex justify-content-center align-items-center py-5">
     <div class="glass-card p-4 p-md-5 w-100" style="max-width: 700px;">
         <div class="text-center mb-4">
-             @if (!string.IsNullOrEmpty(AppState.AppLogo))
-             {
-                 <img src="@AppState.AppLogo" alt="@AppState.AppName" class="auth-logo mb-3" style="max-height: 80px;" />
-             }
-             else
-             {
-                 <h2 class="brand-name mb-2">@AppState.AppName</h2>
-             }
+             <img src="@AppState.LogoUrl" alt="@AppState.AppName" class="auth-logo mb-2" style="max-height: 80px;" onerror="this.onerror=null;this.src='/logo.png';" />
+             <h2 class="brand-name mb-2">@AppState.AppName</h2>
              <h4 class="text-muted">إنشاء حساب جديد</h4>
         </div>
         
@@ -75,11 +69,20 @@
                 </div>
 
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">اسم المستخدم</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0">اسم المستخدم</label>
+                        @if (!string.IsNullOrWhiteSpace(registerModel.PhoneNumber) && registerModel.UserName != registerModel.PhoneNumber)
+                        {
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none xx-small text-primary fw-semibold" @onclick="UsePhoneAsUserName">
+                                <i class="fas fa-mobile-alt me-1"></i>استخدام رقم الهاتف
+                            </button>
+                        }
+                    </div>
                     <div class="input-group">
                          <span class="input-group-text glass-input-addon"><i class="fas fa-user-tag"></i></span>
-                         <InputText @bind-Value="registerModel.UserName" class="form-control glass-input" placeholder="مثال: ahmed_2024 أو أحمد_2024" />
+                         <input value="@registerModel.UserName" @oninput="OnUserNameInput" class="form-control glass-input" placeholder="مثال: 01012345678 أو ahmed_2024" />
                     </div>
+                    <div class="form-text xx-small text-muted"><i class="fas fa-info-circle me-1"></i>يمكنك استخدام رقم هاتفك كاسم مستخدم لتسجيل الدخول بسهولة</div>
                     <ValidationMessage For="@(() => registerModel.UserName)" />
                 </div>
 
@@ -92,13 +95,22 @@
                     <ValidationMessage For="@(() => registerModel.Email)" />
                 </div>
 
-                <div class="col-md-12 mb-3">
+                <div class="col-md-6 mb-3">
                     <label class="form-label">رقم الهاتف</label>
                     <div class="input-group">
                          <span class="input-group-text glass-input-addon"><i class="fas fa-phone"></i></span>
-                         <InputText @bind-Value="registerModel.PhoneNumber" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control glass-input text-start" placeholder="01xxxxxxxxx" pattern="[0-9]*" />
+                         <input value="@registerModel.PhoneNumber" @oninput="OnPhoneNumberInput" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control glass-input text-start" placeholder="01xxxxxxxxx" pattern="[0-9]*" />
                     </div>
                      <ValidationMessage For="@(() => registerModel.PhoneNumber)" />
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">رقم الواتساب <span class="badge bg-success bg-opacity-10 text-success fw-normal small px-2">دولي تلقائي</span></label>
+                    <div class="input-group">
+                         <span class="input-group-text glass-input-addon"><i class="fa-brands fa-whatsapp text-success"></i></span>
+                         <input value="@registerModel.WhatsApp" @oninput="OnWhatsAppInput" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control glass-input text-start" placeholder="2010xxxxxxxx" />
+                    </div>
+                    <div class="form-text xx-small text-muted"><i class="fa-brands fa-whatsapp text-success me-1"></i>يُملأ تلقائياً بالصيغة الدولية (+20) للتواصل المباشر</div>
                 </div>
 
                 <div class="col-md-6 mb-3">
@@ -482,6 +494,24 @@
         try 
         {
             governorates = await ApiClient.GetGovernoratesAsync();
+            if (SelectedGovernorateId == 0 && governorates != null && governorates.Any())
+            {
+                var defaultGov = governorates.FirstOrDefault(g => g.NameAr.Contains("منوفية") || g.Id == 10);
+                if (defaultGov != null)
+                {
+                    SelectedGovernorateId = defaultGov.Id;
+                    cities = await ApiClient.GetCitiesAsync(defaultGov.Id);
+                    var defaultCity = cities.FirstOrDefault(c => c.NameAr.Contains("سرس") || c.Id == 212);
+                    if (defaultCity != null)
+                    {
+                        registerModel.CityId = defaultCity.Id;
+                    }
+                    else if (cities.Any())
+                    {
+                        registerModel.CityId = cities.First().Id;
+                    }
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -517,6 +547,45 @@
                 errorMessage = "حدث خطأ أثناء رفع الصورة";
             }
         }
+    }
+
+    private bool isWhatsAppManuallyEdited = false;
+    private bool isUserNameManuallyEdited = false;
+
+    private void UsePhoneAsUserName()
+    {
+        if (!string.IsNullOrWhiteSpace(registerModel.PhoneNumber))
+        {
+            registerModel.UserName = registerModel.PhoneNumber;
+            isUserNameManuallyEdited = false;
+        }
+    }
+
+    private void OnUserNameInput(ChangeEventArgs e)
+    {
+        registerModel.UserName = e.Value?.ToString() ?? string.Empty;
+        isUserNameManuallyEdited = !string.IsNullOrWhiteSpace(registerModel.UserName) && registerModel.UserName != registerModel.PhoneNumber;
+    }
+
+    private void OnPhoneNumberInput(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        var previousPhone = registerModel.PhoneNumber;
+        registerModel.PhoneNumber = raw;
+        if (!isWhatsAppManuallyEdited)
+        {
+            registerModel.WhatsApp = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeForWhatsApp(raw);
+        }
+        if (!isUserNameManuallyEdited && (string.IsNullOrWhiteSpace(registerModel.UserName) || registerModel.UserName == previousPhone))
+        {
+            registerModel.UserName = raw;
+        }
+    }
+
+    private void OnWhatsAppInput(ChangeEventArgs e)
+    {
+        registerModel.WhatsApp = e.Value?.ToString();
+        isWhatsAppManuallyEdited = !string.IsNullOrWhiteSpace(registerModel.WhatsApp);
     }
 
     private async Task OnGovernorateChanged(ChangeEventArgs e)

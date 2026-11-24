@@ -45,9 +45,10 @@ public class AdminProviderSubscriptionDto
     public string PlanName { get; set; } = "لا يوجد";
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
+    public bool IsGovernment { get; set; }
     public bool IsActive { get; set; }
-    public bool IsExpired => EndDate.HasValue && EndDate.Value < DateTime.UtcNow;
-    public int DaysRemainingCount => EndDate.HasValue ? (int)Math.Ceiling((EndDate.Value - DateTime.UtcNow).TotalDays) : 0;
+    public bool IsExpired => !IsGovernment && EndDate.HasValue && EndDate.Value < DateTime.UtcNow;
+    public int DaysRemainingCount => IsGovernment ? 99999 : (EndDate.HasValue ? (int)Math.Ceiling((EndDate.Value - DateTime.UtcNow).TotalDays) : 0);
     public int ServicesCount { get; set; }
     public int MaxServices { get; set; }
 }

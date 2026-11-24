@@ -32,4 +32,49 @@ public class CustomMauiWebViewClient : MauiWebViewClient
             base.OnReceivedSslError(view, handler, error);
         }
     }
+
+    public override bool ShouldOverrideUrlLoading(AWebView? view, IWebResourceRequest? request)
+    {
+        var url = request?.Url?.ToString() ?? "";
+        if (url.StartsWith("khadamat://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Forward event to MAUI handler so Navigating event fires in WebContainerPage
+            base.ShouldOverrideUrlLoading(view, request);
+            // Always return true to tell Android WebView not to attempt network load of custom schemes
+            return true;
+        }
+        return base.ShouldOverrideUrlLoading(view, request);
+    }
+
+    [Obsolete("deprecated in Android API 24")]
+    public override bool ShouldOverrideUrlLoading(AWebView? view, string? url)
+    {
+        if (url != null && url.StartsWith("khadamat://", StringComparison.OrdinalIgnoreCase))
+        {
+            base.ShouldOverrideUrlLoading(view, url);
+            return true;
+        }
+        return base.ShouldOverrideUrlLoading(view, url);
+    }
+
+    public override void OnReceivedError(AWebView? view, IWebResourceRequest? request, WebResourceError? error)
+    {
+        var url = request?.Url?.ToString() ?? "";
+        if (url.StartsWith("khadamat://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Suppress error display for internal bridge scheme calls
+            return;
+        }
+        base.OnReceivedError(view, request, error);
+    }
+
+    [Obsolete("deprecated in Android API 23")]
+    public override void OnReceivedError(AWebView? view, ClientError errorCode, string? description, string? failingUrl)
+    {
+        if (failingUrl != null && failingUrl.StartsWith("khadamat://", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        base.OnReceivedError(view, errorCode, description, failingUrl);
+    }
 }

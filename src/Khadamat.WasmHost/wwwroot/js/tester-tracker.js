@@ -5,7 +5,14 @@
  *  2. Only appears/runs for users with a valid Gmail address (@gmail.com / @googlemail.com)
  */
 (function () {
-    function getOrCreateDeviceId() {
+    // Google Play testing phase has concluded. Disable all prompts, popups, and tracking.
+    window.checkTesterPrompt = function () { };
+    try {
+        localStorage.setItem('khadamawy_tester_tracking_disabled', '1');
+        const modal = document.getElementById('tester-identify-backdrop');
+        if (modal) modal.remove();
+    } catch (e) { }
+    return;
         let id = null;
         try {
             id = localStorage.getItem('khadamawy_device_id');

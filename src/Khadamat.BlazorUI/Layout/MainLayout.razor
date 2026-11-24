@@ -2,7 +2,7 @@
 @implements IDisposable
 
 <PageTitle>@AppState.AppName</PageTitle>
-<div class="khadamat-app @(AppState.IsMobileApp ? "mobile-mode" : "") @(AppState.IsNativeApp ? "native-mode" : "") @(isSidebarCollapsed ? "collapsed" : "")" dir="rtl">
+<div class="khadamat-app @(AppState.IsMobileApp ? "mobile-mode" : "") @(AppState.IsNativeApp ? "native-mode" : "") @(IsHomePage ? "home-active" : "") @(isSidebarCollapsed ? "collapsed" : "") @(IsQrPage ? "qr-active" : "")" dir="rtl">
     @if (!AppState.IsNativeApp)
     {
         <MobileSidebar />
@@ -12,7 +12,7 @@
         }
     }
     
-    <div class="app-main-view" style="@(AppState.IsMobileApp ? "max-width: 100%;" : "")">
+    <div class="app-main-view" style="@(AppState.IsMobileApp || AppState.IsNativeApp ? "max-width: 100%;" : "")">
         @if (!AppState.IsNativeApp)
         {
             @if (!AppState.IsMobileApp)
@@ -24,25 +24,61 @@
                 <MobileHeader />
             }
         }
-        
-        @if (!IsAdminPage && !IsProviderPage)
+        else
         {
-            <div class="sticky-categories-bar pb-0 pt-1 border-bottom" style="min-height: 95px; display: block !important;">
-                <Khadamat.BlazorUI.Shared.CategoryMarquee />
+            <!-- Downward Curved Arc for Native App Top Bar (الانحناء المقوس أسفل الشريط العلوي في تطبيق الموبايل) -->
+            <div class="native-header-downward-arc-wrap" aria-hidden="true">
+                <svg viewBox="0 0 1000 60" preserveAspectRatio="none" class="native-downward-arc-svg" aria-hidden="true">
+                    <path d="M0,0 Q500,60 1000,0 L1000,0 L0,0 Z" fill="#1e40af" />
+                </svg>
             </div>
+            @if (IsHomePage)
+            {
+                <!-- Search Bar Pill (Directly beneath the curved header in native app) -->
+                <div class="mobile-search-pill-wrapper" @onclick='() => Navigation.NavigateTo("/search?nativeapp=1")'>
+                    <div class="mobile-search-pill">
+                        <span class="search-placeholder-text">ما الخدمة التي تبحث عنها؟</span>
+                        <div class="search-icon-circle">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </div>
+                    </div>
+                </div>
+            }
         }
         
-        <main class="app-content">
-            <div class="content-wrapper">
-                @if (ShowHeroAds && !AppState.IsMobileApp)
-                {
-                    <div class="mt-3 mb-2">
-                        <HeroAds />
-                    </div>
-                }
-                @Body
+        <!-- Global Permanent Fixed Header Curve (Visible on ALL pages across the entire application) -->
+        @if (AppState.IsMobileApp || AppState.IsNativeApp)
+        {
+            <div class="global-fixed-curved-transition" aria-hidden="true">
+                <svg class="curve-corner left" width="32" height="32" viewBox="0 0 32 32">
+                    <path d="M0,0 L32,0 A32,32 0 0,0 0,32 Z" fill="#1e40af" />
+                </svg>
+                <svg class="curve-corner right" width="32" height="32" viewBox="0 0 32 32">
+                    <path d="M32,0 L0,0 A32,32 0 0,1 32,32 Z" fill="#1e40af" />
+                </svg>
             </div>
-        </main>
+        }
+
+        <div class="global-curved-sheet">
+            @if (!IsAdminPage && !IsProviderPage && !IsQrPage)
+            {
+                <div class="sticky-categories-bar pb-0 pt-1" style="min-height: 95px; display: block !important;">
+                    <Khadamat.BlazorUI.Shared.CategoryMarquee />
+                </div>
+            }
+            
+            <main class="app-content @(IsHomePage ? "home-content" : "")">
+                <div class="content-wrapper @(IsHomePage ? "home-content-wrapper" : "")">
+                    @if (ShowHeroAds && !AppState.IsMobileApp)
+                    {
+                        <div class="mt-3 mb-2">
+                            <HeroAds />
+                        </div>
+                    }
+                    @Body
+                </div>
+            </main>
+        </div>
 
         @if (!AppState.IsNativeApp)
         {
@@ -73,14 +109,7 @@
         <div class="in-app-notification-toast shadow-lg animate-toast-slide" dir="rtl" @onclick="OpenInAppToastNotification">
             <div class="toast-inner d-flex align-items-center gap-3">
                 <div class="toast-icon-wrap flex-shrink-0">
-                    @if (!string.IsNullOrEmpty(AppState.AppLogo))
-                    {
-                        <img src="@AppState.GetAbsoluteUrl(AppState.AppLogo)" alt="Logo" class="toast-app-icon" />
-                    }
-                    else
-                    {
-                        <img src="/images/logo.png" alt="Logo" class="toast-app-icon" />
-                    }
+                    <img src="@AppState.LogoUrl" alt="Logo" class="toast-app-icon" onerror="this.onerror=null;this.src='/logo.png';" />
                 </div>
                 <div class="toast-content flex-grow-1 min-w-0 text-end">
                     <div class="d-flex align-items-center justify-content-between mb-1">
@@ -98,12 +127,162 @@
 </div>
 
 <style>
+    /* ══════════════════════════════════════════════════════════════════════
+       Global Curved Header Transition (Applies across the ENTIRE app)
+       ══════════════════════════════════════════════════════════════════════ */
+    html, body, .khadamat-app {
+        overscroll-behavior-y: none !important;
+        overscroll-behavior-x: none !important;
+    }
+
+    .global-fixed-curved-transition {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 32px;
+        pointer-events: none;
+        z-index: 1050;
+        transform: translate3d(0, 0, 0) !important;
+        -webkit-transform: translate3d(0, 0, 0) !important;
+        will-change: transform;
+    }
+    .global-fixed-curved-transition .curve-corner {
+        position: absolute;
+        top: 0;
+        width: 32px;
+        height: 32px;
+        display: block;
+        pointer-events: none;
+    }
+    .global-fixed-curved-transition .curve-corner.left {
+        left: 0 !important;
+        right: auto !important;
+    }
+    .global-fixed-curved-transition .curve-corner.right {
+        right: 0 !important;
+        left: auto !important;
+    }
+
+    /* ── Native App Top Bar Downward Arc ── */
+    .native-header-downward-arc-wrap {
+        position: sticky;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 24px;
+        margin-bottom: -24px;
+        z-index: 1000;
+        pointer-events: none;
+        overflow: visible;
+    }
+    .native-downward-arc-svg {
+        display: block;
+        width: 100%;
+        height: 24px;
+        filter: drop-shadow(0 4px 6px rgba(30, 64, 175, 0.22));
+    }
+
+    .mobile-search-pill-wrapper {
+        padding: 6px 16px 12px 16px;
+        background: #edf2f9;
+        direction: rtl;
+    }
+    .mobile-search-pill {
+        background: #ffffff;
+        border-radius: 9999px;
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px 0 20px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+        border: 1.5px solid #e2e8f0;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        direction: rtl;
+        width: 100%;
+        box-sizing: border-box;
+        cursor: pointer;
+    }
+    .mobile-search-pill:active {
+        transform: scale(0.985);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    .search-placeholder-text {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #64748b;
+        user-select: none;
+    }
+    .search-icon-circle {
+        color: #1e40af;
+        font-size: 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    /* In mobile mode with curved MobileHeader */
+    .khadamat-app.mobile-mode .global-fixed-curved-transition,
+    .khadamat-app.native-mode .global-fixed-curved-transition {
+        display: none !important;
+    }
+
+    .khadamat-app.mobile-mode .app-main-view,
+    .khadamat-app.native-mode .app-main-view {
+        background: #edf2f9 !important;
+    }
+
+    .khadamat-app.mobile-mode .global-curved-sheet,
+    .khadamat-app.native-mode .global-curved-sheet {
+        border-radius: 0 !important;
+        background: #edf2f9 !important;
+        padding-top: 0 !important;
+    }
+
+    .native-mode .sticky-categories-bar {
+        top: 0 !important;
+        padding-top: 10px !important;
+    }
+
+    .global-curved-sheet {
+        position: relative;
+        background: #edf2f9 !important;
+        border-top-left-radius: 28px !important;
+        border-top-right-radius: 28px !important;
+        min-height: 100vh;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-top: 0 !important;
+        padding-top: 14px !important;
+        box-sizing: border-box;
+    }
+
+    @@media (min-width: 992px) {
+        .global-fixed-curved-transition {
+            display: none !important;
+        }
+        .global-curved-sheet {
+            border-radius: 0 !important;
+            background: #edf2f9 !important;
+            padding-top: 0 !important;
+            min-height: auto;
+        }
+        .khadamat-app.mobile-mode .app-main-view,
+        .khadamat-app.native-mode .app-main-view {
+            background: #edf2f9 !important;
+        }
+    }
+
     .khadamat-app {
         display: flex;
         flex-direction: row;
         min-height: 100vh;
         width: 100%;
-        background: transparent;
+        background-color: #edf2f9 !important;
         position: relative;
         /* overflow-x: hidden; - Removed to prevent breaking 'position: sticky' */
     }
@@ -113,6 +292,7 @@
         display: flex;
         flex-direction: column;
         min-height: 100vh;
+        background-color: #edf2f9 !important;
         position: relative;
         min-width: 0; /* Flexbox fix for overflow children */
         margin: 0; /* Reset margins by default */
@@ -162,38 +342,68 @@
         }
     }
     
+    .khadamat-app.qr-active .sticky-categories-bar {
+        display: none !important;
+        height: 0 !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        visibility: hidden !important;
+    }
+
     .sticky-categories-bar {
         position: -webkit-sticky; /* iOS support */
         position: sticky;
         top: 72px; /* Set for desktop/shrunk view by default */
         z-index: 998;
-        background: rgba(255, 255, 255, 0.85);
-        backdrop-filter: blur(15px);
-        -webkit-backdrop-filter: blur(15px);
-        border-bottom: 1px solid rgba(0,0,0,0.05);
+        background-color: #edf2f9 !important;
+        border-bottom: 1px solid rgba(37, 99, 235, 0.08);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
         padding: 5px 0;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
     }
 
     /* Adjust for mobile header which is slightly taller in total sticky space */
-    .mobile-mode:not(.native-mode) .sticky-categories-bar {
-        top: 76px; /* Sits right under floating mobile glass header */
+    .mobile-mode .sticky-categories-bar,
+    .native-mode .sticky-categories-bar {
+        top: 0 !important;
     }
 
     /* Small screens resizing on desktop */
     @@media (max-width: 991px) {
-        .sticky-categories-bar:not(.native-mode .sticky-categories-bar) {
+        :not(.mobile-mode):not(.native-mode) .sticky-categories-bar {
             top: 72px; /* Consistent with Consolidated Desktop Header height */
         }
-    }
-
-    .native-mode .sticky-categories-bar {
-        top: 0 !important; /* In native app, it sits right under the native header */
     }
 
     .native-mode .app-main-view {
         padding-top: 0 !important;
         margin-top: 0 !important;
+    }
+
+    /* Seamless Header & Zero Gap for Home / Native Mobile ONLY */
+    .native-mode .content-wrapper,
+    .native-mode .app-content,
+    .native-mode .app-main-view,
+    .mobile-mode.home-active .content-wrapper,
+    .mobile-mode.home-active .app-content {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    /* Desktop View: Strictly constrained and beautifully centered */
+    :not(.mobile-mode):not(.native-mode) .content-wrapper {
+        width: 100% !important;
+        max-width: 1200px !important;
+        margin: 0 auto !important;
+        padding: 20px 24px !important;
+        box-sizing: border-box !important;
+    }
+
+    .khadamat-app.native-mode.home-active,
+    .khadamat-app.mobile-mode.home-active {
+        background-color: #1e40af !important;
     }
 
     /* In-App Notification Toast Banner */
@@ -287,6 +497,15 @@
     private bool IsAdminPage => Navigation.Uri.Contains("/admin", StringComparison.OrdinalIgnoreCase);
     private bool IsProfilePage => Navigation.Uri.Contains("/profile", StringComparison.OrdinalIgnoreCase) || Navigation.Uri.Contains("/settings", StringComparison.OrdinalIgnoreCase);
     private bool IsProviderPage => Navigation.Uri.Contains("/provider/", StringComparison.OrdinalIgnoreCase);
+    private bool IsQrPage
+    {
+        get
+        {
+            var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
+            var pathOnly = relativePath.Split('?')[0];
+            return pathOnly.StartsWith("qr") || pathOnly.StartsWith("landing") || pathOnly.StartsWith("join") || pathOnly.StartsWith("start");
+        }
+    }
     private bool IsHomePage
     {
         get
@@ -424,9 +643,10 @@
                 AppState.AppNameAr = settingsResult.Data.ApplicationNameAr;
                 AppState.AppNameEn = settingsResult.Data.ApplicationNameEn;
                 AppState.AppLogo = settingsResult.Data.LogoUrl;
-                AppState.PrimaryColor = settingsResult.Data.PrimaryColor;
+                AppState.PrimaryColor = string.IsNullOrEmpty(settingsResult.Data.PrimaryColor) || settingsResult.Data.PrimaryColor.Equals("#6366f1", StringComparison.OrdinalIgnoreCase) || settingsResult.Data.PrimaryColor.Equals("#4f46e5", StringComparison.OrdinalIgnoreCase) || settingsResult.Data.PrimaryColor.Equals("#4338ca", StringComparison.OrdinalIgnoreCase) ? "#1e40af" : settingsResult.Data.PrimaryColor;
                 AppState.SecondaryColor = settingsResult.Data.SecondaryColor;
 
+                AppState.EnableAppSounds = settingsResult.Data.EnableAppSounds;
                 AppState.OpenAppSound = settingsResult.Data.OpenAppSound;
                 AppState.FindServiceSound = settingsResult.Data.FindServiceSound;
                 AppState.OpenDetailsSound = settingsResult.Data.OpenDetailsSound;
@@ -447,6 +667,8 @@
                     AppState.ContactPhone = settingsResult.Data.ContactPhone;
                 if (!string.IsNullOrEmpty(settingsResult.Data.ContactWhatsApp))
                     AppState.ContactWhatsApp = settingsResult.Data.ContactWhatsApp;
+                if (!string.IsNullOrEmpty(settingsResult.Data.FacebookUrl))
+                    AppState.FacebookUrl = settingsResult.Data.FacebookUrl;
 
                 AppState.ShowContactNumbers = settingsResult.Data.ShowContactNumbers;
                 AppState.RequireLoginToViewContactNumbers = settingsResult.Data.RequireLoginToViewContactNumbers;

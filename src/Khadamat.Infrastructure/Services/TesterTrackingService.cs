@@ -36,13 +36,10 @@ public class TesterTrackingService : ITesterTrackingService
         }
     }
 
-    public async Task<bool> IsTrackingEnabledAsync()
+    public Task<bool> IsTrackingEnabledAsync()
     {
-        var settings = await _context.AppSettings
-            .AsNoTracking()
-            .Select(s => s.EnableTesterTracking)
-            .FirstOrDefaultAsync();
-        return settings;
+        // Testing phase concluded. Permanently disabled.
+        return Task.FromResult(false);
     }
 
     public async Task<bool> SetTrackingEnabledAsync(bool enabled)
@@ -63,168 +60,14 @@ public class TesterTrackingService : ITesterTrackingService
         return true;
     }
 
-    public async Task<TesterDeviceDto> RecordPingAsync(TesterPingRequest request, string? currentUserId, string? clientIp)
+    public Task<TesterDeviceDto> RecordPingAsync(TesterPingRequest request, string? currentUserId, string? clientIp)
     {
-        var isEnabled = await IsTrackingEnabledAsync();
-        if (!isEnabled)
+        // Testing phase concluded. No pings recorded.
+        return Task.FromResult(new TesterDeviceDto
         {
-            return new TesterDeviceDto
-            {
-                DeviceIdentifier = request.DeviceIdentifier ?? string.Empty,
-                IsTrackingEnabled = false
-            };
-        }
-
-        // Google Play Closed Testing: Strictly Mobile + Gmail accounts only
-        var isWindowsOrPc = (request.OperatingSystem != null && request.OperatingSystem.IndexOf("Windows", StringComparison.OrdinalIgnoreCase) >= 0) ||
-                            (request.DeviceModel != null && request.DeviceModel.IndexOf("PC", StringComparison.OrdinalIgnoreCase) >= 0);
-
-        if (isWindowsOrPc)
-        {
-            return new TesterDeviceDto
-            {
-                DeviceIdentifier = request.DeviceIdentifier ?? string.Empty,
-                IsTrackingEnabled = false
-            };
-        }
-
-        string? effectiveEmail = request.TesterEmail?.Trim();
-        if (string.IsNullOrEmpty(effectiveEmail) && !string.IsNullOrEmpty(currentUserId))
-        {
-            var user = await _userManager.FindByIdAsync(currentUserId);
-            if (user != null && !string.IsNullOrEmpty(user.Email))
-            {
-                effectiveEmail = user.Email.Trim();
-            }
-        }
-
-        var isGmail = !string.IsNullOrEmpty(effectiveEmail) &&
-                      (effectiveEmail.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase) ||
-                       effectiveEmail.EndsWith("@googlemail.com", StringComparison.OrdinalIgnoreCase));
-
-        if (!isGmail)
-        {
-            return new TesterDeviceDto
-            {
-                DeviceIdentifier = request.DeviceIdentifier ?? string.Empty,
-                IsTrackingEnabled = false
-            };
-        }
-
-        request.TesterEmail = effectiveEmail;
-
-        if (string.IsNullOrWhiteSpace(request.DeviceIdentifier))
-        {
-            request.DeviceIdentifier = Guid.NewGuid().ToString("N");
-        }
-
-        var cairoToday = GetCairoToday();
-
-        var device = await _context.TesterDevices
-            .FirstOrDefaultAsync(d => d.DeviceIdentifier == request.DeviceIdentifier);
-
-        if (device == null)
-        {
-            device = new TesterDevice
-            {
-                DeviceIdentifier = request.DeviceIdentifier,
-                UserId = currentUserId,
-                TesterEmail = request.TesterEmail,
-                TesterName = request.TesterName,
-                DeviceModel = request.DeviceModel,
-                OperatingSystem = request.OperatingSystem,
-                IpAddress = clientIp,
-                FirstSeenAt = DateTime.UtcNow,
-                LastSeenAt = DateTime.UtcNow,
-                LastStreakDate = cairoToday,
-                ConsecutiveDaysStreak = 1,
-                TotalActiveDays = 1,
-                TargetDays = 14,
-                HasMissedStreak = false
-            };
-            _context.TesterDevices.Add(device);
-        }
-        else
-        {
-            device.LastSeenAt = DateTime.UtcNow;
-            if (!string.IsNullOrEmpty(clientIp)) device.IpAddress = clientIp;
-            if (!string.IsNullOrEmpty(request.DeviceModel)) device.DeviceModel = request.DeviceModel;
-            if (!string.IsNullOrEmpty(request.OperatingSystem)) device.OperatingSystem = request.OperatingSystem;
-            if (!string.IsNullOrEmpty(currentUserId) && string.IsNullOrEmpty(device.UserId)) device.UserId = currentUserId;
-            if (!string.IsNullOrEmpty(request.TesterEmail) && string.IsNullOrEmpty(device.TesterEmail)) device.TesterEmail = request.TesterEmail;
-            if (!string.IsNullOrEmpty(request.TesterName) && string.IsNullOrEmpty(device.TesterName)) device.TesterName = request.TesterName;
-
-            // Streak & attendance logic
-            if (device.LastStreakDate == null)
-            {
-                device.LastStreakDate = cairoToday;
-                device.ConsecutiveDaysStreak = 1;
-                device.TotalActiveDays = 1;
-            }
-            else
-            {
-                var diffDays = (cairoToday - device.LastStreakDate.Value.Date).TotalDays;
-
-                if (diffDays == 0)
-                {
-                    // Opened multiple times on the same calendar day: streak remains same
-                }
-                else if (diffDays == 1)
-                {
-                    // Consecutive day!
-                    device.ConsecutiveDaysStreak += 1;
-                    device.TotalActiveDays += 1;
-                    device.LastStreakDate = cairoToday;
-                }
-                else if (diffDays > 1)
-                {
-                    // User missed at least one full day -> Streak resets to 1, but logs remain!
-                    device.ConsecutiveDaysStreak = 1;
-                    device.TotalActiveDays += 1;
-                    device.HasMissedStreak = true;
-                    device.LastStreakDate = cairoToday;
-                }
-            }
-        }
-
-        // If user logged in and profile info is missing, enrich from Identity
-        var effectiveUserId = currentUserId ?? device.UserId;
-        if (!string.IsNullOrEmpty(effectiveUserId))
-        {
-            device.UserId = effectiveUserId;
-            if (string.IsNullOrEmpty(device.TesterEmail) || string.IsNullOrEmpty(device.TesterName))
-            {
-                var user = await _userManager.FindByIdAsync(effectiveUserId);
-                if (user != null)
-                {
-                    if (string.IsNullOrEmpty(device.TesterEmail)) device.TesterEmail = user.Email;
-                    if (string.IsNullOrEmpty(device.TesterName)) device.TesterName = user.FullName;
-                    if (string.IsNullOrEmpty(device.PhoneNumber)) device.PhoneNumber = user.PhoneNumber;
-                }
-            }
-        }
-
-        await _context.SaveChangesAsync();
-
-        // Always record every single open visit into permanent activity log
-        var log = new TesterActivityLog
-        {
-            TesterDeviceId = device.Id,
-            DeviceIdentifier = device.DeviceIdentifier,
-            UserId = device.UserId,
-            TesterEmail = device.TesterEmail,
-            OpenedAt = DateTime.UtcNow,
-            VisitDate = cairoToday,
-            IpAddress = clientIp,
-            DeviceModel = device.DeviceModel,
-            OperatingSystem = device.OperatingSystem,
-            IsNativeApp = request.IsNativeApp
-        };
-
-        _context.TesterActivityLogs.Add(log);
-        await _context.SaveChangesAsync();
-
-        return MapToDto(device, cairoToday);
+            DeviceIdentifier = request.DeviceIdentifier ?? string.Empty,
+            IsTrackingEnabled = false
+        });
     }
 
     public async Task<bool> IdentifyTesterAsync(TesterIdentifyRequest request, string? currentUserId)

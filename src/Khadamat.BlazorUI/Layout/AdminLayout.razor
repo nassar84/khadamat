@@ -10,7 +10,12 @@
 <div class="admin-layout @(IsCollapsed ? "collapsed" : "") @(State.IsNativeApp || State.IsMobileApp ? "mobile-app-mode" : "")" dir="rtl">
     @if (State.IsNativeApp)
     {
-        <main class="mobile-content">
+        <div class="native-header-downward-arc-wrap" aria-hidden="true">
+            <svg viewBox="0 0 1000 60" preserveAspectRatio="none" class="native-downward-arc-svg" aria-hidden="true">
+                <path d="M0,0 Q500,60 1000,0 L1000,0 L0,0 Z" fill="var(--theme-primary, #1e40af)" />
+            </svg>
+        </div>
+        <main class="mobile-content" style="padding-top: 16px;">
             @Body
         </main>
     }
@@ -30,10 +35,7 @@
         <aside class="admin-sidebar glass-card @(SidebarOpen ? "open" : "") @(IsCollapsed ? "collapsed" : "")">
             <div class="sidebar-header d-flex justify-content-between align-items-center">
                 <div class="logo-box d-flex align-items-center gap-2 overflow-hidden">
-                    @if (!string.IsNullOrEmpty(State.AppLogo))
-                    {
-                        <img src="@State.AppLogo" alt="Logo" style="height: 25px; width: auto; min-width: 25px;" />
-                    }
+                    <img src="@State.LogoUrl" alt="Logo" style="height: 25px; width: auto; min-width: 25px;" onerror="this.onerror=null;this.src='/logo.png';" />
                     <h3 class="brand-name mb-0 text-nowrap">@State.AppName <span class="badge">Admin</span></h3>
                 </div>
                 
@@ -69,6 +71,10 @@
                     <i class="fas fa-briefcase"></i> 
                     <span class="nav-text">إدارة الخدمات</span>
                 </NavLink>
+                <NavLink class="nav-link" href="/admin/requests" @onclick="CloseSidebar">
+                    <i class="fas fa-inbox text-warning"></i> 
+                    <span class="nav-text">طلبات الخدمات</span>
+                </NavLink>
                 <NavLink class="nav-link" href="/admin/users" @onclick="CloseSidebar">
                     <i class="fas fa-users"></i> 
                     <span class="nav-text">المستخدمين والمزودين</span>
@@ -85,14 +91,18 @@
                     <i class="fas fa-headset text-danger"></i> 
                     <span class="nav-text">الشكاوى والبلاغات</span>
                 </NavLink>
+                <NavLink class="nav-link" href="/admin/nominations" @onclick="CloseSidebar">
+                    <i class="fas fa-user-plus text-success"></i> 
+                    <span class="nav-text">ترشيحات أصحاب الخدمات</span>
+                </NavLink>
                 <NavLink class="nav-link" href="/admin/moderation" @onclick="CloseSidebar">
                     <i class="fas fa-shield-halved text-primary"></i> 
                     <span class="nav-text">مراقبة المحتوى</span>
                 </NavLink>
-                <NavLink class="nav-link" href="/admin/marketplace" @onclick="CloseSidebar">
+                @* <NavLink class="nav-link" href="/admin/marketplace" @onclick="CloseSidebar">
                     <i class="fas fa-store"></i> 
-                    <span class="nav-text">سوق الحراج والمستلزمات</span>
-                </NavLink>
+                    <span class="nav-text">متجر خدماوى</span>
+                </NavLink> *@
                 <NavLink class="nav-link" href="/admin/ads" @onclick="CloseSidebar">
                     <i class="fas fa-rectangle-ad"></i> 
                     <span class="nav-text">إدارة الإعلانات</span>

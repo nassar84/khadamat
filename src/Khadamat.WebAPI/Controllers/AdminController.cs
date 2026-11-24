@@ -8,6 +8,7 @@ using Khadamat.Infrastructure.Identity;
 using Khadamat.Infrastructure.Persistence;
 using Khadamat.Domain.Entities;
 using Khadamat.Domain.Enums;
+using Khadamat.Domain.Common;
 using Khadamat.Application.Features.Services.Commands;
 using Khadamat.Application.Features.Services.Queries;
 using Khadamat.Infrastructure.Services;
@@ -28,19 +29,22 @@ public class AdminController : ControllerBase
     private readonly INotificationService _notificationService;
 
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     public AdminController(
         UserManager<ApplicationUser> userManager, 
         KhadamatDbContext context, 
         MediatR.IMediator mediator,
         INotificationService notificationService,
-        Khadamat.Application.Interfaces.IImageStorageService imageStorage)
+        Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        IServiceScopeFactory scopeFactory)
     {
         _userManager = userManager;
         _context = context;
         _mediator = mediator;
         _notificationService = notificationService;
         _imageStorage = imageStorage;
+        _scopeFactory = scopeFactory;
     }
 
     [HttpGet("users")]
@@ -56,6 +60,20 @@ public class AdminController : ControllerBase
         // Filter out deleted users explicitly (UserManager.Users doesn't respect global query filters)
         var users = await _userManager.Users.Where(u => !u.IsDeleted).ToListAsync();
         Console.WriteLine($"[GetAllUsers] Total active users in DB: {users.Count}");
+
+        var baseUrl = GetBaseUrl();
+        var allServices = await _context.Services
+            .Where(s => !s.IsDeleted)
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                ProviderUserId = s.ProviderProfile != null ? s.ProviderProfile.UserId : null,
+                UserCreated = s.UserCreated,
+                Phone1 = s.Phone1,
+                WhatsApp = s.WhatsApp
+            })
+            .ToListAsync();
 
         var userDtos = new List<UserDto>();
 
@@ -94,6 +112,15 @@ public class AdminController : ControllerBase
                 continue;
             }
 
+            var normPhone = !string.IsNullOrWhiteSpace(user.PhoneNumber) ? PhoneNumberHelper.NormalizeDigits(user.PhoneNumber) : null;
+            var matchedService = allServices.FirstOrDefault(s =>
+                (!string.IsNullOrEmpty(s.ProviderUserId) && s.ProviderUserId == user.Id) ||
+                (!string.IsNullOrEmpty(s.UserCreated) && s.UserCreated == user.Id)
+            ) ?? (normPhone != null ? allServices.FirstOrDefault(s =>
+                (!string.IsNullOrWhiteSpace(s.Phone1) && PhoneNumberHelper.NormalizeDigits(s.Phone1) == normPhone) ||
+                (!string.IsNullOrWhiteSpace(s.WhatsApp) && PhoneNumberHelper.NormalizeDigits(s.WhatsApp) == normPhone)
+            ) : null);
+
             userDtos.Add(new UserDto
             {
                 Id = user.Id,
@@ -115,7 +142,11 @@ public class AdminController : ControllerBase
                 TwitterUrl = user.TwitterUrl,
                 FacebookUrl = user.FacebookUrl,
                 LinkedInUrl = user.LinkedInUrl,
-                TikTokUrl = user.TikTokUrl
+                TikTokUrl = user.TikTokUrl,
+                ServiceId = matchedService?.Id,
+                ServiceName = matchedService?.Name,
+                ServiceUrl = matchedService != null ? $"{baseUrl}/service/{matchedService.Id}" : null,
+                DefaultPassword = "Khadamat123"
             });
         }
 
@@ -140,7 +171,11 @@ public class AdminController : ControllerBase
         }
 
         // Check if username already exists
-        var finalUserName = !string.IsNullOrWhiteSpace(dto.UserName) ? dto.UserName.Trim() : dto.Email.Trim();
+        var normalizedPhone = !string.IsNullOrWhiteSpace(dto.PhoneNumber) ? PhoneNumberHelper.NormalizeDigits(dto.PhoneNumber.Trim()) : null;
+        var finalUserName = !string.IsNullOrWhiteSpace(dto.UserName) 
+            ? PhoneNumberHelper.NormalizeDigits(dto.UserName.Trim()) 
+            : (!string.IsNullOrWhiteSpace(normalizedPhone) ? normalizedPhone : dto.Email.Trim());
+
         var existingUserByName = await _userManager.FindByNameAsync(finalUserName);
         if (existingUserByName != null)
         {
@@ -153,6 +188,7 @@ public class AdminController : ControllerBase
         }
 
         var isProvider = string.Equals(dto.Role, "Provider", StringComparison.OrdinalIgnoreCase);
+        var finalPassword = !string.IsNullOrWhiteSpace(dto.Password) ? dto.Password : "Khadamat123";
 
         // Create new user
         var newUser = new ApplicationUser
@@ -160,7 +196,7 @@ public class AdminController : ControllerBase
             UserName = finalUserName,
             Email = dto.Email.Trim(),
             FullName = dto.FullName?.Trim() ?? string.Empty,
-            PhoneNumber = dto.PhoneNumber?.Trim(),
+            PhoneNumber = normalizedPhone ?? dto.PhoneNumber?.Trim(),
             CityId = dto.CityId,
             IsProvider = isProvider,
             ProfileImageUrl = dto.ProfileImageUrl,
@@ -169,7 +205,7 @@ public class AdminController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
-        var result = await _userManager.CreateAsync(newUser, dto.Password);
+        var result = await _userManager.CreateAsync(newUser, finalPassword);
         if (!result.Succeeded)
         {
             return BadRequest(ApiResponse<bool>.Fail(string.Join(", ", result.Errors.Select(e => e.Description))));
@@ -178,6 +214,14 @@ public class AdminController : ControllerBase
         // Assign role
         var roleToAssign = string.IsNullOrWhiteSpace(dto.Role) ? "User" : dto.Role;
         await _userManager.AddToRoleAsync(newUser, roleToAssign);
+
+        var baseUrl = GetBaseUrl();
+        var userNormPhone = !string.IsNullOrWhiteSpace(newUser.PhoneNumber) ? PhoneNumberHelper.NormalizeDigits(newUser.PhoneNumber) : null;
+        var matchedService = await _context.Services
+            .Where(s => !s.IsDeleted)
+            .Where(s => userNormPhone != null && (s.Phone1 == userNormPhone || s.WhatsApp == userNormPhone))
+            .Select(s => new { s.Id, s.Name })
+            .FirstOrDefaultAsync();
 
         return Ok(ApiResponse<UserDto>.Succeed(new UserDto
         {
@@ -191,7 +235,11 @@ public class AdminController : ControllerBase
             IsActive = newUser.IsActive,
             IsVerified = newUser.IsVerified,
             ProfileImageUrl = newUser.ProfileImageUrl,
-            CreatedAt = newUser.CreatedAt
+            CreatedAt = newUser.CreatedAt,
+            DefaultPassword = finalPassword,
+            ServiceId = matchedService?.Id,
+            ServiceName = matchedService?.Name,
+            ServiceUrl = matchedService != null ? $"{baseUrl}/service/{matchedService.Id}" : null
         }));
     }
 
@@ -587,7 +635,7 @@ public class AdminController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        // Notify Service Owner (DB + Real-time SignalR)
+        // Notify Service Owner (DB + Real-time SignalR + FCM Push)
         try
         {
             var ownerUserId = service.UserCreated ?? provider?.UserId;
@@ -595,10 +643,11 @@ public class AdminController : ControllerBase
             {
                 await _notificationService.SendNotificationAsync(
                     ownerUserId,
-                    "تمت الموافقة على خدمتك 🎉",
-                    $"تمت مراجعة خدمتك \"{service.Name}\" والموافقة على نشرها، وهي متاحة الآن للعملاء على المنصة.",
+                    "تمت الموافقة على خدمتك ونشرها بنجاح 🎉",
+                    $"تهانينا! تمت مراجعة واعتماد خدمتك «{service.Name}» على منصة خدماوي. يمكنك الآن مشاركة كارت التسويق ورسالتك الترويجية لجذب المزيد من الزبائن.",
                     "ServiceApproved",
-                    $"/service/{service.Id}"
+                    $"/service/{service.Id}",
+                    service.ImageUrl
                 );
             }
         }
@@ -607,14 +656,14 @@ public class AdminController : ControllerBase
             Console.WriteLine($"[AdminController] Error sending service approval notification: {ex.Message}");
         }
 
-        // Broadcast notification to ALL users announcing the new service (DB + SignalR + FCM Push)
+        // Broadcast notification to users announcing the new service (DB + SignalR + FCM Push)
         try
         {
             var serviceRoute = $"/service/{service.Id}";
             var broadcastTitle = $"خدمة جديدة: {service.Name} ✨";
             var broadcastDesc = !string.IsNullOrWhiteSpace(service.Description)
                 ? (service.Description.Length > 120 ? service.Description.Substring(0, 120) + "..." : service.Description)
-                : $"تمت إضافة خدمة جديدة \"{service.Name}\" على منصة خدماوى، تصفح تفاصيل الخدمة وتواصل مع مقدم الخدمة الآن!";
+                : $"تمت إضافة خدمة جديدة «{service.Name}» على منصة خدماوى، تصفح تفاصيل الخدمة وتواصل مع مقدم الخدمة الآن!";
 
             await _notificationService.SendBroadcastAsync(
                 broadcastTitle,
@@ -623,8 +672,9 @@ public class AdminController : ControllerBase
                 serviceRoute,
                 role: null,           // all users
                 governorateId: null,  // all governorates
-                cityId: null,         // all cities
-                mainCategoryId: null  // all categories
+                cityId: service.CityId, // users in same city or area
+                mainCategoryId: null,  // all categories
+                imageUrl: service.ImageUrl
             );
         }
         catch (Exception ex)
@@ -632,7 +682,62 @@ public class AdminController : ControllerBase
             Console.WriteLine($"[AdminController] Error broadcasting new service announcement: {ex.Message}");
         }
 
+        // Auto-post welcome announcement with card image to Facebook Page in background
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var fbService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.IFacebookPostService>();
+                await fbService.PostServiceWelcomeAsync(service.Id);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AdminController] Facebook auto-post on approval error: {ex.Message}");
+            }
+        });
+
         return Ok(ApiResponse<bool>.Succeed(true));
+    }
+
+    [HttpPost("services/{id}/post-to-facebook")]
+    public async Task<IActionResult> PostServiceToFacebook(int id)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var fbService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.IFacebookPostService>();
+            var result = await fbService.PostServiceWelcomeAsync(id);
+            if (result.Success)
+            {
+                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", "تم نشر كارت وترحيب الخدمة على صفحة فيسبوك بنجاح!"));
+            }
+            return BadRequest(ApiResponse<string>.Fail(result.ErrorMessage ?? "فشل النشر على صفحة فيسبوك"));
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ApiResponse<string>.Fail($"خطأ أثناء النشر على فيسبوك: {ex.Message}"));
+        }
+    }
+
+    [HttpPost("facebook/test-post")]
+    public async Task<IActionResult> TestFacebookPost([FromBody] TestFacebookPostRequest? request)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var fbService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.IFacebookPostService>();
+            var result = await fbService.TestPostAsync(request?.Message ?? string.Empty);
+            if (result.Success)
+            {
+                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", "تم نشر المنشور التجريبي على صفحة فيسبوك بنجاح!"));
+            }
+            return BadRequest(ApiResponse<string>.Fail(result.ErrorMessage ?? "فشل اختبار النشر على صفحة فيسبوك"));
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ApiResponse<string>.Fail($"خطأ أثناء اختبار النشر على فيسبوك: {ex.Message}"));
+        }
     }
 
     [HttpPost("services/{id}/reject")]
@@ -679,6 +784,27 @@ public class AdminController : ControllerBase
 
         await _context.SaveChangesAsync();
         return Ok(ApiResponse<bool>.Succeed(true));
+    }
+
+    [HttpPost("services/{id}/toggle-status")]
+    public async Task<IActionResult> ToggleServiceStatus(int id)
+    {
+        var service = await _context.Services.FindAsync(id);
+        if (service == null) return NotFound(ApiResponse<bool>.Fail("الخدمة غير موجودة"));
+
+        if (service.Approved)
+        {
+            service.Reject("تم إيقاف الخدمة مؤقتاً بواسطة الإدارة");
+        }
+        else
+        {
+            service.Approve();
+        }
+        service.IsDeleted = false;
+        await _context.SaveChangesAsync();
+
+        var msg = service.Approved ? "تم تفعيل واعتماد الخدمة بنجاح" : "تم إيقاف الخدمة مؤقتاً بنجاح";
+        return Ok(ApiResponse<bool>.Succeed(service.Approved, msg));
     }
 
     [HttpPost("services/{id}/change-owner")]
@@ -729,6 +855,28 @@ public class AdminController : ControllerBase
             }
         }
 
+        // Ensure provider has an active subscription
+        if (providerProfile.SubscriptionId == null)
+        {
+            try
+            {
+                var freePlan = await _context.SubscriptionPlans.FirstOrDefaultAsync(p => p.Price == 0)
+                               ?? await _context.SubscriptionPlans.FirstOrDefaultAsync();
+                if (freePlan != null)
+                {
+                    int duration = freePlan.DurationInDays > 0 ? freePlan.DurationInDays : 90;
+                    var newSub = new ProviderSubscription(providerProfile.Id, freePlan.Id, duration);
+                    _context.ProviderSubscriptions.Add(newSub);
+                    await _context.SaveChangesAsync();
+                    providerProfile.SubscriptionId = newSub.Id;
+                }
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "Could not auto-assign free subscription during ChangeServiceOwner");
+            }
+        }
+
         if (!user.IsProvider)
         {
             user.IsProvider = true;
@@ -745,15 +893,34 @@ public class AdminController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        // إرسال تنبيه وإشعار داخلي للمستخدم
+        var baseUrl = GetBaseUrl();
+        var serviceUrl = $"{baseUrl}/service/{service.Id}";
+        var phoneForMsg = user.PhoneNumber ?? user.UserName ?? "";
+        var defaultPassword = "Khadamat123";
+
+        var welcomeMessage =
+            $"مرحباً بك في منصة وتطبيق خدماوي! 🌸\n" +
+            $"تم ربط وتعيين خدمتك «{service.Name}» بحسابك بنجاح 🌟\n\n" +
+            $"بيانات تسجيل الدخول لحسابك كمزود خدمة:\n" +
+            $"👤 اسم المستخدم (رقم الهاتف): {phoneForMsg}\n" +
+            $"🔑 كلمة المرور الافتراضية: {defaultPassword}\n\n" +
+            $"🔗 رابط صفحة خدمتك المباشر:\n{serviceUrl}\n\n" +
+            $"📲 يمكنك الآن تسجيل الدخول وإدارة خدمتك واستقبال طلبات العملاء.\n" +
+            $"نتمنى لك كل التوفيق والنجاح! ✨";
+
+        var whatsAppUrl = !string.IsNullOrWhiteSpace(phoneForMsg)
+            ? PhoneNumberHelper.GetWhatsAppUrl(phoneForMsg, welcomeMessage)
+            : null;
+
+        // إرسال تنبيه وإشعار داخلي + FCM للمستخدم
         try
         {
             await _notificationService.SendNotificationAsync(
                 newUserId,
                 "تم ربط خدمة جديدة بحسابك 🌟",
-                $"تم تعيينك كمزود مسؤول عن خدمة: \"{service.Name}\". يمكنك الآن إدارة الخدمة واستقبال طلبات العملاء من لوحة التحكم.",
+                $"تم تعيينك كمزود مسؤول عن خدمة: «{service.Name}».\nاسم المستخدم: {phoneForMsg}\nكلمة المرور: {defaultPassword}\nرابط الخدمة: {serviceUrl}",
                 "ServiceAssigned",
-                $"/services/{service.Id}"
+                $"/service/{service.Id}"
             );
         }
         catch (Exception ex)
@@ -761,7 +928,49 @@ public class AdminController : ControllerBase
             Console.WriteLine($"[AdminController] Error sending service assignment notification: {ex.Message}");
         }
 
-        return Ok(ApiResponse<bool>.Succeed(true));
+        var resultDto = new ServiceAssignmentResultDto
+        {
+            ServiceId = service.Id,
+            ServiceTitle = service.Name,
+            IsNewUser = false,
+            UserId = newUserId,
+            UserName = phoneForMsg,
+            PhoneNumber = phoneForMsg,
+            DefaultPassword = defaultPassword,
+            ServiceUrl = serviceUrl,
+            WhatsAppUrl = whatsAppUrl,
+            MessageText = welcomeMessage
+        };
+
+        return Ok(ApiResponse<ServiceAssignmentResultDto>.Succeed(resultDto, $"تم ربط الخدمة بالمستخدم '{user.FullName}' بنجاح وإرسال الإشعار"));
+    }
+
+    private string GetBaseUrl()
+    {
+        var scheme = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme;
+        var host = Request.Headers["X-Forwarded-Host"].FirstOrDefault() ?? Request.Host.ToString();
+        string baseUrl = $"{scheme}://{host}".TrimEnd('/');
+
+        if (baseUrl.Contains("localhost") || baseUrl.Contains("127.0.0.1") || baseUrl.Contains("::1"))
+        {
+            var config = HttpContext.RequestServices.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            var configUrl = config?["ApiSettings:WebAppBaseUrl"];
+            if (!string.IsNullOrEmpty(configUrl) && !configUrl.Contains("localhost"))
+            {
+                baseUrl = configUrl.TrimEnd('/');
+            }
+            else
+            {
+                var allowedOrigins = config?.GetSection("Cors:AllowedOrigins").Get<string[]>();
+                var publicOrigin = allowedOrigins?.FirstOrDefault(o => o.StartsWith("https://") && !o.Contains("localhost"));
+                baseUrl = !string.IsNullOrEmpty(publicOrigin) ? publicOrigin.TrimEnd('/') : "https://khadamawy.eis-dev.com";
+            }
+        }
+        else if (baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            baseUrl = "https://" + baseUrl.Substring(7);
+        }
+        return baseUrl;
     }
 
     [HttpPut("services/{id}")]
@@ -822,8 +1031,77 @@ public class AdminController : ControllerBase
             service.SetImage(null);
         }
 
+        // Sync multiple images
+        if (dto.Images != null)
+        {
+            try
+            {
+                var existingImages = await _context.ServiceImages.Where(img => img.ServiceId == service.Id).ToListAsync();
+                _context.ServiceImages.RemoveRange(existingImages);
+
+                int order = 0;
+                foreach (var rawImgUrl in dto.Images.Distinct())
+                {
+                    if (!string.IsNullOrWhiteSpace(rawImgUrl))
+                    {
+                        var cleanUrl = ImageNamingHelper.ExtractFileName(rawImgUrl) ?? rawImgUrl;
+                        await _context.ServiceImages.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0));
+                        order++;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AdminController.UpdateService] Error syncing service images: {ex.Message}");
+            }
+        }
+
         await _context.SaveChangesAsync();
         return Ok(ApiResponse<bool>.Succeed(true));
+    }
+
+    [HttpDelete("services/{id}")]
+    public async Task<IActionResult> DeleteService(int id)
+    {
+        var service = await _context.Services
+            .Include(s => s.Images)
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (service == null) return NotFound(ApiResponse<bool>.Fail("الخدمة غير موجودة"));
+
+        var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        service.Reject("تم الحذف بواسطة المدير");
+        service.IsDeleted = true;
+        service.DeletedAt = DateTime.UtcNow;
+        service.DeletedBy = currentUserId;
+
+        if (service.Images != null && service.Images.Any())
+        {
+            foreach (var img in service.Images)
+            {
+                img.IsDeleted = true;
+                img.DeletedAt = DateTime.UtcNow;
+                img.DeletedBy = currentUserId;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(service.ImageUrl))
+        {
+            try
+            {
+                var cleanImageName = ImageNamingHelper.ExtractFileName(service.ImageUrl);
+                if (!string.IsNullOrEmpty(cleanImageName))
+                {
+                    _imageStorage.DeleteFile("services", cleanImageName);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AdminController.DeleteService] Error deleting service image: {ex.Message}");
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(ApiResponse<bool>.Succeed(true, "تم حذف الخدمة بنجاح"));
     }
 
     [HttpGet("audit-logs/recent")]
@@ -859,4 +1137,9 @@ public class AdminController : ControllerBase
         if (!result) return NotFound();
         return Ok(ApiResponse<bool>.Succeed(true));
     }
+}
+
+public class TestFacebookPostRequest
+{
+    public string? Message { get; set; }
 }

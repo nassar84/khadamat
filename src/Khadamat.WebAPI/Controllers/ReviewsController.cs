@@ -88,9 +88,21 @@ public class ReviewsController : ControllerBase
         // Check service exists
         var service = await _context.Services
             .Include(s => s.ProviderProfile)
+            .Include(s => s.Category).ThenInclude(c => c!.MainCategory)
+            .Include(s => s.SubCategory).ThenInclude(sc => sc!.Category).ThenInclude(c => c!.MainCategory)
             .FirstOrDefaultAsync(s => s.Id == request.ServiceId);
         if (service == null)
             return NotFound(ApiResponse<ReviewResultDto>.Fail("الخدمة غير موجودة"));
+
+        // Government services are view-only: no comments or ratings
+        bool isGovernment = 
+            (service.Category?.MainCategory != null && (service.Category.MainCategory.Name.Contains("حكوم") || service.Category.MainCategory.Color == "gov" || service.Category.MainCategoryId == 10)) ||
+            (service.SubCategory?.Category?.MainCategory != null && (service.SubCategory.Category.MainCategory.Name.Contains("حكوم") || service.SubCategory.Category.MainCategory.Color == "gov" || service.SubCategory.Category.MainCategoryId == 10)) ||
+            (service.Category != null && service.Category.Name.Contains("حكوم")) ||
+            (service.SubCategory != null && service.SubCategory.Name.Contains("حكوم"));
+
+        if (isGovernment)
+            return BadRequest(ApiResponse<ReviewResultDto>.Fail("الخدمات الحكومية للعرض فقط ولا يمكن تقييمها أو التعليق عليها"));
 
         // Prevent provider from rating their own service
         if (service.ProviderProfile?.UserId == userId)

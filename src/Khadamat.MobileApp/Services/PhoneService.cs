@@ -81,7 +81,8 @@ public class PhoneService : IPhoneService
             else
             {
                 // Try opening WhatsApp app directly
-                var appUri = new Uri($"whatsapp://send?phone={cleanWhatsApp}");
+                var textParam = !string.IsNullOrWhiteSpace(message) ? $"&text={Uri.EscapeDataString(message)}" : "";
+                var appUri = new Uri($"whatsapp://send?phone={cleanWhatsApp}{textParam}");
                 await Launcher.Default.OpenAsync(appUri);
             }
         }

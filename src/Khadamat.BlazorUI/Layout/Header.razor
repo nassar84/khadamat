@@ -9,15 +9,11 @@
     <div class="header-inner-container h-100 mx-auto d-flex align-items-center justify-content-between gap-4">
         <!-- Logo Section -->
         <div class="header-brand-section d-flex align-items-center gap-2 pointer" @onclick='() => Navigation.NavigateTo("/")'>
-            @if (!string.IsNullOrEmpty(State.AppLogo))
-            {
-                <img src="@State.GetAbsoluteUrl(State.AppLogo)" alt="Logo" style="height: 38px; width: auto; object-fit: contain;" />
-            }
-            else
-            {
-                <img src="/images/logo.png" alt="Logo" style="height: 38px; width: auto; object-fit: contain;" />
-            }
-            <span class="fw-bold fs-5 text-dark">@(string.IsNullOrEmpty(State.AppNameAr) ? State.AppName : State.AppNameAr)</span>
+            <img src="@State.LogoUrl" alt="Logo" style="height: 40px; width: auto; object-fit: contain;" onerror="this.onerror=null;this.src='/logo.png';" />
+            <div class="d-flex flex-column justify-content-center text-start" style="line-height: 1.1;">
+                <span class="fw-bold fs-5 text-dark" style="letter-spacing: -0.3px;">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "خدماوي" : State.AppName) : State.AppNameAr)</span>
+                <span class="fw-bold text-primary" style="font-size: 0.72rem; letter-spacing: 0.5px;">سرس الليان</span>
+            </div>
         </div>
 
         
@@ -198,6 +194,10 @@
                                 </div>
                             </div>
                             <div class="p-2">
+                                <a href="/my-orders" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="CloseMenus">
+                                    <i class="fa-solid fa-receipt me-3 opacity-50 ms-1 width-20 text-center text-primary"></i>
+                                    <span class="small fw-bold">طلباتي السابقة 🛍️</span>
+                                </a>
                                 <button type="button" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="GoToProfile" @onclick:stopPropagation="true">
                                     <i class="fa-regular fa-id-card me-3 opacity-50 ms-1 width-20 text-center"></i>
                                     <span class="small fw-bold">الملف الشخصي</span>

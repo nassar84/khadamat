@@ -23,6 +23,54 @@ public class SettingsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("version-check")]
+    [AllowAnonymous]
+    public async Task<IActionResult> CheckVersion([FromQuery] string? version, [FromQuery] int? build)
+    {
+        var settingsResult = await _settingsService.GetSettingsAsync();
+        var data = settingsResult.Data;
+        
+        var minBuild = data?.MinSupportedMobileBuild ?? 1;
+        var latestBuild = data?.LatestMobileBuild ?? 30;
+        
+        // If client sends build number, use build number; otherwise compare version strings
+        bool isForce = false;
+        bool hasUpdate = false;
+
+        if (build.HasValue && build.Value > 0)
+        {
+            isForce = data?.IsForceUpdateEnabled == true && build.Value < minBuild;
+            hasUpdate = build.Value < latestBuild;
+        }
+        else if (!string.IsNullOrWhiteSpace(version) && System.Version.TryParse(version, out var clientVer))
+        {
+            if (System.Version.TryParse(data?.MinSupportedMobileVersion, out var minVer))
+            {
+                isForce = data?.IsForceUpdateEnabled == true && clientVer < minVer;
+            }
+            if (System.Version.TryParse(data?.LatestMobileVersion, out var latestVer))
+            {
+                hasUpdate = clientVer < latestVer;
+            }
+        }
+
+        var apkFilename = data?.ApkFilename ?? "khadamat.apk";
+        var apkDownloadUrl = $"{Request.Scheme}://{Request.Host}/downloads/{apkFilename}";
+
+        return Ok(new
+        {
+            hasUpdate = hasUpdate,
+            isForceUpdate = isForce,
+            minVersion = data?.MinSupportedMobileVersion ?? "1.0.0",
+            minBuild = minBuild,
+            latestVersion = data?.LatestMobileVersion ?? "2.9.8",
+            latestBuild = latestBuild,
+            message = data?.ForceUpdateMessage ?? "يتوفر إصدار جديد وهام من تطبيق خدماوي. يرجى التحديث للمتابعة واستخدام أحدث الميزات.",
+            googlePlayUrl = !string.IsNullOrWhiteSpace(data?.GooglePlayUrl) ? data.GooglePlayUrl : "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy",
+            apkDownloadUrl = apkDownloadUrl
+        });
+    }
+
     [Authorize(Roles = "SuperAdmin,SystemAdmin")]
     [HttpPut]
     public async Task<IActionResult> UpdateSettings(UpdateAppSettingsRequest request)

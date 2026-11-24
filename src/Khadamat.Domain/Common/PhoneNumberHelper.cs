@@ -110,19 +110,19 @@ public static class PhoneNumberHelper
             digits = digits.Substring(2);
         }
 
-        // معالجة الأرقام المصرية:
-        // رقم موبايل مصري يبدأ بـ 01 وطوله 11 رقم (010, 011, 012, 015)
-        if (digits.StartsWith("01") && digits.Length == 11)
+        // معالجة الأرقام المصرية وتحويلها للصيغة الدولية (201xxxxxxxx):
+        // رقم موبايل مصري يبدأ بـ 01 (010, 011, 012, 015)
+        if (digits.StartsWith("01"))
         {
             digits = "2" + digits; // يصبح 2010xxxxxxxx
         }
-        // رقم موبايل مصري ناقص الصفر في البداية (10 أرقام تبدأ بـ 1)
-        else if (digits.Length == 10 && (digits.StartsWith("10") || digits.StartsWith("11") || digits.StartsWith("12") || digits.StartsWith("15")))
+        // رقم موبايل مصري ناقص الصفر في البداية (يبدأ بـ 10, 11, 12, 15)
+        else if (digits.Length >= 2 && (digits.StartsWith("10") || digits.StartsWith("11") || digits.StartsWith("12") || digits.StartsWith("15")) && !digits.StartsWith("20"))
         {
             digits = "20" + digits;
         }
-        // رقم مصري يبدأ بـ 0 وطوله 10 أو 11 (أرضي أو موبايل)
-        else if (digits.StartsWith("0") && digits.Length >= 9 && digits.Length <= 11)
+        // رقم مصري يبدأ بـ 0 (أرضي أو غيره)
+        else if (digits.StartsWith("0") && !digits.StartsWith("00"))
         {
             digits = "2" + digits.TrimStart('0');
         }

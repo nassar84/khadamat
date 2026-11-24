@@ -90,7 +90,7 @@ public static class ImagePathResolver
     public static string Resolve(string? imageName, string folder, string defaultImage = DefaultImage)
     {
         if (string.IsNullOrWhiteSpace(imageName))
-            return $"{folder}/{defaultImage}";
+            return AppendCacheBuster($"{folder}/{defaultImage}");
 
         var name = imageName.Replace("\\", "/").Trim();
 
@@ -102,14 +102,21 @@ public static class ImagePathResolver
 
         // مسار مكتمل بالفعل
         if (name.StartsWith("images/", StringComparison.OrdinalIgnoreCase))
-            return name;
+            return AppendCacheBuster(name);
 
         // يبدأ بـ / → نزيل الـ slash الأول
         if (name.StartsWith("/"))
-            return name.TrimStart('/');
+            return AppendCacheBuster(name.TrimStart('/'));
 
         // اسم ملف فقط (الحالة الطبيعية من قاعدة البيانات)
-        return $"{folder}/{name}";
+        return AppendCacheBuster($"{folder}/{name}");
+    }
+
+    private static string AppendCacheBuster(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return path;
+        if (path.Contains("?")) return path;
+        return $"{path}?v=2";
     }
 
     private static string? EnsureWebp(string? name)

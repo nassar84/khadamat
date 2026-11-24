@@ -7,6 +7,7 @@
 @inject ApiClient Api
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject Khadamat.BlazorUI.State.AppState State
 
 <div class="px-3 pt-3 pb-5">
     <div class="mb-4">
@@ -47,15 +48,28 @@
                      OnSave="SaveChanges"
                      OnCancel="GoBack" /> 
     }
+
+    <ServiceCredentialsModal IsOpen="@showSuccessModal" 
+                             Details="@createdServiceDetails" 
+                             Title="تم إنشاء واعتماد الخدمة بنجاح 🎉" 
+                             OnClose="NavigateAfterSuccess" />
 </div>
 
 @code {
     [Parameter] public int Id { get; set; }
     
+    [SupplyParameterFromQuery(Name = "title")] public string? QueryTitle { get; set; }
+    [SupplyParameterFromQuery(Name = "phone")] public string? QueryPhone { get; set; }
+    [SupplyParameterFromQuery(Name = "city")] public string? QueryCity { get; set; }
+    [SupplyParameterFromQuery(Name = "desc")] public string? QueryDesc { get; set; }
+    [SupplyParameterFromQuery(Name = "nominationId")] public int? NominationId { get; set; }
+
     private ServiceForm.ServiceFormModel model = new();
     private string? serviceTitle;
     private bool isSaving = false;
     private bool isLoadingData = true;
+    private bool showSuccessModal = false;
+    private ServiceAssignmentResultDto? createdServiceDetails;
 
     private List<MainCategoryDto> mainCategories = new();
     private List<GovernorateDto> governorates = new();
@@ -101,6 +115,7 @@
                         CategoryId = service.CategoryId,
                         SubCategoryId = service.SubCategoryId,
                         Phone1 = service.Phone1,
+                        Phone2 = service.Phone2,
                         WhatsApp = service.WhatsApp,
                         Facebook = service.Facebook,
                         Telegram = service.Telegram,
@@ -112,6 +127,17 @@
                         Images = service.Images ?? new List<string>()
                     };
                 }
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(QueryTitle)) model.Title = QueryTitle;
+                if (!string.IsNullOrEmpty(QueryPhone))
+                {
+                    model.Phone1 = QueryPhone;
+                    model.WhatsApp = QueryPhone;
+                }
+                if (!string.IsNullOrEmpty(QueryDesc)) model.Description = QueryDesc;
+                if (!string.IsNullOrEmpty(QueryCity)) model.Address = QueryCity;
             }
         }
         catch (Exception ex)
@@ -165,6 +191,12 @@
              return;
         }
 
+        if (submittedModel.CityId == null || submittedModel.CityId == 0)
+        {
+             await JS.InvokeVoidAsync("alert", "يرجى اختيار المحافظة والمدينة");
+             return;
+        }
+
         isSaving = true;
         try
         {
@@ -182,7 +214,7 @@
                     CityId = submittedModel.CityId,
                     Images = submittedModel.Images,
                     Phone1 = submittedModel.Phone1,
-                    Phone2 = null, // Form doesn't have phone 2 yet
+                    Phone2 = submittedModel.Phone2,
                     WhatsApp = submittedModel.WhatsApp,
                     Facebook = submittedModel.Facebook,
                     Telegram = submittedModel.Telegram,
@@ -190,18 +222,33 @@
                     WorkHours = submittedModel.WorkHours,
                     Specialization = submittedModel.Specialization,
                     SpecializationId = submittedModel.SpecializationId,
-                    YouTubeUrl = submittedModel.YouTubeUrl
+                    YouTubeUrl = submittedModel.YouTubeUrl,
+                    ProviderProfileId = submittedModel.ProviderProfileId,
+                    AutoApprove = submittedModel.AutoApprove
                 };
 
-                var result = await Api.CreateServiceAsync(createCommand);
-                if (result.HasValue)
+                var (resultId, errorMsg, details) = await Api.CreateServiceWithDetailsAsync(createCommand);
+                if (resultId.HasValue)
                 {
+                    if (NominationId.HasValue)
+                    {
+                        try { await Api.PutAsync<object>($"v1/nominations/{NominationId.Value}/status", new { status = "تم الانضمام" }); } catch { }
+                    }
+
+                    if (details != null && !string.IsNullOrWhiteSpace(details.UserName))
+                    {
+                        createdServiceDetails = details;
+                        showSuccessModal = true;
+                        StateHasChanged();
+                        return;
+                    }
+
                     await JS.InvokeVoidAsync("alert", "تم إضافة الخدمة بنجاح");
-                    Navigation.NavigateTo("/provider/my-services");
+                    NavigateAfterSuccess();
                 }
                 else 
                 {
-                     await JS.InvokeVoidAsync("alert", "فشل إضافة الخدمة");
+                     await JS.InvokeVoidAsync("alert", !string.IsNullOrWhiteSpace(errorMsg) ? errorMsg : "فشل إضافة الخدمة. يرجى التأكد من ملء جميع الحقول المطلوبة والمحاولة مرة أخرى.");
                 }
             }
             else
@@ -219,7 +266,7 @@
                     CityId = submittedModel.CityId,
                     Images = submittedModel.Images,
                     Phone1 = submittedModel.Phone1,
-                    Phone2 = null, 
+                    Phone2 = submittedModel.Phone2,
                     WhatsApp = submittedModel.WhatsApp,
                     Facebook = submittedModel.Facebook,
                     Telegram = submittedModel.Telegram,
@@ -230,15 +277,22 @@
                     YouTubeUrl = submittedModel.YouTubeUrl
                 };
 
-                var result = await Api.UpdateServiceAsync(Id, updateCommand);
+                var (result, errorMsg) = await Api.UpdateServiceWithDetailsAsync(Id, updateCommand);
                 if (result)
                 {
                     await JS.InvokeVoidAsync("alert", "تم تعديل الخدمة بنجاح");
-                    Navigation.NavigateTo("/provider/myservices");
+                    if (State.IsAdmin || State.IsSuperAdmin)
+                    {
+                        Navigation.NavigateTo($"/service/{Id}");
+                    }
+                    else
+                    {
+                        Navigation.NavigateTo("/provider/myservices");
+                    }
                 }
                 else 
                 {
-                     await JS.InvokeVoidAsync("alert", "فشل تعديل الخدمة");
+                     await JS.InvokeVoidAsync("alert", !string.IsNullOrWhiteSpace(errorMsg) ? errorMsg : "فشل تعديل الخدمة");
                 }
             }
         }
@@ -254,4 +308,17 @@
     }
 
     private void GoBack() => Navigation.NavigateTo("/provider/dashboard");
+
+    private void NavigateAfterSuccess()
+    {
+        showSuccessModal = false;
+        if (State.IsAdmin || State.IsSuperAdmin)
+        {
+            Navigation.NavigateTo("/admin/services");
+        }
+        else
+        {
+            Navigation.NavigateTo("/provider/my-services");
+        }
+    }
 }

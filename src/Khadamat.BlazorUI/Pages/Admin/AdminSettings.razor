@@ -209,43 +209,96 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="row g-3">
-                            @for (int s = 1; s <= 2; s++)
+                        <div class="row g-3 align-items-stretch">
+                            @if (heroImages != null && heroImages.Any())
                             {
-                                var slot = s;
-                                var imgUrl = slot == 1 ? "images/hero_banner.png" : $"images/hero_banner{slot}.png";
-                                <div class="col-12 col-md-6">
-                                    <div class="p-3 border rounded-3 bg-white h-100">
-                                        <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="fw-bold small">Hero Image #@slot</span>
-                                            <span class="badge bg-primary-subtle text-primary">الحالية</span>
+                                @foreach (var item in heroImages.OrderBy(x => x.Slot))
+                                {
+                                    var slot = item.Slot;
+                                    <div class="col-12 col-sm-6 col-lg-4">
+                                        <div class="p-3 border rounded-3 bg-white h-100 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <span class="fw-bold small">Hero Image #@slot</span>
+                                                    <span class="badge bg-primary-subtle text-primary">نشطة</span>
+                                                </div>
+                                                <div class="rounded-3 overflow-hidden mb-2 border" style="height:120px;background:#f1f5f9;">
+                                                    <img src="@(Api.GetAbsoluteUrl(item.Url))?v=@heroTs"
+                                                         alt="Hero @slot"
+                                                         class="w-100 h-100"
+                                                         style="object-fit:cover;"
+                                                         onerror="this.style.display='none'" />
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <div class="d-flex gap-2">
+                                                    <label class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1 position-relative overflow-hidden cursor-pointer mb-0 d-inline-flex align-items-center justify-content-center">
+                                                        @if (heroUploading == slot)
+                                                        {
+                                                            <span class="spinner-border spinner-border-sm me-1"></span>
+                                                            <span>جاري الرفع...</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <i class="fa-solid fa-arrows-rotate me-1"></i>
+                                                            <span>استبدال الصورة</span>
+                                                        }
+                                                        <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                                                   style="z-index: 5;"
+                                                                   OnChange="e => UploadHero(e, slot)"
+                                                                   accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp"
+                                                                   disabled="@(heroUploading > 0)" />
+                                                    </label>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 shadow-none"
+                                                            title="حذف هذه الصورة"
+                                                            @onclick="() => DeleteHero(slot)"
+                                                            disabled="@(heroUploading > 0)">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    </button>
+                                                </div>
+                                                @if (heroMsg.ContainsKey(slot))
+                                                {
+                                                    <div class="mt-2 small alert @(heroOk.ContainsKey(slot) && heroOk[slot] ? "alert-success" : "alert-danger") py-1 px-2 rounded-3 mb-0">
+                                                        @heroMsg[slot]
+                                                    </div>
+                                                }
+                                            </div>
                                         </div>
-                                        <div class="rounded-3 overflow-hidden mb-2 border" style="height:120px;background:#f1f5f9;">
-                                            <img src="@(Api.GetAbsoluteUrl(imgUrl))?v=@heroTs"
-                                                 alt="Hero @slot"
-                                                 class="w-100 h-100"
-                                                 style="object-fit:cover;"
-                                                 onerror="this.style.display='none'" />
+                                    </div>
+                                }
+                            }
+
+                            @{
+                                var usedSlots = heroImages?.Select(x => x.Slot).ToHashSet() ?? new HashSet<int>();
+                                var nextSlot = 1;
+                                while (usedSlots.Contains(nextSlot) && nextSlot <= 10) nextSlot++;
+                            }
+
+                            @if (nextSlot <= 10)
+                            {
+                                <div class="col-12 col-sm-6 col-lg-4">
+                                    <div class="p-3 border-2 border-dashed rounded-3 bg-white h-100 d-flex flex-column align-items-center justify-content-center text-center p-4" style="min-height: 180px;">
+                                        <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center mb-2" style="width: 44px; height: 44px;">
+                                            <i class="fa-solid fa-plus fs-5"></i>
                                         </div>
-                                        <label class="btn btn-sm btn-outline-primary rounded-pill w-100" style="cursor:pointer;">
-                                            @if (heroUploading == slot)
+                                        <div class="small fw-bold mb-1">إضافة شريحة هيرو جديدة (#@nextSlot)</div>
+                                        <label class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm position-relative overflow-hidden cursor-pointer mb-0 mt-2">
+                                            @if (heroUploading == nextSlot)
                                             {
                                                 <span class="spinner-border spinner-border-sm me-1"></span>
                                                 <span>جاري الرفع...</span>
                                             }
                                             else
                                             {
-                                                <i class="fa-solid fa-upload me-1"></i>
-                                                <span>رفع صورة جديدة</span>
+                                                <i class="fa-solid fa-cloud-arrow-up me-1"></i>
+                                                <span>رفع صورة</span>
                                             }
-                                            <InputFile style="display:none;" OnChange="e => UploadHero(e, slot)" accept="image/*" disabled="@(heroUploading > 0)" />
+                                            <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                                       style="z-index: 5;"
+                                                       OnChange="e => UploadHero(e, nextSlot)"
+                                                       accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp"
+                                                       disabled="@(heroUploading > 0)" />
                                         </label>
-                                        @if (heroMsg.ContainsKey(slot))
-                                        {
-                                            <div class="mt-2 small alert @(heroOk.ContainsKey(slot) && heroOk[slot] ? "alert-success" : "alert-danger") py-1 px-2 rounded-3 mb-0">
-                                                @heroMsg[slot]
-                                            </div>
-                                        }
                                     </div>
                                 </div>
                             }
@@ -302,10 +355,25 @@
     private bool isSuccess = false;
 
     // Hero image upload state
+    private List<Khadamat.Application.DTOs.HeroItemDto> heroImages = new();
     private int heroUploading = 0;
     private long heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     private Dictionary<int, string> heroMsg = new();
     private Dictionary<int, bool> heroOk = new();
+
+    private async Task LoadHeroImagesAsync()
+    {
+        try
+        {
+            heroImages = await Api.GetHeroImagesAsync();
+            heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AdminSettings] Error loading hero images: {ex.Message}");
+        }
+    }
 
     private async Task UploadHero(InputFileChangeEventArgs e, int slot)
     {
@@ -320,9 +388,9 @@
             var ok = await Api.UploadHeroImageAsync(e.File, slot);
             if (ok)
             {
-                heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                heroMsg[slot] = $"✅ تم رفع Hero #{slot} بنجاح!";
+                heroMsg[slot] = $"✅ تم رفع ومعالجة Hero #{slot} بنجاح!";
                 heroOk[slot] = true;
+                await LoadHeroImagesAsync();
             }
             else
             {
@@ -342,9 +410,45 @@
         }
     }
 
+    private async Task DeleteHero(int slot)
+    {
+        if (heroUploading > 0) return;
+        heroUploading = slot;
+        heroMsg.Remove(slot);
+        heroOk.Remove(slot);
+        StateHasChanged();
+
+        try
+        {
+            var ok = await Api.DeleteHeroImageAsync(slot);
+            if (ok)
+            {
+                heroMsg[slot] = $"✅ تم حذف Hero #{slot} بنجاح!";
+                heroOk[slot] = true;
+                await LoadHeroImagesAsync();
+            }
+            else
+            {
+                heroMsg[slot] = $"❌ فشل حذف Hero #{slot}.";
+                heroOk[slot] = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            heroMsg[slot] = $"❌ خطأ: {ex.Message}";
+            heroOk[slot] = false;
+        }
+        finally
+        {
+            heroUploading = 0;
+            StateHasChanged();
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await LoadSettings();
+        await LoadHeroImagesAsync();
     }
 
     private async Task LoadSettings()

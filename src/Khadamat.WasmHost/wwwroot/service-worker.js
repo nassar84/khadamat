@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khadamat-cache-v5';
+const CACHE_NAME = 'khadamat-cache-v6';
 const ASSETS = [
     '/',
     '/index.html',
@@ -32,9 +32,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    // For API calls, ALWAYS bypass the service worker cache and go to network
+    // For API calls and dynamic images, ALWAYS bypass the service worker cache and go to network
     if (event.request.url.includes('/api/') || 
         event.request.url.includes('/v1/') ||
+        event.request.url.includes('/images/') ||
         event.request.url.includes('/connect/') ||
         event.request.url.includes('/.well-known/')) {
         return; 

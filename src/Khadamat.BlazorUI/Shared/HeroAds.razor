@@ -1,8 +1,10 @@
 @using Khadamat.BlazorUI.State
+@using Khadamat.BlazorUI.Services
 @implements IDisposable
 @inject NavigationManager Navigation
 @inject AppState State
 @inject AuthenticationStateProvider AuthStateProvider
+@inject ApiClient Api
 
 <div class="row mb-4">
     <!-- Hero Slider Section -->
@@ -15,19 +17,13 @@
                 var index = i;
                 <div class="hero-slide @(CurrentSlideIndex == index ? "active" : "")">
                     <div class="hero-slide-bg" style="background-image: url('@HeroImages[index]');"></div>
-                    <div class="hero-slide-fg" style="background-image: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), url('@HeroImages[index]');"></div>
+                    <div class="hero-slide-fg" style="background-image: url('@HeroImages[index]');"></div>
                 </div>
             }
 
-            <!-- Content Overlay -->
-            <div class="hero-content position-absolute w-100 h-100 d-flex flex-column justify-content-center align-items-center text-center p-4">
-                <h2 class="display-5 fw-bold text-white mb-2 animate-up-delay-1" style="text-shadow: 0 4px 15px rgba(0,0,0,0.6);">
-                    منصة @State.AppName
-                </h2>
-                <p class="fs-5 text-white opacity-90 mb-4 fw-bold animate-up-delay-2" style="max-width: 80%; text-shadow: 0 2px 8px rgba(0,0,0,0.6);">
-                    أفضل الحرفيين والمهنيين المصريين في مكان واحد
-                </p>
-                <div class="slide-indicators d-flex gap-2 animate-up-delay-3">
+            <!-- Content Overlay (Slide Indicators only - Text hidden to showcase full image artwork) -->
+            <div class="hero-content position-absolute w-100 h-100 d-flex flex-column justify-content-end align-items-center text-center p-3 pb-2" style="pointer-events: none;">
+                <div class="slide-indicators d-flex gap-2 animate-up-delay-3 mt-1" style="pointer-events: auto;">
                     @for (int i = 0; i < HeroImages.Count; i++)
                     {
                         var index = i;
@@ -92,7 +88,7 @@
 <style>
     /* Slider Styles */
     .hero-wrapper {
-        background: #1e293b;
+        background: #0f172a;
     }
     
     .hero-slide {
@@ -113,29 +109,45 @@
 
     .hero-slide-bg {
         position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
+        top: -15px;
+        left: -15px;
+        right: -15px;
+        bottom: -15px;
         background-size: cover;
         background-position: center;
-        filter: blur(15px) brightness(0.6);
-        transform: scale(1.1);
+        filter: blur(25px);
+        opacity: 0.6;
+        transform: scale(1.15);
+        z-index: 1;
     }
 
     .hero-slide-fg {
         position: absolute;
         top: 0;
-        left: 0;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
         width: 100%;
+        min-width: 100%;
+        max-width: 100%;
         height: 100%;
-        background-size: cover;
+        background-size: contain;
         background-repeat: no-repeat;
         background-position: center;
+        z-index: 2;
+    }
+
+    .hero-slide-overlay {
+        display: none !important;
     }
 
     .hero-content {
-        z-index: 2;
+        z-index: 4;
+        pointer-events: none;
+    }
+
+    .hero-content .indicator {
+        pointer-events: auto;
     }
 
     .indicator {
@@ -205,15 +217,36 @@
     private string SearchTerm { get; set; } = "";
     private bool _disposed = false;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         // Start auto-rotation
         _timer = new System.Threading.Timer(RotateSlide, null, 5000, 5000);
+        await LoadHeroImages();
+    }
+
+    private async Task LoadHeroImages()
+    {
+        try
+        {
+            var items = await Api.GetHeroImagesAsync();
+            if (items != null && items.Any())
+            {
+                var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                HeroImages = items.Select(x => $"{x.Url}?v={ts}").ToList();
+                if (CurrentSlideIndex >= HeroImages.Count)
+                    CurrentSlideIndex = 0;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[HeroAds] Failed to load hero images: {ex.Message}");
+        }
     }
 
     private void RotateSlide(object? state)
     {
-        if (_disposed) return;
+        if (_disposed || HeroImages.Count == 0) return;
         var nextIndex = (CurrentSlideIndex + 1) % HeroImages.Count;
         SetSlide(nextIndex);
     }

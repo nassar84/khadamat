@@ -21,11 +21,37 @@ public class GetProviderRequestsHandler : IRequestHandler<GetProviderRequestsQue
 
     public async Task<List<ServiceRequestDto>> Handle(GetProviderRequestsQuery request, CancellationToken cancellationToken)
     {
-        var requests = await _context.ServiceRequests
+        var query = _context.ServiceRequests
             .Include(r => r.Service)
             .Include(r => r.Provider)
             .Include(r => r.Rating)
-            .Where(r => r.ProviderId == request.ProviderId)
+            .AsQueryable();
+
+        if (request.ServiceId.HasValue && request.ServiceId.Value > 0)
+        {
+            query = query.Where(r => r.ServiceId == request.ServiceId.Value);
+        }
+
+        if (request.IsAdmin)
+        {
+            if (request.ProviderId > 0)
+            {
+                query = query.Where(r => r.ProviderId == request.ProviderId 
+                    || (r.Service != null && r.Service.UserCreated == request.UserId)
+                    || (r.Provider != null && (r.Provider.BusinessName.Contains("إدارة") || r.Provider.BusinessName.Contains("ادارة"))));
+            }
+            else if (!string.IsNullOrEmpty(request.UserId))
+            {
+                query = query.Where(r => (r.Service != null && r.Service.UserCreated == request.UserId)
+                    || (r.Provider != null && (r.Provider.BusinessName.Contains("إدارة") || r.Provider.BusinessName.Contains("ادارة"))));
+            }
+        }
+        else
+        {
+            query = query.Where(r => r.ProviderId == request.ProviderId);
+        }
+
+        var requests = await query
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
 

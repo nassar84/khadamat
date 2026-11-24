@@ -15,14 +15,7 @@
     <!-- Top Header -->
     <div class="sidebar-top-bar">
         <div class="logo-box" @onclick='() => NavigateTo("/")' style="cursor:pointer" title="@State.AppName">
-            @if (!string.IsNullOrEmpty(State.AppLogo))
-            {
-                <img src="@State.GetAbsoluteUrl(State.AppLogo)" class="logo-img" alt="Logo" />
-            }
-            else
-            {
-                <img src="/images/logo.png" class="logo-img" alt="Logo" />
-            }
+            <img src="@State.LogoUrl" class="logo-img" alt="Logo" onerror="this.onerror=null;this.src='/logo.png';" />
             @if (!IsCollapsed)
             {
                 <span class="logo-text">@(string.IsNullOrEmpty(State.AppNameAr) ? State.AppName : State.AppNameAr)</span>
@@ -132,6 +125,10 @@
                         <i class="fa-solid fa-briefcase text-primary"></i>
                         <span class="item-label">إدارة الخدمات</span>
                     </NavLink>
+                    <NavLink class="menu-item" href="/admin/requests" title="طلبات الخدمات">
+                        <i class="fa-solid fa-inbox text-warning"></i>
+                        <span class="item-label">طلبات الخدمات</span>
+                    </NavLink>
                     <NavLink class="menu-item" href="/admin/categories" title="التصنيفات">
                         <i class="fa-solid fa-th-large text-primary"></i>
                         <span class="item-label">التصنيفات والأقسام</span>
@@ -144,6 +141,14 @@
                         <i class="fa-solid fa-headset text-danger"></i>
                         <span class="item-label">الشكاوى والبلاغات</span>
                     </NavLink>
+                    <NavLink class="menu-item" href="/admin/nominations" title="ترشيحات أصحاب الخدمات">
+                        <i class="fa-solid fa-user-plus text-success"></i>
+                        <span class="item-label">ترشيحات أصحاب الخدمات</span>
+                    </NavLink>
+                    @* <NavLink class="menu-item" href="/admin/marketplace" title="متجر خدماوى">
+                        <i class="fa-solid fa-store text-info"></i>
+                        <span class="item-label">متجر خدماوى</span>
+                    </NavLink> *@
                     <NavLink class="menu-item" href="/admin/reports" title="التقارير">
                         <i class="fa-solid fa-file-alt text-primary"></i>
                         <span class="item-label">التقارير والإحصائيات</span>
@@ -317,6 +322,10 @@
                         <i class="fa-solid fa-layer-group text-warning"></i>
                         <span class="item-label">استكشف</span>
                     </NavLink>
+                    <NavLink class="menu-item" href="/nominate" title="رشح صاحب خدمة">
+                        <i class="fa-solid fa-user-plus text-success"></i>
+                        <span class="item-label text-success fw-bold">رشح صاحب خدمة 🌟</span>
+                    </NavLink>
                     <div class="menu-item cursor-pointer" @onclick="RefreshApp" title="تحديث الموقع">
                         <i class="fa-solid fa-rotate"></i>
                         <span class="item-label">تحديث الموقع</span>
@@ -335,9 +344,17 @@
                     <i class="fa-solid fa-headset text-success"></i>
                     <span class="item-label">تواصل معنا</span>
                 </NavLink>
-                <NavLink class="menu-item" href="/support" title="الدعم والمساعدة">
+                <NavLink class="menu-item" href="/qr" title="رمز الاستجابة السريعة (QR)">
+                    <i class="fa-solid fa-qrcode text-primary"></i>
+                    <span class="item-label">رمز QR للتطبيق والمنصة</span>
+                </NavLink>
+                <NavLink class="menu-item" href="/support" title="الدعم الفني والمساعدة">
                     <span class="item-icon">🆘</span>
-                    <span class="item-label">الدعم والمساعدة</span>
+                    <span class="item-label">الدعم الفني والمساعدة</span>
+                </NavLink>
+                <NavLink class="menu-item" href="/qr" title="رمز الاستجابة السريعة (QR)">
+                    <i class="fa-solid fa-qrcode text-primary"></i>
+                    <span class="item-label">رمز QR للتطبيق والمنصة</span>
                 </NavLink>
                 <div class="menu-item logout-item-new mt-2 cursor-pointer" @onclick="HandleLogout" title="تسجيل الخروج">
                     <i class="fa-solid fa-power-off text-danger"></i>
@@ -369,6 +386,10 @@
                 <NavLink class="menu-item" href="/contact" title="تواصل معنا">
                     <i class="fa-solid fa-headset text-success"></i>
                     <span class="item-label">تواصل معنا</span>
+                </NavLink>
+                <NavLink class="menu-item" href="/qr" title="رمز الاستجابة السريعة (QR)">
+                    <i class="fa-solid fa-qrcode text-primary"></i>
+                    <span class="item-label">رمز QR للتطبيق والمنصة</span>
                 </NavLink>
                 <div class="menu-item cursor-pointer" @onclick="RefreshApp" title="تحديث الموقع">
                     <i class="fa-solid fa-rotate"></i>

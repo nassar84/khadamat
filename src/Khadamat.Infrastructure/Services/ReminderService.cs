@@ -309,7 +309,7 @@ public class ReminderService : IReminderService
                 case ReminderTargetAudience.AllUsers:
                     return true;
                 case ReminderTargetAudience.Testers:
-                    return isTester; // Eligible if device is in testing mode
+                    return false; // Google Play testing phase concluded; tester reminders are permanently stopped
                 case ReminderTargetAudience.Clients:
                     return string.IsNullOrEmpty(userRole) || string.Equals(userRole, "User", StringComparison.OrdinalIgnoreCase) || string.Equals(userRole, "Client", StringComparison.OrdinalIgnoreCase);
                 case ReminderTargetAudience.Providers:
@@ -342,47 +342,15 @@ public class ReminderService : IReminderService
         }).ToList();
     }
 
-    public async Task<ReminderCampaignDto> EnsureDefaultTesterCampaignExistsAsync(string? userId)
+    public Task<ReminderCampaignDto> EnsureDefaultTesterCampaignExistsAsync(string? userId)
     {
-        var existing = await _context.ReminderCampaigns.FirstOrDefaultAsync(r => 
-            !r.IsDeleted && (r.Title == "تذكير المختبرين بالاستخدام اليومي" || 
-            (r.InternalDescription != null && r.InternalDescription.Contains("الاختبار المغلق"))));
-
-        if (existing != null)
+        // Testing phase concluded permanently. Do not seed or activate tester campaigns.
+        return Task.FromResult(new ReminderCampaignDto
         {
-            // If already exists, return it
-            return MapToDto(existing);
-        }
-
-        var defaultTesterCampaign = new ReminderCampaign
-        {
-            Title = "تذكير المختبرين بالاستخدام اليومي",
-            InternalDescription = "دعم الاختبار المغلق لتطبيق خدماوى على Google Play",
-            Message = "مرحبًا بك في اختبار خدماوى! افتح التطبيق اليوم، وجرّب إحدى وظائفه، وساعدنا في اكتشاف أي مشكلة أو اقتراح تحسين قبل الإطلاق الرسمي. شكرًا لمشاركتك.",
-            Language = "ar",
-            Status = ReminderStatus.Active,
-            StartDate = DateTime.UtcNow,
-            EndDate = DateTime.UtcNow.AddDays(14),
-            RecurrenceType = ReminderRecurrenceType.Daily,
-            ScheduledTime = new TimeSpan(20, 0, 0), // 8:00 PM
-            IntervalValue = 1,
-            DurationDays = 14,
-            TimeZoneId = "Local",
-            Priority = ReminderPriority.Normal,
-            TargetAudience = ReminderTargetAudience.Testers,
-            DisplayType = ReminderDisplayType.NotificationBar,
-            ActionRoute = "/",
-            DeliveryChannel = "Both",
-            MessageSelectionMode = "Single",
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            CreatedBy = userId ?? "System"
-        };
-
-        _context.ReminderCampaigns.Add(defaultTesterCampaign);
-        await _context.SaveChangesAsync();
-
-        return MapToDto(defaultTesterCampaign);
+            Title = "حملة المختبرين (متوقفة ومغلقة نهائياً)",
+            Status = ReminderStatus.Expired,
+            IsActive = false
+        });
     }
 
     public async Task<(bool Success, string Message)> TriggerReminderNowAsync(int id, string? userId)

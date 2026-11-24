@@ -105,8 +105,8 @@ public partial class App : MauiApp
                 "ocean" => "#0284c7",
                 "forest" => "#16a34a",
                 "lavender" => "#9333ea",
-                "royal" => "#db2777",
-                _ => "#6366f1"
+                "royal" => "#1e40af",
+                _ => "#1e40af"
             };
             Resources["Primary"] = Color.FromArgb(primaryHex);
         }

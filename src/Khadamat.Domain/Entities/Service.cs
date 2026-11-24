@@ -56,6 +56,7 @@ public class Service : BaseEntity
     public virtual ICollection<Rating> Ratings { get; private set; } = new List<Rating>();
     public virtual ICollection<Like> Likes { get; private set; } = new List<Like>();
     public virtual ICollection<ServiceImage> Images { get; private set; } = new List<ServiceImage>();
+    public virtual ServiceMenu? Menu { get; private set; }
 
     // Constructor for EF Core
     protected Service() { }

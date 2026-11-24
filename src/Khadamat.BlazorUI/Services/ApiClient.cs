@@ -48,8 +48,22 @@ public class ApiClient
 
             // Extract the server error body to give a meaningful exception message
             var errorBody = await response.Content.ReadAsStringAsync();
+            string friendlyMessage = errorBody;
+            if (errorBody.Contains("<html", StringComparison.OrdinalIgnoreCase) || 
+                errorBody.Contains("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ||
+                errorBody.Contains("<?xml", StringComparison.OrdinalIgnoreCase))
+            {
+                friendlyMessage = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.ServiceUnavailable => "الخدمة غير متاحة مؤقتاً أو السيرفر تحت الصيانة. يرجى المحاولة بعد قليل.",
+                    System.Net.HttpStatusCode.GatewayTimeout => "انتهت مهلة استجابة السيرفر. يرجى التحقق من اتصالك والمحاولة مجدداً.",
+                    System.Net.HttpStatusCode.BadGateway => "السيرفر يواجه مشكلة مؤقتة في الاتصال. يرجى المحاولة بعد قليل.",
+                    _ => $"تعذر معالجة الطلب على السيرفر (رمز الخطأ: {(int)response.StatusCode})."
+                };
+            }
+
             throw new HttpRequestException(
-                $"[{(int)response.StatusCode}] {response.ReasonPhrase}: {errorBody}",
+                friendlyMessage,
                 null,
                 response.StatusCode);
         }
@@ -115,15 +129,16 @@ public class ApiClient
     ///   if (result != null) service.ImageUrl = result.Filename; // ← save to DB
     ///   // في العرض: <img src="@ImagePathResolver.Service(service.ImageUrl)" />
     /// </summary>
-    public async Task<UploadResult?> UploadImageAsync(IBrowserFile file, Khadamat.BlazorUI.Helpers.EntityImageType entityType, long maxSizeBytes = 10 * 1024 * 1024)
+    public async Task<UploadResult?> UploadImageAsync(IBrowserFile file, Khadamat.BlazorUI.Helpers.EntityImageType entityType, long maxSizeBytes = 35 * 1024 * 1024)
     {
         try
         {
             var uploadType = Khadamat.BlazorUI.Helpers.ImagePathResolver.GetUploadType(entityType);
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(maxSizeBytes).CopyToAsync(ms);
             using var content = new MultipartFormDataContent();
-            using var stream = file.OpenReadStream(maxSizeBytes);
-            var fileContent = new StreamContent(stream);
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+            var fileContent = new ByteArrayContent(ms.ToArray());
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "image/jpeg" : file.ContentType);
             content.Add(fileContent, "file", file.Name);
 
             var response = await _http.PostAsync($"v1/upload?type={uploadType}", content);
@@ -143,17 +158,34 @@ public class ApiClient
     }
 
     /// <summary>
-    /// رفع صورة Hero للصفحة الرئيسية — POST /v1/upload/hero?slot={slot}
-    /// slot=1 → hero_banner.png, slot=2 → hero_banner2.png
+    /// جلب صور Hero النشطة للصفحة الرئيسية — GET /v1/upload/hero
     /// </summary>
-    public async Task<bool> UploadHeroImageAsync(IBrowserFile file, int slot = 1, long maxSizeBytes = 10 * 1024 * 1024)
+    public async Task<List<HeroItemDto>> GetHeroImagesAsync()
+    {
+        try
+        {
+            var res = await _http.GetFromJsonAsync<List<HeroItemDto>>("v1/upload/hero");
+            return res ?? new List<HeroItemDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ApiClient.GetHeroImagesAsync] Error: {ex.Message}");
+            return new List<HeroItemDto>();
+        }
+    }
+
+    /// <summary>
+    /// رفع صورة Hero للصفحة الرئيسية — POST /v1/upload/hero?slot={slot}
+    /// slot=1 → hero_banner1.webp, slot=2 → hero_banner2.webp ...
+    /// </summary>
+    public async Task<bool> UploadHeroImageAsync(IBrowserFile file, int slot = 1, long maxSizeBytes = 35 * 1024 * 1024)
     {
         try
         {
             using var content = new MultipartFormDataContent();
             using var stream = file.OpenReadStream(maxSizeBytes);
             var fileContent = new StreamContent(stream);
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "image/jpeg" : file.ContentType);
             content.Add(fileContent, "file", file.Name);
 
             var response = await _http.PostAsync($"v1/upload/hero?slot={slot}", content);
@@ -170,17 +202,63 @@ public class ApiClient
     }
 
     /// <summary>
-    /// رفع صورة بنوع مخصص (string) — للحالات الاستثنائية.
-    /// استخدم UploadImageAsync(IBrowserFile, EntityImageType) عادةً.
+    /// حذف صورة Hero محددة — DELETE /v1/upload/hero?slot={slot}
     /// </summary>
-    public async Task<UploadResult?> UploadImageAsync(IBrowserFile file, string uploadType = "services", long maxSizeBytes = 10 * 1024 * 1024)
+    public async Task<bool> DeleteHeroImageAsync(int slot)
+    {
+        try
+        {
+            var response = await _http.DeleteAsync($"v1/upload/hero?slot={slot}");
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ApiClient.DeleteHeroImageAsync] Error: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// رفع ملف صوتي/نغمة — POST /v1/upload/sound
+    /// </summary>
+    public async Task<UploadResult?> UploadSoundAsync(IBrowserFile file, long maxSizeBytes = 20 * 1024 * 1024)
     {
         try
         {
             using var content = new MultipartFormDataContent();
-            using var stream = file.OpenReadStream(maxSizeBytes);
-            var fileContent = new StreamContent(stream);
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+            var streamContent = new StreamContent(file.OpenReadStream(maxSizeBytes));
+            streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType ?? "audio/mpeg");
+            content.Add(streamContent, "file", file.Name);
+
+            var response = await _http.PostAsync("v1/upload/sound", content);
+            if (response.IsSuccessStatusCode)
+            {
+                return await response.Content.ReadFromJsonAsync<UploadResult>();
+            }
+            var error = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"[UploadSoundAsync] Failed: {response.StatusCode} — {error}");
+            return new UploadResult { Success = false, Message = error };
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UploadSoundAsync] Error: {ex.Message}");
+            return new UploadResult { Success = false, Message = ex.Message };
+        }
+    }
+
+    /// <summary>
+    /// رفع صورة بنوع مخصص (string) — للحالات الاستثنائية.
+    /// استخدم UploadImageAsync(IBrowserFile, EntityImageType) عادةً.
+    /// </summary>
+    public async Task<UploadResult?> UploadImageAsync(IBrowserFile file, string uploadType = "services", long maxSizeBytes = 35 * 1024 * 1024)
+    {
+        try
+        {
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(maxSizeBytes).CopyToAsync(ms);
+            using var content = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(ms.ToArray());
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "image/jpeg" : file.ContentType);
             content.Add(fileContent, "file", file.Name);
 
             var response = await _http.PostAsync($"v1/upload?type={uploadType}", content);
@@ -312,24 +390,153 @@ public class ApiClient
 
     public async Task<int?> CreateServiceAsync(CreateServiceCommand command)
     {
-        var response = await _http.PostAsJsonAsync("v1/services", command);
-        if (response.IsSuccessStatusCode)
+        var (id, _, _) = await CreateServiceWithDetailsAsync(command);
+        return id;
+    }
+
+    public async Task<List<ServicePhoneLookupDto>> CheckServicePhoneAsync(string phone, int? excludeServiceId = null)
+    {
+        try
         {
-            var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-            return result.GetProperty("id").GetInt32();
+            var url = $"v1/services/check-phone?phone={Uri.EscapeDataString(phone)}";
+            if (excludeServiceId.HasValue && excludeServiceId.Value > 0)
+            {
+                url += $"&excludeServiceId={excludeServiceId.Value}";
+            }
+
+            var res = await _http.GetFromJsonAsync<List<ServicePhoneLookupDto>>(url);
+            return res ?? new List<ServicePhoneLookupDto>();
         }
-        else
+        catch (Exception ex)
         {
+            Console.WriteLine($"[CheckServicePhoneAsync] Error: {ex.Message}");
+            return new List<ServicePhoneLookupDto>();
+        }
+    }
+
+    public async Task<(int? Id, string? ErrorMessage, ServiceAssignmentResultDto? Details)> CreateServiceWithDetailsAsync(CreateServiceCommand command)
+    {
+        try
+        {
+            var response = await _http.PostAsJsonAsync("v1/services", command);
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+                int id = 0;
+                if (result.TryGetProperty("id", out var idProp) || result.TryGetProperty("serviceId", out idProp))
+                {
+                    id = idProp.GetInt32();
+                }
+
+                ServiceAssignmentResultDto? details = null;
+                try
+                {
+                    details = System.Text.Json.JsonSerializer.Deserialize<ServiceAssignmentResultDto>(result.GetRawText(), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                }
+                catch { }
+
+                return (id > 0 ? id : null, null, details);
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"CreateServiceAsync Failed: {response.StatusCode} - {errorContent}");
+                string errorMessage = ParseValidationError(errorContent, (int)response.StatusCode);
+                return (null, errorMessage, null);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"CreateServiceAsync Exception: {ex.Message}");
+            return (null, $"تعذر الاتصال بالخادم: {ex.Message}", null);
+        }
+    }
+
+    public static string ParseValidationError(string? content, int statusCode)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return $"تعذر إتمام العملية (رمز الخطأ: {statusCode}).";
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(content);
+            var root = doc.RootElement;
+            
+            if (root.TryGetProperty("errors", out var errorsProp) && errorsProp.ValueKind == JsonValueKind.Object)
+            {
+                var messages = new List<string>();
+                foreach (var prop in errorsProp.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in prop.Value.EnumerateArray())
+                        {
+                            var s = item.GetString();
+                            if (!string.IsNullOrWhiteSpace(s)) messages.Add(s);
+                        }
+                    }
+                    else if (prop.Value.ValueKind == JsonValueKind.String)
+                    {
+                        var s = prop.Value.GetString();
+                        if (!string.IsNullOrWhiteSpace(s)) messages.Add(s);
+                    }
+                }
+                if (messages.Any())
+                {
+                    return string.Join(" • ", messages);
+                }
+            }
+
+            if (root.TryGetProperty("message", out var msgProp) && !string.IsNullOrWhiteSpace(msgProp.GetString()))
+            {
+                return msgProp.GetString()!;
+            }
+            if (root.TryGetProperty("title", out var titleProp) && !string.IsNullOrWhiteSpace(titleProp.GetString()))
+            {
+                return titleProp.GetString()!;
+            }
+        }
+        catch
+        {
+            // Not JSON
+        }
+
+        if (content.Length < 150 && !content.Contains("<"))
+        {
+            return content.Trim();
+        }
+
+        return $"فشل تنفيذ الطلب على الخادم (رمز الخطأ: {statusCode}). يرجى التأكد من ملء الحقول المطلوبة والمحاولة مرة أخرى.";
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> UpdateServiceWithDetailsAsync(int id, UpdateServiceCommand command)
+    {
+        try
+        {
+            var response = await _http.PutAsJsonAsync($"v1/services/{id}", command);
+            if (response.IsSuccessStatusCode)
+            {
+                return (true, null);
+            }
+
             var errorContent = await response.Content.ReadAsStringAsync();
-            Console.WriteLine($"CreateServiceAsync Failed: {response.StatusCode} - {errorContent}");
+            Console.WriteLine($"UpdateServiceAsync Failed: {response.StatusCode} - {errorContent}");
+            var errorMessage = ParseValidationError(errorContent, (int)response.StatusCode);
+            return (false, errorMessage);
         }
-        return null;
+        catch (Exception ex)
+        {
+            Console.WriteLine($"UpdateServiceAsync Exception: {ex.Message}");
+            return (false, $"تعذر الاتصال بالخادم: {ex.Message}");
+        }
     }
 
     public async Task<bool> UpdateServiceAsync(int id, UpdateServiceCommand command)
     {
-        var response = await _http.PutAsJsonAsync($"v1/services/{id}", command);
-        return response.IsSuccessStatusCode;
+        var (success, _) = await UpdateServiceWithDetailsAsync(id, command);
+        return success;
     }
 
     public async Task<bool> RequestServiceEditAsync(int serviceId, object editDto)
@@ -340,8 +547,16 @@ public class ApiClient
 
     public async Task<bool> DeleteServiceAsync(int id)
     {
-        var response = await _http.DeleteAsync($"v1/services/{id}");
-        return response.IsSuccessStatusCode;
+        try
+        {
+            var response = await _http.DeleteAsync($"v1/services/{id}");
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DeleteServiceAsync] Error deleting service {id}: {ex.Message}");
+            return false;
+        }
     }
 
     // Categories
@@ -789,6 +1004,20 @@ public class ApiClient
         return response?.Data;
     }
 
+    public async Task<List<ProviderLookupDto>> GetProvidersLookupAsync()
+    {
+        try
+        {
+            var response = await _http.GetFromJsonAsync<ApiResponse<List<ProviderLookupDto>>>("v1/providers/lookup");
+            return response?.Data ?? new List<ProviderLookupDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching providers lookup: {ex.Message}");
+            return new List<ProviderLookupDto>();
+        }
+    }
+
     public async Task<List<UserDto>> GetUsersManagementAsync()
     {
         var response = await _http.GetFromJsonAsync<ApiResponse<List<UserDto>>>("v1/admin/users");
@@ -841,6 +1070,51 @@ public class ApiClient
     {
         var response = await _http.PostAsync($"v1/admin/services/{id}/reject", null);
         return response.IsSuccessStatusCode;
+    }
+
+    public async Task<ApiResponse<string>> PostServiceToFacebookAsync(int id)
+    {
+        try
+        {
+            var response = await _http.PostAsync($"v1/admin/services/{id}/post-to-facebook", null);
+            var result = await response.Content.ReadFromJsonAsync<ApiResponse<string>>();
+            return result ?? (response.IsSuccessStatusCode ? ApiResponse<string>.Succeed("success", "تم النشر بنجاح") : ApiResponse<string>.Fail("فشل النشر"));
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<string>.Fail($"خطأ في الاتصال: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<string>> TestFacebookPostAsync(string message = "")
+    {
+        try
+        {
+            var res = await PostAsync<ApiResponse<string>>("v1/admin/facebook/test-post", new { message });
+            return res ?? ApiResponse<string>.Fail("فشل التحقق من النشر");
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<string>.Fail($"خطأ: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<bool>> ToggleServiceStatusAsync(int id)
+    {
+        try
+        {
+            var response = await _http.PostAsync($"v1/admin/services/{id}/toggle-status", null);
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<ApiResponse<bool>>();
+                return result ?? ApiResponse<bool>.Succeed(true);
+            }
+            return ApiResponse<bool>.Fail("فشل تغيير حالة الخدمة");
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<bool>.Fail(ex.Message);
+        }
     }
 
     public async Task<List<ServiceEditRequestDto>> GetServiceEditRequestsAsync(string? status = null)
@@ -1554,16 +1828,38 @@ public class ApiClient
         }
     }
 
-    public async Task<List<ServiceRequestDto>> GetProviderRequestsAsync()
+    public async Task<List<ServiceRequestDto>> GetProviderRequestsAsync(int? serviceId = null)
     {
         try
         {
-            var response = await _http.GetFromJsonAsync<List<ServiceRequestDto>>("v1/requests/provider-requests");
+            var url = "v1/requests/provider-requests";
+            if (serviceId.HasValue && serviceId.Value > 0) url += $"?serviceId={serviceId.Value}";
+            var response = await _http.GetFromJsonAsync<List<ServiceRequestDto>>(url);
             return response ?? new List<ServiceRequestDto>();
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error fetching provider requests: {ex.Message}");
+            return new List<ServiceRequestDto>();
+        }
+    }
+
+    public async Task<List<ServiceRequestDto>> GetAdminRequestsAsync(int? serviceId = null, bool onlyAdminServices = false)
+    {
+        try
+        {
+            var url = "v1/requests/admin-requests";
+            var queryParams = new List<string>();
+            if (serviceId.HasValue && serviceId.Value > 0) queryParams.Add($"serviceId={serviceId.Value}");
+            if (onlyAdminServices) queryParams.Add("onlyAdminServices=true");
+            if (queryParams.Any()) url += "?" + string.Join("&", queryParams);
+
+            var response = await _http.GetFromJsonAsync<List<ServiceRequestDto>>(url);
+            return response ?? new List<ServiceRequestDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching admin requests: {ex.Message}");
             return new List<ServiceRequestDto>();
         }
     }
@@ -1839,10 +2135,27 @@ public class ApiClient
     {
         try
         {
-            var content = new MultipartFormDataContent();
-            var fileContent = new StreamContent(file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024));
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
-            content.Add(fileContent, "file", file.Name);
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(maxAllowedSize: 35 * 1024 * 1024).CopyToAsync(ms);
+            return await UploadImageBytesAsync(ms.ToArray(), file.Name, file.ContentType, uploadType);
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.Message.Contains("_blazorFilesById")
+                ? "تعذر قراءة ملف الصورة من المتصفح بسبب إعادة تحديث العنصر. يرجى إعادة اختيار الصورة."
+                : $"Upload error: {ex.Message}";
+            return new ImageUploadResponse { Success = false, Message = msg };
+        }
+    }
+
+    public async Task<ImageUploadResponse> UploadImageBytesAsync(byte[] bytes, string fileName, string? contentType, string uploadType = "services")
+    {
+        try
+        {
+            using var content = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(bytes);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrEmpty(contentType) ? "image/jpeg" : contentType);
+            content.Add(fileContent, "file", fileName);
 
             var response = await _http.PostAsync($"v1/upload?type={uploadType}", content);
             if (response.IsSuccessStatusCode)
@@ -1855,7 +2168,10 @@ public class ApiClient
         }
         catch (Exception ex)
         {
-            return new ImageUploadResponse { Success = false, Message = $"Upload error: {ex.Message}" };
+            var msg = ex.Message.Contains("_blazorFilesById")
+                ? "تعذر قراءة ملف الصورة من المتصفح بسبب إعادة تحديث العنصر. يرجى إعادة اختيار الصورة."
+                : $"Upload error: {ex.Message}";
+            return new ImageUploadResponse { Success = false, Message = msg };
         }
     }
 
@@ -2043,6 +2359,53 @@ public class ApiClient
         catch (Exception ex)
         {
             Console.WriteLine($"[DeleteSpecializationAsync] Error: {ex.Message}");
+            return false;
+        }
+    }
+
+    public async Task<bool> UpdateNominationAsync(int id, UpdateProviderNominationRequest request)
+    {
+        try
+        {
+            var res = await _http.PutAsJsonAsync($"v1/nominations/{id}", request);
+            return res.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UpdateNominationAsync] Error: {ex.Message}");
+            return false;
+        }
+    }
+
+    public async Task<bool> UpdateNominationStatusAsync(int id, string newStatus, string? adminNotes = null)
+    {
+        try
+        {
+            var req = new UpdateNominationStatusRequest
+            {
+                Status = newStatus,
+                AdminNotes = adminNotes
+            };
+            var res = await _http.PutAsJsonAsync($"v1/nominations/{id}/status", req);
+            return res.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UpdateNominationStatusAsync] Error: {ex.Message}");
+            return false;
+        }
+    }
+
+    public async Task<bool> DeleteNominationAsync(int id)
+    {
+        try
+        {
+            var res = await _http.DeleteAsync($"v1/nominations/{id}");
+            return res.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DeleteNominationAsync] Error: {ex.Message}");
             return false;
         }
     }

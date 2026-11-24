@@ -21,7 +21,10 @@
             <h4 class="fw-bold mb-0">إدارة الخدمات</h4>
             <p class="text-muted small mb-0">تصفح الخدمات حسب الفئات — التحميل عند الحاجة</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="/admin/requests" class="btn btn-outline-warning rounded-pill px-3 shadow-sm text-dark">
+                <i class="fa-solid fa-inbox me-1 text-warning"></i>طلبات الخدمات
+            </a>
             <button class="btn btn-outline-primary rounded-pill px-3 shadow-sm" @onclick="OpenSpecializationsModal">
                 <i class="fa-solid fa-graduation-cap me-1"></i>إدارة جدول التخصصات
             </button>
@@ -226,15 +229,20 @@
 }
 
 <!-- ── مودال ربط المستخدم ── -->
+<ServiceCredentialsModal IsOpen="@showAssignedSuccessModal" 
+                         Details="@assignedSuccessDetails" 
+                         Title="تم ربط الخدمة بالمستخدم بنجاح 🌟" 
+                         OnClose="() => showAssignedSuccessModal = false" />
+
 @if (showChangeOwnerModal)
 {
     <div class="modal-overlay" @onclick="() => showChangeOwnerModal = false">
-        <div class="glass-card p-4 rounded-4 w-100 mx-3 animate-pop d-flex flex-column"
-             style="max-width:680px; max-height:90vh;"
+        <div class="glass-card p-3 p-md-4 rounded-4 w-100 mx-2 mx-md-3 animate-pop d-flex flex-column"
+             style="max-width:680px; max-height:90vh; overflow-y:auto;"
              @onclick:stopPropagation="true">
             
             <!-- Header -->
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-shrink-0">
                 <div>
                     <h5 class="fw-bold mb-1 d-flex align-items-center gap-2">
                         <i class="fa-solid fa-user-gear text-primary"></i>
@@ -248,7 +256,7 @@
             </div>
 
             <!-- شروط مزود الخدمة التوضيحية -->
-            <div class="alert alert-info py-2 px-3 small border-0 rounded-3 mb-3 d-flex align-items-center justify-content-between">
+            <div class="alert alert-info py-2 px-3 small border-0 rounded-3 mb-3 d-flex align-items-center justify-content-between flex-shrink-0">
                 <div>
                     <i class="fa-solid fa-circle-info me-1"></i>
                     <strong>شروط الربط:</strong> يجب أن يتوفر للمستخدم رقم هاتف للتواصل وموقع (محافظة ومدينة) مسجل.
@@ -256,7 +264,7 @@
             </div>
 
             <!-- حقل البحث والفلترة -->
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-3 flex-shrink-0">
                 <div class="col-12 col-md-7">
                     <div class="position-relative">
                         <i class="fa-solid fa-magnifying-glass position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
@@ -276,7 +284,7 @@
             </div>
 
             <!-- قائمة المستخدمين القابلة للتمرير -->
-            <div class="users-assign-list flex-grow-1 overflow-auto border rounded-4 p-2 mb-3 bg-light-subtle" style="min-height: 200px; max-height: 280px;">
+            <div class="users-assign-list flex-grow-1 overflow-auto border rounded-4 p-2 mb-3 bg-light-subtle" style="min-height: 150px; max-height: 220px;">
                 @if (isLoadingUsers)
                 {
                     <div class="text-center p-4">
@@ -360,7 +368,7 @@
                 var isSelectedEligible = IsUserEligibleForProvider(SelectedOwnerUser);
                 if (isSelectedEligible)
                 {
-                    <div class="alert alert-success py-2 px-3 small rounded-3 mb-3 border-0 d-flex align-items-center justify-content-between">
+                    <div class="alert alert-success py-2 px-3 small rounded-3 mb-3 border-0 d-flex align-items-center justify-content-between flex-shrink-0">
                         <div>
                             <i class="fa-solid fa-circle-check text-success me-1"></i>
                             المستخدم <strong>@SelectedOwnerUser.FullName</strong> مستوفٍ للشروط. سيتم ربط الخدمة وإرسال إشعار فوري وتنبيه للمستخدم عند التأكيد.
@@ -369,7 +377,7 @@
                 }
                 else
                 {
-                    <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3 border-0">
+                    <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3 border-0 flex-shrink-0">
                         <div class="fw-bold mb-1 text-danger d-flex align-items-center gap-1">
                             <i class="fa-solid fa-triangle-exclamation"></i>
                             <span>المستخدم <strong>@SelectedOwnerUser.FullName</strong> غير مستوفٍ لشروط مزود الخدمة:</span>
@@ -393,14 +401,14 @@
             }
 
             <!-- أزرار الإجراءات -->
-            <div class="d-flex gap-2 pt-2 border-top">
-                <button class="btn btn-primary-premium flex-grow-1 rounded-pill"
+            <div class="d-flex gap-2 pt-3 border-top mt-auto flex-shrink-0">
+                <button class="btn btn-primary-premium flex-grow-1 rounded-pill py-2"
                         disabled="@(!CanSaveSelectedOwner || isSavingOwner)"
                         @onclick="SaveChangeOwner">
                     @if (isSavingOwner) { <span class="spinner-border spinner-border-sm me-2"></span> }
                     <i class="fa-solid fa-link me-1"></i> حفظ وتأكيد الربط
                 </button>
-                <button class="btn btn-light flex-grow-1 rounded-pill"
+                <button class="btn btn-light flex-grow-1 rounded-pill py-2"
                         @onclick="() => showChangeOwnerModal = false">إلغاء</button>
             </div>
         </div>
@@ -425,8 +433,8 @@
 @if (showSpecializationsModal)
 {
     <div class="modal-overlay" @onclick="() => showSpecializationsModal = false">
-        <div class="glass-card p-4 rounded-4 w-100 mx-3 animate-pop d-flex flex-column"
-             style="max-width:760px; max-height:90vh;"
+        <div class="glass-card p-3 p-md-4 rounded-4 w-100 mx-2 mx-md-3 animate-pop d-flex flex-column"
+             style="max-width:760px; max-height:90vh; overflow-y:auto;"
              @onclick:stopPropagation="true">
             
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
@@ -589,9 +597,18 @@
     /* مودال */
     .modal-overlay {
         position: fixed; inset: 0; z-index: 2000;
-        background: rgba(0,0,0,.4);
+        background: rgba(0,0,0,.45);
         backdrop-filter: blur(5px);
-        display: flex; align-items: center; justify-content: center;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        overflow-y: auto;
+        padding: 1.5rem 0.5rem;
+        -webkit-overflow-scrolling: touch;
+    }
+    .modal-overlay > * {
+        margin-top: auto;
+        margin-bottom: auto;
     }
     .animate-pop { animation: pop .3s cubic-bezier(.175,.885,.32,1.275); }
     @@keyframes pop {
@@ -675,6 +692,8 @@
 
     // ── تغيير المالك ──
     private bool          showChangeOwnerModal   = false;
+    private bool          showAssignedSuccessModal = false;
+    private ServiceAssignmentResultDto? assignedSuccessDetails;
     private ServiceNode?  serviceToChangeOwner;
     private int           serviceIdToChangeOwner;
     private string        selectedUserIdForOwner = "";
@@ -860,6 +879,21 @@
 
             <!-- أزرار الخدمة -->
             <div class="svc-actions d-flex gap-1">
+                <a class="btn btn-sm btn-light border text-info" title="إدارة المنيو والمنتجات"
+                   href="/provider/manage-menu/@svc.Id"
+                   @onclick:stopPropagation="true">
+                    <i class="fa-solid fa-utensils x-small"></i>
+                </a>
+                <a class="btn btn-sm btn-light border text-success" title="الطلبات الواردة"
+                   href="/provider/services/@svc.Id/orders"
+                   @onclick:stopPropagation="true">
+                    <i class="fa-solid fa-receipt x-small"></i>
+                </a>
+                <a class="btn btn-sm btn-light border text-warning" title="عرض طلبات الخدمة"
+                   href="/admin/requests?serviceId=@svc.Id"
+                   @onclick:stopPropagation="true">
+                    <i class="fa-solid fa-inbox x-small"></i>
+                </a>
                 <button class="btn btn-sm btn-light border text-primary" title="تعديل"
                         @onclick:stopPropagation="true"
                         @onclick="() => OpenEditService(svc)">
@@ -886,6 +920,11 @@
                         <i class="fa-solid fa-xmark x-small"></i>
                     </button>
                 }
+                <button class="btn btn-sm btn-light border text-primary" title="نشر على صفحة فيسبوك"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => PostToFacebook(svc)">
+                    <i class="fa-brands fa-facebook x-small"></i>
+                </button>
                 <button class="btn btn-sm btn-light border text-danger" title="حذف"
                         @onclick:stopPropagation="true"
                         @onclick="() => DeleteService(svc, parentId, isDirect)">
@@ -918,27 +957,54 @@
         catch (Exception ex) { Console.WriteLine($"Reject error: {ex.Message}"); }
     }
 
+    private async Task PostToFacebook(ServiceNode node)
+    {
+        try
+        {
+            var res = await Api.PostServiceToFacebookAsync(node.Id);
+            if (res != null && res.Success)
+            {
+                await JS.InvokeVoidAsync("alert", "تم نشر كارت وترحيب الخدمة على صفحة فيسبوك بنجاح! 🎉");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", res?.Message ?? "فشل النشر على صفحة فيسبوك. يرجى مراجعة إعدادات صفحة فيسبوك.");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", $"خطأ أثناء النشر: {ex.Message}");
+        }
+    }
+
     private async Task DeleteService(ServiceNode node, int parentId, bool isDirect = false)
     {
         if (!await JS.InvokeAsync<bool>("confirm", $"هل أنت متأكد من حذف الخدمة: {node.Name}؟")) return;
         try
         {
-            await Api.DeleteServiceAsync(node.Id);
-            if (isDirect)
+            var res = await Api.DeleteServiceAsync(node.Id);
+            if (res)
             {
-                if (directServicesOfCat.TryGetValue(parentId, out var dList))
+                if (isDirect)
                 {
-                    dList.RemoveAll(s => s.Id == node.Id);
+                    if (directServicesOfCat.TryGetValue(parentId, out var dList))
+                    {
+                        dList.RemoveAll(s => s.Id == node.Id);
+                    }
                 }
+                else
+                {
+                    if (servicesOf.TryGetValue(parentId, out var list))
+                    {
+                        list.RemoveAll(s => s.Id == node.Id);
+                    }
+                }
+                StateHasChanged();
             }
             else
             {
-                if (servicesOf.TryGetValue(parentId, out var list))
-                {
-                    list.RemoveAll(s => s.Id == node.Id);
-                }
+                await JS.InvokeVoidAsync("alert", "فشل حذف الخدمة من الخادم، يرجى المحاولة مرة أخرى.");
             }
-            StateHasChanged();
         }
         catch (Exception ex)
         {
@@ -969,6 +1035,7 @@
                     Specialization = service.Specialization,
                     SpecializationId = service.SpecializationId,
                     Phone1         = service.Phone1,
+                    Phone2         = service.Phone2,
                     WhatsApp       = service.WhatsApp,
                     Facebook       = service.Facebook,
                     Telegram       = service.Telegram,
@@ -1005,6 +1072,7 @@
                 Specialization = model.Specialization,
                 SpecializationId = model.SpecializationId,
                 Phone1        = model.Phone1,
+                Phone2        = model.Phone2,
                 WhatsApp      = model.WhatsApp,
                 Facebook      = model.Facebook,
                 Telegram      = model.Telegram,
@@ -1145,6 +1213,10 @@
             FacebookUrl = user.FacebookUrl,
             LinkedInUrl = user.LinkedInUrl,
             TikTokUrl = user.TikTokUrl,
+            ServiceId = user.ServiceId,
+            ServiceName = user.ServiceName,
+            ServiceUrl = user.ServiceUrl,
+            DefaultPassword = user.DefaultPassword,
             CreatedAt = user.CreatedAt
         };
         userEditErrorMessage = "";
@@ -1222,11 +1294,19 @@
         isSavingOwner = true;
         try
         {
-            var res = await Api.PostAsync<ApiResponse<bool>>($"v1/admin/services/{serviceIdToChangeOwner}/change-owner", selectedUserIdForOwner);
+            var res = await Api.PostAsync<ApiResponse<ServiceAssignmentResultDto>>($"v1/admin/services/{serviceIdToChangeOwner}/change-owner", selectedUserIdForOwner);
             if (res != null && res.Success)
             {
-                await JS.InvokeVoidAsync("alert", $"تم ربط الخدمة بالمستخدم '{selectedUser.FullName}' بنجاح وإرسال إشعار فوري وتنبيه له.");
                 showChangeOwnerModal = false;
+                if (res.Data != null)
+                {
+                    assignedSuccessDetails = res.Data;
+                    showAssignedSuccessModal = true;
+                }
+                else
+                {
+                    await JS.InvokeVoidAsync("alert", $"تم ربط الخدمة بالمستخدم '{selectedUser.FullName}' بنجاح وإرسال إشعار فوري وتنبيه له.");
+                }
             }
             else
             {

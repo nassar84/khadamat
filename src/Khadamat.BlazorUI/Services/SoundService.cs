@@ -42,11 +42,12 @@ public class SoundService
 
     private async Task PlaySoundAsync(string? soundFile)
     {
-        if (string.IsNullOrEmpty(soundFile)) return;
+        if (!_state.EnableAppSounds) return;
+        if (string.IsNullOrWhiteSpace(soundFile) || soundFile.Trim().ToLower() == "none" || soundFile.Trim().ToLower() == "off") return;
         try 
         { 
             // Call the JS function for robust playback and fallback
-            await _js.InvokeVoidAsync("KhadamatSounds.playStoredSound", soundFile); 
+            await _js.InvokeVoidAsync("KhadamatSounds.playStoredSound", soundFile.Trim()); 
         } 
         catch { }
     }

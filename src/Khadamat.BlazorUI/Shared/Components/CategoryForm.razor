@@ -81,7 +81,7 @@
 
                 <div class="col-12">
                     <label class="form-label small fw-bold">صورة التصنيف</label>
-                    <ImageUploader @bind-ImageUrl="Model.ImageUrl" Height="150px" PickerLabel="اختر صورة للتصنيف" />
+                    <ImageUploader @bind-ImageUrl="Model.ImageUrl" Height="150px" PickerLabel="اختر صورة للتصنيف" UploadType="@GetUploadType()" />
                 </div>
                 
                 <div class="col-12">
@@ -152,6 +152,13 @@
         0 => "تصنيف رئيسي",
         1 => "قسم فرعي",
         _ => "تخصص"
+    };
+
+    private string GetUploadType() => Model.Level switch
+    {
+        0 => "maincategories",
+        1 => "categories",
+        _ => "subcategories"
     };
 
     private string GetIcon() => Model.Level switch

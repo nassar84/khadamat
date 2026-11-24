@@ -1,6 +1,8 @@
 @using Khadamat.Application.DTOs
 @using Khadamat.BlazorUI.Helpers
+@using Khadamat.Domain.Common
 @using System.ComponentModel.DataAnnotations
+@inject IJSRuntime JS
 
 @if (Show)
 {
@@ -29,6 +31,7 @@
                                       ReadOnly="@IsReadOnly"
                                       Height="120px" Width="120px"
                                       Class="mx-auto"
+                                      UploadType="users"
                                       PickerLabel="صورك"
                                       ShowUrlInput="@(!IsReadOnly)" />
                     </div>
@@ -39,15 +42,6 @@
                         <ValidationMessage For="@(() => Model.FullName)" class="text-danger small" />
                     </div>
 
-                    @if (Mode == "Create" || Mode == "Edit" || !string.IsNullOrEmpty(Model.UserName))
-                    {
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold">اسم المستخدم</label>
-                            <InputText class="form-control rounded-pill px-4" @bind-Value="Model.UserName" disabled="@IsReadOnly" />
-                            <ValidationMessage For="@(() => Model.UserName)" class="text-danger small" />
-                        </div>
-                    }
-
                     <div class="col-md-6">
                         <label class="form-label small fw-bold">البريد الإلكتروني</label>
                         <InputText class="form-control rounded-pill px-4" @bind-Value="Model.Email" disabled="@IsReadOnly" placeholder="example@domain.com" />
@@ -56,21 +50,67 @@
 
                     <div class="col-md-6">
                         <label class="form-label small fw-bold">رقم الهاتف</label>
-                        <InputText class="form-control rounded-pill px-4 text-start" dir="ltr" lang="en" type="tel" inputmode="tel" @bind-Value="Model.PhoneNumber" disabled="@IsReadOnly" placeholder="01xxxxxxxxx" />
+                        <InputText class="form-control rounded-pill px-4 text-start" dir="ltr" lang="en" type="tel" inputmode="tel" 
+                                   Value="@Model.PhoneNumber" 
+                                   ValueChanged="@((string val) => HandlePhoneNumberChange(val))" 
+                                   ValueExpression="@(() => Model.PhoneNumber)" 
+                                   disabled="@IsReadOnly" placeholder="01xxxxxxxxx" />
                         <ValidationMessage For="@(() => Model.PhoneNumber)" class="text-danger small" />
                     </div>
+
+                    @if (Mode == "Create" || Mode == "Edit" || !string.IsNullOrEmpty(Model.UserName))
+                    {
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-bold mb-0">اسم المستخدم</label>
+                                @if (Mode == "Create" && !string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                                {
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small text-primary" @onclick="SetPhoneAsUserName">
+                                        <i class="fa-solid fa-phone me-1"></i>استخدام رقم الهاتف
+                                    </button>
+                                }
+                            </div>
+                            <InputText class="form-control rounded-pill px-4 text-start" dir="ltr" @bind-Value="Model.UserName" disabled="@IsReadOnly" placeholder="اسم المستخدم أو رقم الهاتف" />
+                            <ValidationMessage For="@(() => Model.UserName)" class="text-danger small" />
+                        </div>
+                    }
 
                     @if (Mode == "Create")
                     {
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">كلمة المرور</label>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-bold mb-0">كلمة المرور</label>
+                                <span class="badge bg-light text-primary border small">الافتراضية: Khadamat123</span>
+                            </div>
                             <div class="input-group">
-                                <InputText type="@(showPassword ? "text" : "password")" class="form-control rounded-pill px-4" style="border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;" @bind-Value="Model.Password" placeholder="أدخل كلمة المرور" />
+                                <InputText type="@(showPassword ? "text" : "password")" class="form-control rounded-pill px-4 text-start" dir="ltr" style="border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;" @bind-Value="Model.Password" placeholder="أدخل كلمة المرور" />
                                 <button type="button" class="btn input-group-text bg-white" style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;" @onclick="TogglePasswordVisibility">
                                     <i class="fa-solid @(showPassword ? "fa-eye-slash" : "fa-eye") text-muted"></i>
                                 </button>
                             </div>
                             <ValidationMessage For="@(() => Model.Password)" class="text-danger small" />
+                        </div>
+
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="small">
+                                    <i class="fa-solid fa-key text-warning me-1"></i>
+                                    <span class="fw-bold">بيانات الدخول الافتراضية:</span>
+                                    <span class="text-muted ms-2">اسم المستخدم: </span><code class="fw-bold text-dark">@(string.IsNullOrWhiteSpace(Model.UserName) ? (string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "-" : Model.PhoneNumber) : Model.UserName)</code>
+                                    <span class="text-muted ms-2">كلمة المرور: </span><code class="fw-bold text-dark">@(string.IsNullOrWhiteSpace(Model.Password) ? "Khadamat123" : Model.Password)</code>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" @onclick="CopyCredentialsAsync">
+                                        <i class="fa-solid @(copiedCredentials ? "fa-check text-success" : "fa-copy") me-1"></i>@(copiedCredentials ? "تم النسخ!" : "نسخ البيانات")
+                                    </button>
+                                    @if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                                    {
+                                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" @onclick="SendViaWhatsApp">
+                                            <i class="fa-brands fa-whatsapp me-1"></i>إرسال بالواتساب
+                                        </button>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     }
 
@@ -111,12 +151,43 @@
                                       @bind-CityId="Model.CityId" 
                                       ReadOnly="@IsReadOnly" />
 
-                    @if (Mode != "Create")
+                    @if (!string.IsNullOrWhiteSpace(Model.ServiceUrl) || !string.IsNullOrWhiteSpace(User?.ServiceUrl))
                     {
-                        <div class="col-12">
-                            <label class="form-label small fw-bold">نبذة (Bio)</label>
-                            <InputTextArea class="form-control rounded-4 px-4" rows="3" @bind-Value="Model.Bio" disabled="@IsReadOnly" />
+                        var displayServiceUrl = !string.IsNullOrWhiteSpace(Model.ServiceUrl) ? Model.ServiceUrl : User?.ServiceUrl;
+                        var displayServiceName = !string.IsNullOrWhiteSpace(Model.ServiceName) ? Model.ServiceName : User?.ServiceName;
+                        <div class="col-12 mt-2">
+                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="small fw-bold text-dark">
+                                        <i class="fa-solid fa-briefcase text-primary me-1"></i>
+                                        الخدمة المرتبطة: @(string.IsNullOrWhiteSpace(displayServiceName) ? "خدمة نشطة" : displayServiceName)
+                                    </div>
+                                    <div class="x-small text-muted">رابط صفحة الخدمة المباشر متاح للعميل والمزود</div>
+                                </div>
+                                <a href="@displayServiceUrl" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح صفحة الخدمة
+                                </a>
+                            </div>
                         </div>
+                    }
+
+                    @if (Mode != "Create" && !string.IsNullOrWhiteSpace(Model.PhoneNumber))
+                    {
+                        <div class="col-12 mt-2">
+                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="small fw-bold text-dark">
+                                        <i class="fa-brands fa-whatsapp text-success me-1"></i>
+                                        مراسلة المستخدم عبر واتساب
+                                    </div>
+                                    <div class="x-small text-muted">إرسال رسالة ترحيب تتضمن بيانات الدخول ورابط الخدمة والتطبيق لرقم: @Model.PhoneNumber</div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" @onclick="SendGeneralWelcomeWhatsApp">
+                                    <i class="fa-brands fa-whatsapp me-1"></i>إرسال رسالة ترحيبية
+                                </button>
+                            </div>
+                        </div>
+                    }
 
                         <div class="col-12 mt-3">
                             <h6 class="fw-bold border-bottom pb-2">روابط التواصل الاجتماعي</h6>
@@ -185,10 +256,129 @@
     
     private bool IsReadOnly => Mode == "View";
     private bool showPassword = false;
+    private bool copiedCredentials = false;
 
     private void TogglePasswordVisibility()
     {
         showPassword = !showPassword;
+    }
+
+    private void HandlePhoneNumberChange(string val)
+    {
+        var normalized = PhoneNumberHelper.NormalizeDigits(val);
+        var oldPhone = Model.PhoneNumber;
+        Model.PhoneNumber = normalized;
+        if (Mode == "Create")
+        {
+            if (string.IsNullOrWhiteSpace(Model.UserName) || Model.UserName == oldPhone)
+            {
+                Model.UserName = normalized;
+            }
+        }
+    }
+
+    private void SetPhoneAsUserName()
+    {
+        if (!string.IsNullOrWhiteSpace(Model.PhoneNumber))
+        {
+            Model.UserName = PhoneNumberHelper.NormalizeDigits(Model.PhoneNumber);
+        }
+    }
+
+    private async Task CopyCredentialsAsync()
+    {
+        var username = !string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserName : Model.PhoneNumber;
+        var password = !string.IsNullOrWhiteSpace(Model.Password) ? Model.Password : (!string.IsNullOrWhiteSpace(User?.DefaultPassword) ? User.DefaultPassword : "Khadamat123");
+        var sUrl = !string.IsNullOrWhiteSpace(Model.ServiceUrl) ? Model.ServiceUrl : User?.ServiceUrl;
+        
+        var text = $"مرحباً بك في منصة وتطبيق 'خدماوي'!\nتم إنشاء وتفعيل حسابك بنجاح:\nاسم المستخدم: {username}\nكلمة المرور: {password}";
+        if (!string.IsNullOrWhiteSpace(sUrl))
+        {
+            text += $"\nرابط صفحة الخدمة: {sUrl}";
+        }
+        text += "\nرابط تسجيل الدخول: https://khadamawy.eis-dev.com/login";
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            copiedCredentials = true;
+            StateHasChanged();
+            await Task.Delay(2000);
+            copiedCredentials = false;
+            StateHasChanged();
+        }
+        catch
+        {
+            // Ignore
+        }
+    }
+
+    private async Task SendViaWhatsApp()
+    {
+        var name = !string.IsNullOrWhiteSpace(Model.FullName) ? Model.FullName.Trim() : "عزيزنا العميل";
+        var username = !string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserName : (!string.IsNullOrWhiteSpace(Model.PhoneNumber) ? Model.PhoneNumber : Model.Email);
+        var password = !string.IsNullOrWhiteSpace(Model.Password) ? Model.Password : (!string.IsNullOrWhiteSpace(User?.DefaultPassword) ? User.DefaultPassword : "Khadamat123");
+        var sUrl = !string.IsNullOrWhiteSpace(Model.ServiceUrl) ? Model.ServiceUrl : User?.ServiceUrl;
+        var sName = !string.IsNullOrWhiteSpace(Model.ServiceName) ? Model.ServiceName : User?.ServiceName;
+        
+        var message = 
+            $"أهلاً وسهلاً بك أستاذ {name} في منصة وتطبيق 'خدماوي' 🌟\n\n" +
+            $"تم إنشاء وتفعيل حسابك بنجاح! يسعدنا انضمامك إلينا.\n\n" +
+            $"🔐 بيانات تسجيل الدخول الخاصة بك:\n" +
+            $"• اسم المستخدم: {username}\n" +
+            $"• كلمة المرور: {password}\n\n";
+
+        if (!string.IsNullOrWhiteSpace(sUrl))
+        {
+            var serviceTitle = !string.IsNullOrWhiteSpace(sName) ? $" ({sName})" : "";
+            message += 
+                $"🔗 رابط صفحة خدمتك المباشر{serviceTitle}:\n" +
+                $"{sUrl}\n\n";
+        }
+
+        message +=
+            $"🌐 يمكنك تسجيل الدخول مباشرة من خلال الرابط التالي:\n" +
+            $"https://khadamawy.eis-dev.com/login\n\n" +
+            $"📱 أو عبر تطبيق خدماوي على Google Play:\n" +
+            $"https://play.google.com/store/apps/details?id=com.nassar84.khadamawy\n\n" +
+            $"نتمنى لك تجربة مميزة، وفريق الدعم الفني دائماً في خدمتك! 💙";
+
+        var url = PhoneNumberHelper.GetWhatsAppUrl(Model.PhoneNumber, message);
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+
+    private async Task SendGeneralWelcomeWhatsApp()
+    {
+        var name = !string.IsNullOrWhiteSpace(Model.FullName) ? Model.FullName.Trim() : "عزيزنا العميل";
+        var username = !string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserName : (!string.IsNullOrWhiteSpace(Model.PhoneNumber) ? Model.PhoneNumber : Model.Email);
+        var password = !string.IsNullOrWhiteSpace(Model.Password) ? Model.Password : (!string.IsNullOrWhiteSpace(User?.DefaultPassword) ? User.DefaultPassword : "Khadamat123");
+        var sUrl = !string.IsNullOrWhiteSpace(Model.ServiceUrl) ? Model.ServiceUrl : User?.ServiceUrl;
+        var sName = !string.IsNullOrWhiteSpace(Model.ServiceName) ? Model.ServiceName : User?.ServiceName;
+        
+        var message = 
+            $"أهلاً وسهلاً بك أستاذ {name} في منصة وتطبيق 'خدماوي' 🌟\n\n" +
+            $"يسعدنا وجودك معنا! حسابك مسجل ومفعل بالمنصة.\n\n" +
+            $"🔐 بيانات تسجيل الدخول الخاصة بك:\n" +
+            $"• اسم المستخدم: {username}\n" +
+            $"• كلمة المرور: {password}\n\n";
+
+        if (!string.IsNullOrWhiteSpace(sUrl))
+        {
+            var serviceTitle = !string.IsNullOrWhiteSpace(sName) ? $" ({sName})" : "";
+            message += 
+                $"🔗 رابط صفحة خدمتك المباشر{serviceTitle}:\n" +
+                $"{sUrl}\n\n";
+        }
+
+        message +=
+            $"🌐 رابط الموقع وتسجيل الدخول:\n" +
+            $"https://khadamawy.eis-dev.com/login\n\n" +
+            $"📱 رابط تحميل تطبيق خدماوي من متجر Google Play:\n" +
+            $"https://play.google.com/store/apps/details?id=com.nassar84.khadamawy\n\n" +
+            $"في حال احتجت لأي استفسار أو مساعدة، فريقنا دائماً في خدمتك! 💙";
+
+        var url = PhoneNumberHelper.GetWhatsAppUrl(Model.PhoneNumber, message);
+        await JS.InvokeVoidAsync("open", url, "_blank");
     }
 
     public class UserFormModel
@@ -223,6 +413,10 @@
         public string? FacebookUrl { get; set; }
         public string? LinkedInUrl { get; set; }
         public string? TikTokUrl { get; set; }
+
+        public int? ServiceId { get; set; }
+        public string? ServiceName { get; set; }
+        public string? ServiceUrl { get; set; }
     }
 
     protected override void OnParametersSet()
@@ -237,7 +431,7 @@
     {
         if (Mode == "Create")
         {
-            Model = new UserFormModel { Id = "New", Role = "User", IsActive = true };
+            Model = new UserFormModel { Id = "New", Role = "User", IsActive = true, Password = "Khadamat123" };
         }
         else if (User != null)
         {
@@ -259,7 +453,11 @@
                 TwitterUrl = User.TwitterUrl,
                 FacebookUrl = User.FacebookUrl,
                 LinkedInUrl = User.LinkedInUrl,
-                TikTokUrl = User.TikTokUrl
+                TikTokUrl = User.TikTokUrl,
+                ServiceId = User.ServiceId,
+                ServiceName = User.ServiceName,
+                ServiceUrl = User.ServiceUrl,
+                Password = !string.IsNullOrWhiteSpace(User.DefaultPassword) ? User.DefaultPassword : "Khadamat123"
             };
 
             // Location is now handled by LocationSelector via binding
@@ -268,16 +466,16 @@
 
     private async Task Submit()
     {
-        if (Mode == "Create" && string.IsNullOrEmpty(Model.Password))
+        if (Mode == "Create")
         {
-            // Manual validation for password in Create mode if needed, 
-            // though DataAnnotations usually handle it if I put [Required] conditional.
-            // But since I can't do conditional [Required] easily, I'll check it here.
-             // Wait, I didn't put Required on Password in the class because it's optional for Edit.
-             // So I must check it here.
-             // Actually, I'll leave it to server side or add logic.
-             // Use simple check:
-             // But actually I *did* put validation message. I should add a check.
+            if (string.IsNullOrWhiteSpace(Model.UserName) && !string.IsNullOrWhiteSpace(Model.PhoneNumber))
+            {
+                Model.UserName = PhoneNumberHelper.NormalizeDigits(Model.PhoneNumber);
+            }
+            if (string.IsNullOrWhiteSpace(Model.Password))
+            {
+                Model.Password = "Khadamat123";
+            }
         }
 
         await OnSave.InvokeAsync(Model);

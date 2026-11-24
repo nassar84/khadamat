@@ -517,7 +517,7 @@ public partial class ShellViewModel : ObservableObject
             var appDisplayName = string.IsNullOrEmpty(AppNameAr) ? AppName : AppNameAr;
             var text = !string.IsNullOrWhiteSpace(customShareText)
                 ? $"{customShareText}\n\n🔗 {shareUrl}"
-                : $"📲 تطبيق {appDisplayName} — خدماتك في مكان واحد.. لكل المصريين!\n\n" +
+                : $"📲 تطبيق {appDisplayName} — خدماتك في مكان واحد في سرس الليان والمنوفية!\n\n" +
                   "تواصل مباشرة مع أفضل الحرفيين والمهنيين ومقدمي الخدمات بكل سهولة وأمان.\n\n" +
                   $"🔗 رابط تحميل التطبيق:\n{shareUrl}\n\n" +
                   $"🌐 أو تصفح الموقع مباشرة:\n{currentWebUrl}";

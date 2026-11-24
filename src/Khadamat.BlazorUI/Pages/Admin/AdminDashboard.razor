@@ -16,7 +16,15 @@
             <h3 class="fw-bold mb-0 gradient-text">مركز الإدارة والتحكم</h3>
             <p class="text-muted small mb-0">مرحباً بك مجدداً، إليك نظرة شاملة على حالة النظام وروابط التحكم السريع</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-1 fw-bold" @onclick='() => Navigation.NavigateTo("/admin/nominations")' title="طلبات ترشيح أصحاب الخدمات">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>طلبات الترشيح</span>
+                @if (pendingNominationsCount > 0)
+                {
+                    <span class="badge bg-danger rounded-pill ms-1">@pendingNominationsCount</span>
+                }
+            </button>
             <button class="btn btn-icon-glass shadow-sm" title="إرسال تنبيه فوري" @onclick='() => Navigation.NavigateTo("/admin/send-notification")'>
                 <i class="fa-solid fa-paper-plane text-success"></i>
             </button>
@@ -430,6 +438,7 @@
     private int pendingProvidersCount = 0;
     private int pendingServicesCount = 0;
     private int pendingEditRequestsCount = 0;
+    private int pendingNominationsCount = 0;
     private int pendingCount => pendingProvidersCount + pendingServicesCount + pendingEditRequestsCount;
     private List<RecentActivityDto> recentActivities = new();
 
@@ -480,6 +489,16 @@
         new AdminModuleItem
         {
             Order = 3,
+            Title = "طلبات الخدمات",
+            Description = "متابعة وإدارة كافة طلبات العملاء الواردة للخدمات",
+            Route = "/admin/requests",
+            Icon = "fa-solid fa-inbox",
+            ColorClass = "icon-amber",
+            Category = "core"
+        },
+        new AdminModuleItem
+        {
+            Order = 3,
             Title = "المستخدمين والمزودين",
             Description = "إدارة الصلاحيات، الأدوار والتحقق وحظر الحسابات",
             Route = "/admin/users",
@@ -489,7 +508,19 @@
         },
         new AdminModuleItem
         {
-            Order = 4,
+            Order = 1,
+            Title = "طلبات ترشيح أصحاب الخدمات",
+            Description = "متابعة أصحاب الخدمات المقترحين من المستخدمين والتواصل معهم وإنشاء خدماتهم",
+            Route = "/admin/nominations",
+            Icon = "fa-solid fa-user-plus",
+            ColorClass = "icon-teal",
+            Category = "core",
+            BadgeText = pendingNominationsCount > 0 ? $"{pendingNominationsCount} بانتظار التواصل" : "جديد 🌟",
+            BadgeClass = pendingNominationsCount > 0 ? "bg-warning text-dark" : "bg-primary text-white"
+        },
+        new AdminModuleItem
+        {
+            Order = 5,
             Title = "إدارة الاشتراكات والباقات",
             Description = "خطط اشتراكات المزودين والتجديد والتعديل المجمع",
             Route = "/admin/subscriptions",
@@ -534,8 +565,8 @@
         new AdminModuleItem
         {
             Order = 8,
-            Title = "سوق الحراج والمستلزمات",
-            Description = "متابعة وإدارة السلع والمنتجات المعروضة من الأعضاء",
+            Title = "متجر خدماوى",
+            Description = "متابعة وإدارة السلع والمنتجات المعروضة في متجر خدماوى",
             Route = "/admin/marketplace",
             Icon = "fa-solid fa-store",
             ColorClass = "icon-teal",
@@ -683,6 +714,19 @@
 
             var pendingEdits = await Api.GetServiceEditRequestsAsync("Pending");
             pendingEditRequestsCount = pendingEdits?.Count ?? 0;
+
+            try
+            {
+                var nomRes = await Api.GetAsync<NominationsAdminResponse>("v1/nominations?page=1&pageSize=1");
+                if (nomRes?.Stats != null)
+                {
+                    pendingNominationsCount = nomRes.Stats.NewCount;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading nominations count: {ex.Message}");
+            }
             
             recentActivities = await Api.GetRecentAuditLogsAsync();
             

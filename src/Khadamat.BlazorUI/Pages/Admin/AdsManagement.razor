@@ -108,44 +108,98 @@
                 </div>
             }
 
-            <div class="row g-3">
-                @for (int s = 1; s <= 2; s++)
+            <div class="row g-3 align-items-stretch">
+                @if (heroImages != null && heroImages.Any())
                 {
-                    var slot = s;
-                    var imgPath = slot == 1 ? "images/hero_banner.png" : $"images/hero_banner{slot}.png";
-                    <div class="col-12 col-md-6">
-                        <div class="p-3 border rounded-4 bg-white shadow-sm h-100">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="fw-bold small">
-                                    <i class="fa-solid fa-image text-primary me-1"></i>
-                                    صورة Hero #@slot
-                                </span>
-                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;">نشطة</span>
+                    @foreach (var item in heroImages.OrderBy(x => x.Slot))
+                    {
+                        var slot = item.Slot;
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <div class="p-3 border rounded-4 bg-white shadow-sm h-100 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-bold small">
+                                            <i class="fa-solid fa-image text-primary me-1"></i>
+                                            شريحة هيرو #@slot
+                                        </span>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;">نشطة في السلايدر</span>
+                                    </div>
+                                    <div class="rounded-3 overflow-hidden mb-3 border position-relative" style="height:140px; background:#0f172a;">
+                                        <img src="@(Api.GetAbsoluteUrl(item.Url))?v=@heroTs"
+                                             alt=""
+                                             class="position-absolute inset-0 w-100 h-100"
+                                             style="object-fit:cover; filter:blur(16px); opacity:0.55; transform:scale(1.15);" />
+                                        <img src="@(Api.GetAbsoluteUrl(item.Url))?v=@heroTs"
+                                             alt="Hero @slot"
+                                             class="position-absolute top-0 bottom-0 start-50 translate-middle-x h-100"
+                                             style="object-fit:contain; width:100%; min-width:100%; max-width:100%; z-index:2;"
+                                             onerror="this.parentElement.innerHTML='<div class=\'d-flex align-items-center justify-content-center h-100 text-muted small\'><i class=\'fa-solid fa-image me-2\'></i>لا توجد صورة</div>'" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="d-flex gap-2">
+                                        <label class="btn btn-sm btn-outline-primary rounded-pill flex-grow-1 position-relative overflow-hidden cursor-pointer mb-0 d-inline-flex align-items-center justify-content-center">
+                                            @if (heroUploading == slot)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-1"></span>
+                                                <span>جاري الرفع...</span>
+                                            }
+                                            else
+                                            {
+                                                <i class="fa-solid fa-arrows-rotate me-1"></i>
+                                                <span>استبدال الصورة</span>
+                                            }
+                                            <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                                       style="z-index: 5;"
+                                                       OnChange="e => UploadHeroBanner(e, slot)"
+                                                       accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp"
+                                                       disabled="@(heroUploading > 0)" />
+                                        </label>
+                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 shadow-none"
+                                                title="حذف هذه الصورة من السلايدر"
+                                                @onclick="() => DeleteHeroBanner(slot)"
+                                                disabled="@(heroUploading > 0)">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="rounded-3 overflow-hidden mb-3 border" style="height:130px; background:#f1f5f9;">
-                                <img src="@(Api.GetAbsoluteUrl(imgPath))?v=@heroTs"
-                                     alt="Hero @slot"
-                                     class="w-100 h-100"
-                                     style="object-fit:cover;"
-                                     onerror="this.parentElement.innerHTML='<div class=\'d-flex align-items-center justify-content-center h-100 text-muted small\'><i class=\'fa-solid fa-image me-2\'></i>لا توجد صورة</div>'" />
+                        </div>
+                    }
+                }
+
+                @{
+                    var usedSlots = heroImages?.Select(x => x.Slot).ToHashSet() ?? new HashSet<int>();
+                    var nextSlot = 1;
+                    while (usedSlots.Contains(nextSlot) && nextSlot <= 10) nextSlot++;
+                }
+
+                @if (nextSlot <= 10)
+                {
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <div class="p-3 border-2 border-dashed rounded-4 bg-light bg-opacity-50 h-100 d-flex flex-column align-items-center justify-content-center text-center p-4" style="min-height: 220px;">
+                            <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center mb-3" style="width: 50px; height: 50px;">
+                                <i class="fa-solid fa-plus fs-4"></i>
                             </div>
-                            <label class="btn btn-sm @(heroUploading == slot ? "btn-primary" : "btn-outline-primary") rounded-pill w-100" style="cursor:pointer;">
-                                @if (heroUploading == slot)
+                            <h6 class="fw-bold mb-1">إضافة شريحة هيرو جديدة</h6>
+                            <p class="text-muted x-small mb-3">ستُضاف للشريحة رقم #@nextSlot في السلايدر</p>
+                            <label class="btn btn-primary rounded-pill px-4 shadow-sm position-relative overflow-hidden cursor-pointer mb-0">
+                                @if (heroUploading == nextSlot)
                                 {
                                     <span class="spinner-border spinner-border-sm me-1"></span>
                                     <span>جاري الرفع...</span>
                                 }
                                 else
                                 {
-                                    <i class="fa-solid fa-upload me-1"></i>
-                                    <span>رفع صورة جديدة</span>
+                                    <i class="fa-solid fa-cloud-arrow-up me-1"></i>
+                                    <span>اختيار ورفع صورة</span>
                                 }
-                                <InputFile style="display:none;" OnChange="e => UploadHeroBanner(e, slot)" accept="image/*" disabled="@(heroUploading > 0)" />
+                                <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                           style="z-index: 5;"
+                                           OnChange="e => UploadHeroBanner(e, nextSlot)"
+                                           accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp"
+                                           disabled="@(heroUploading > 0)" />
                             </label>
-                            <div class="mt-2 text-muted" style="font-size:0.7rem;">
-                                <i class="fa-solid fa-circle-info me-1 text-info"></i>
-                                يُفضل: 1920×1080 أو 1920×640 — WebP أو JPG أقل من 300KB
-                            </div>
                         </div>
                     </div>
                 }
@@ -269,9 +323,12 @@
                                 }
                             </div>
                             <div class="position-absolute top-0 start-0 p-2">
-                                <span class="badge @(ad.IsActive ? "bg-success" : "bg-warning") rounded-pill shadow-sm">
+                                <button type="button" class="btn btn-sm @(ad.IsActive ? "btn-success" : "btn-warning") rounded-pill shadow-sm px-2 py-0.5 border-0"
+                                        style="font-size: 0.72rem;"
+                                        title="@(ad.IsActive ? "انقر لإيقاف الإعلان مؤقتاً" : "انقر لتفعيل وتشغيل الإعلان")"
+                                        @onclick="() => ToggleAdStatus(ad)">
                                     <i class="fa-solid @(ad.IsActive ? "fa-bolt" : "fa-pause") me-1"></i>@(ad.IsActive ? "نشط" : "موقوف")
-                                </span>
+                                </button>
                             </div>
                         </div>
                         <div class="p-3">
@@ -347,24 +404,41 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-bold">تحميل صورة أو رابط</label>
+                        <label class="form-label small fw-bold">تحميل صورة الإعلان أو رابط</label>
                         <div class="input-group">
-                            <input type="text" class="form-control rounded-start-pill" @bind="currentAd.ImageUrl" placeholder="رابط خارجي...">
-                            <label class="btn btn-primary rounded-end-pill mb-0" for="adImageFile">
-                                <i class="fa-solid fa-upload"></i>
-                                <InputFile id="adImageFile" class="d-none" OnChange="HandleFileSelected" />
+                            <input type="text" class="form-control rounded-start-pill" @bind="currentAd.ImageUrl" placeholder="رابط خارجي أو اسم الصورة...">
+                            <label class="btn btn-primary rounded-end-pill mb-0 position-relative overflow-hidden cursor-pointer @(isUploadingImage ? "disabled" : "")" title="رفع صورة من الجهاز">
+                                @if (isUploadingImage)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                    <span class="small">جاري الرفع...</span>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-cloud-arrow-up me-1"></i>
+                                    <span class="small">رفع صورة</span>
+                                }
+                                <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                           style="z-index: 5;"
+                                           OnChange="HandleFileSelected"
+                                           disabled="@isUploadingImage"
+                                           accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp,.heic,.heif,.avif" />
                             </label>
                         </div>
                         <div class="form-text extra-small mt-1 text-primary">
                             <i class="fa-solid fa-circle-info me-1"></i>
                             <strong>الأبعاد الموصى بها:</strong> للسلايدر (1200×400 بكسل نسبة 3:1) | للجانبي (800×800 بكسل 1:1) | الهيرو (1920×1080 بكسل).
-                            <span class="text-muted d-block mt-0.5">تمركز العناصر المهمة في الـ 60% الوسطى (Safe Zone) يضمن ظهورها ممتازاً على الموبايل وداخل التطبيق.</span>
+                            <span class="text-muted d-block mt-0.5">يدعم JPG, PNG, WEBP, JFIF حتى 35MB وتُضغط تلقائياً.</span>
                         </div>
                         @if (!string.IsNullOrEmpty(imagePreview))
                         {
-                            <div class="mt-2 text-center">
-                                <img src="@imagePreview" class="rounded shadow-sm" style="max-height: 80px;" />
-                                <button class="btn btn-link btn-sm text-danger" @onclick="() => { imagePreview = null; currentAd.ImageBase64 = null; }">إلغاء</button>
+                            <div class="mt-2 p-2 border rounded-3 bg-light text-center position-relative">
+                                <img src="@imagePreview" class="rounded shadow-sm" style="max-height: 90px; max-width: 100%; object-fit: contain;" />
+                                <div class="mt-1">
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" @onclick="() => { imagePreview = null; currentAd.ImageBase64 = null; currentAd.ImageUrl = null; }">
+                                        <i class="fa-solid fa-trash me-1"></i>حذف الصورة
+                                    </button>
+                                </div>
                             </div>
                         }
                     </div>
@@ -742,11 +816,28 @@
     private bool showDimensionsGuide = false;
     private List<string> selectedDays = new();
 
+    private bool isUploadingImage = false;
+
     // Hero banner upload state
+    private List<Khadamat.Application.DTOs.HeroItemDto> heroImages = new();
     private int heroUploading = 0;
     private long heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     private string heroUploadMsg = "";
     private bool heroUploadSuccess = false;
+
+    private async Task LoadHeroImagesAsync()
+    {
+        try
+        {
+            heroImages = await Api.GetHeroImagesAsync();
+            heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AdsManagement] Error loading hero images: {ex.Message}");
+        }
+    }
 
     private async Task UploadHeroBanner(InputFileChangeEventArgs e, int slot)
     {
@@ -759,19 +850,52 @@
             var ok = await Api.UploadHeroImageAsync(e.File, slot);
             if (ok)
             {
-                heroTs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                heroUploadMsg = $"✅ تم رفع صورة Hero #{slot} بنجاح! ستظهر على الصفحة الرئيسية فوراً.";
+                heroUploadMsg = $"✅ تم حفظ ومعالجة صورة Hero #{slot} بنجاح! ستظهر على الصفحة الرئيسية فوراً.";
                 heroUploadSuccess = true;
+                await LoadHeroImagesAsync();
             }
             else
             {
-                heroUploadMsg = $"❌ فشل رفع الصورة #{slot}. تأكد من صلاحيتك (SuperAdmin) وحاول مرة أخرى.";
+                heroUploadMsg = $"❌ فشل رفع الصورة #{slot}. تأكد من صلاحيتك وحاول مرة أخرى.";
                 heroUploadSuccess = false;
             }
         }
         catch (Exception ex)
         {
             heroUploadMsg = $"❌ خطأ أثناء الرفع: {ex.Message}";
+            heroUploadSuccess = false;
+        }
+        finally
+        {
+            heroUploading = 0;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DeleteHeroBanner(int slot)
+    {
+        if (heroUploading > 0) return;
+        heroUploading = slot;
+        heroUploadMsg = "";
+        StateHasChanged();
+        try
+        {
+            var ok = await Api.DeleteHeroImageAsync(slot);
+            if (ok)
+            {
+                heroUploadMsg = $"✅ تم حذف صورة Hero #{slot} من السلايدر بنجاح!";
+                heroUploadSuccess = true;
+                await LoadHeroImagesAsync();
+            }
+            else
+            {
+                heroUploadMsg = $"❌ فشل حذف صورة Hero #{slot}.";
+                heroUploadSuccess = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            heroUploadMsg = $"❌ خطأ أثناء الحذف: {ex.Message}";
             heroUploadSuccess = false;
         }
         finally
@@ -803,6 +927,7 @@
         try
         {
             await LoadAds();
+            await LoadHeroImagesAsync();
             mainCategories = await Api.GetMainCategoriesAsync();
             var svcResult = await Api.GetServicesAsync(isApproved: true, pageSize: 200);
             availableServices = svcResult?.Items ?? new();
@@ -857,15 +982,73 @@
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         var file = e.File;
-        var format = "image/jpeg";
-        var resizedImage = await file.RequestImageFileAsync(format, 1200, 600);
-        var buffer = new byte[resizedImage.Size];
-        using var stream = resizedImage.OpenReadStream();
-        await stream.ReadAsync(buffer);
-        
-        currentAd.ImageBase64 = Convert.ToBase64String(buffer);
-        imagePreview = $"data:{format};base64,{currentAd.ImageBase64}";
-        currentAd.ImageUrl = null; // Clear URL if uploading
+        if (file == null) return;
+
+        if (file.Size > 35 * 1024 * 1024)
+        {
+            errorMessage = $"حجم الصورة ({Math.Round(file.Size / (1024.0 * 1024.0), 1)} MB) يتجاوز الحد المسموح (35 MB)";
+            return;
+        }
+
+        isUploadingImage = true;
+        errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            // Primary robust path: upload directly via Api.UploadImageAsync using WebP optimization
+            var uploadRes = await Api.UploadImageAsync(file, Khadamat.BlazorUI.Helpers.EntityImageType.Ad);
+            if (uploadRes != null && uploadRes.Success && !string.IsNullOrEmpty(uploadRes.Filename))
+            {
+                currentAd.ImageUrl = uploadRes.Filename;
+                currentAd.ImageBase64 = null;
+                imagePreview = Api.GetAbsoluteUrl(uploadRes.Url ?? Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(uploadRes.Filename));
+            }
+            else
+            {
+                // Fallback to high-capacity Base64 encoding if upload endpoint didn't succeed
+                var format = "image/jpeg";
+                var resizedImage = await file.RequestImageFileAsync(format, 1200, 600);
+                using var ms = new MemoryStream();
+                using var stream = resizedImage.OpenReadStream(maxAllowedSize: 35 * 1024 * 1024);
+                await stream.CopyToAsync(ms);
+                var buffer = ms.ToArray();
+                currentAd.ImageBase64 = Convert.ToBase64String(buffer);
+                imagePreview = $"data:{format};base64,{currentAd.ImageBase64}";
+                currentAd.ImageUrl = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error handling ad image: {ex.Message}");
+            errorMessage = $"تعذر تحميل الصورة: {ex.Message}";
+        }
+        finally
+        {
+            isUploadingImage = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleAdStatus(EnhancedAdDto ad)
+    {
+        ad.IsActive = !ad.IsActive;
+        try
+        {
+            var ok = await Api.UpdateAdAsync(ad.Id, ad);
+            if (!ok)
+            {
+                ad.IsActive = !ad.IsActive;
+                errorMessage = "فشل في تحديث حالة الإعلان";
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            ad.IsActive = !ad.IsActive;
+            errorMessage = $"خطأ: {ex.Message}";
+            StateHasChanged();
+        }
     }
 
     private async Task LoadAds()
@@ -922,6 +1105,11 @@
     private async Task EditAd(EnhancedAdDto ad)
     {
         imagePreview = null;
+        if (!string.IsNullOrEmpty(ad.ImageUrl) && !ad.ImageUrl.StartsWith("hero-gradient"))
+        {
+            imagePreview = Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(ad.ImageUrl));
+        }
+
         currentAd = new EnhancedAdDto
         {
             Id = ad.Id,

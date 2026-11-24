@@ -31,14 +31,16 @@ public class GetServiceEditRequestsHandler : IRequestHandler<GetServiceEditReque
         }
 
         // Batch get user info
-        var userIds = editRequests.Select(r => r.RequesterId).Distinct().ToList();
-        var userInfos = await _userService.GetUsersBasicInfoAsync(userIds);
+        var userIds = editRequests.Where(r => !string.IsNullOrEmpty(r.RequesterId)).Select(r => r.RequesterId).Distinct().ToList();
+        var userInfos = userIds.Any()
+            ? await _userService.GetUsersBasicInfoAsync(userIds)
+            : new Dictionary<string, (string Name, string Avatar)>();
 
         var results = new List<ServiceEditRequestDto>();
 
         foreach (var req in editRequests)
         {
-             var requesterName = userInfos.TryGetValue(req.RequesterId, out var info) ? info.Name : "مستخدم";
+             var requesterName = (!string.IsNullOrEmpty(req.RequesterId) && userInfos.TryGetValue(req.RequesterId, out var info)) ? info.Name : "مستخدم";
             
             results.Add(new ServiceEditRequestDto
             {

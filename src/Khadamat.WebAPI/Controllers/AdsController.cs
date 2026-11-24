@@ -263,8 +263,16 @@ public class AdsController : ControllerBase
         else if (!string.IsNullOrEmpty(dto.ImageUrl))
         {
             var cleanFilename = ImageNamingHelper.ExtractFileName(dto.ImageUrl);
-            var finalName = ImageNamingHelper.RenameImage(cleanFilename, "ads", $"ad_{ad.Id}_1");
-            ad.SetMainImage(finalName);
+            if (cleanFilename != null && (cleanFilename.StartsWith("http", StringComparison.OrdinalIgnoreCase) || cleanFilename.StartsWith("hero-gradient", StringComparison.OrdinalIgnoreCase)))
+            {
+                ad.SetMainImage(cleanFilename);
+            }
+            else
+            {
+                var targetPrefix = $"ad_{ad.Id}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+                var finalName = ImageNamingHelper.RenameImage(cleanFilename, "ads", targetPrefix);
+                ad.SetMainImage(finalName ?? cleanFilename);
+            }
             await _context.SaveChangesAsync();
         }
         
@@ -275,7 +283,7 @@ public class AdsController : ControllerBase
     {
         try
         {
-            var fileName = $"ad_{adId}_1.jpg";
+            var fileName = $"ad_{adId}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.jpg";
             var filePath = _imageStorage.GetFilePath("ads", fileName);
 
             var data = base64Data.Contains(",") ? base64Data.Split(',')[1] : base64Data;
@@ -363,8 +371,16 @@ public class AdsController : ControllerBase
                 _imageStorage.DeleteFile("ads", currentFilename);
             }
 
-            var finalName = ImageNamingHelper.RenameImage(cleanFilename, "ads", $"ad_{ad.Id}_1");
-            ad.SetMainImage(finalName);
+            if (cleanFilename != null && (cleanFilename.StartsWith("http", StringComparison.OrdinalIgnoreCase) || cleanFilename.StartsWith("hero-gradient", StringComparison.OrdinalIgnoreCase)))
+            {
+                ad.SetMainImage(cleanFilename);
+            }
+            else
+            {
+                var targetPrefix = $"ad_{ad.Id}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+                var finalName = ImageNamingHelper.RenameImage(cleanFilename, "ads", targetPrefix);
+                ad.SetMainImage(finalName ?? cleanFilename);
+            }
         }
         else
         {

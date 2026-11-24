@@ -9,18 +9,22 @@ public static class AppShareHelper
 {
     public static string GetDownloadUrl(AppState state, string baseUri)
     {
-        if (!string.IsNullOrEmpty(state.AppShareUrl)) return state.AppShareUrl;
         if (!string.IsNullOrEmpty(state.GooglePlayUrl)) return state.GooglePlayUrl;
-        return $"{baseUri.TrimEnd('/')}/downloads/khadamat.apk";
+        if (!string.IsNullOrEmpty(state.AppShareUrl)) return state.AppShareUrl;
+        return "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
     }
 
     public static string GetInvitationText(AppState state, string baseUri)
     {
         var appName = !string.IsNullOrEmpty(state.AppNameAr) ? state.AppNameAr : (!string.IsNullOrEmpty(state.AppName) ? state.AppName : "خدماوي");
         var downloadUrl = GetDownloadUrl(state, baseUri);
-        return $"📲 منصة وتطبيق {appName} — كل خدماتك في مكان واحد!\n" +
-               "تواصل مباشرة مع أفضل الحرفيين والمهنيين ومقدمي الخدمات بكل سهولة وأمان.\n\n" +
-               $"📱 رابط تحميل التطبيق:\n{downloadUrl}";
+        var fbUrl = !string.IsNullOrEmpty(state.FacebookUrl) ? state.FacebookUrl : "https://www.facebook.com/share/1bpy2Jh2NF/";
+        return $"📱 منصة وتطبيق {appName} — دليلك الشامل لخدمات بلدك!\n\n" +
+               "تواصل مباشرة مع أمهر الحرفيين والمهنيين ومقدمي الخدمات بكل سهولة وأمان وبدون أي وسيط أو عمولة.\n\n" +
+               "🎁 بشرى سارة: التسجيل مجاناً تماماً، والاشتراك أول 3 شهور مجاناً 100% لجميع مقدمي الخدمات والعملاء!\n\n" +
+               $"📱 رابط تحميل التطبيق من متجر Google Play:\n{downloadUrl}\n\n" +
+               $"🌐 أو تصفح المنصة ورابط التحميل المباشر:\nhttps://khadamawy.eis-dev.com\n\n" +
+               $"👍 تابعوا صفحتنا الرسمية على فيسبوك لكل جديد:\n{fbUrl}";
     }
 
     public static string GetLogoUrl(AppState state)

@@ -22,9 +22,16 @@ public class UpdateRequestStatusHandler : IRequestHandler<UpdateRequestStatusCom
 
     public async Task<ApiResponse<bool>> Handle(UpdateRequestStatusCommand request, CancellationToken cancellationToken)
     {
-        var serviceRequest = await _context.ServiceRequests
+        var query = _context.ServiceRequests
             .Include(r => r.Service)
-            .FirstOrDefaultAsync(r => r.Id == request.RequestId && r.ProviderId == request.ProviderId, cancellationToken);
+            .AsQueryable();
+
+        if (!request.IsAdmin)
+        {
+            query = query.Where(r => r.ProviderId == request.ProviderId);
+        }
+
+        var serviceRequest = await query.FirstOrDefaultAsync(r => r.Id == request.RequestId, cancellationToken);
 
         if (serviceRequest == null)
             return ApiResponse<bool>.Fail("الطلب غير موجود أو لا تملك صلاحية تعديله");

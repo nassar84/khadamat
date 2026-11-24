@@ -275,7 +275,7 @@
                                                     <a href="@PhoneNumberHelper.GetTelUrl(provider.Phone)" class="btn btn-xs btn-outline-primary rounded-circle" title="اتصال">
                                                         <i class="fa-solid fa-phone-volume"></i>
                                                     </a>
-                                                    <a href="@GetWhatsAppLink(provider.Phone)" target="_blank" class="btn btn-xs btn-outline-success rounded-circle" title="واتساب">
+                                                    <a href="@GetProviderWelcomeWhatsAppLink(provider)" target="_blank" class="btn btn-xs btn-outline-success rounded-circle" title="إرسال رسالة ترحيب واعتماد عبر واتساب">
                                                         <i class="fa-brands fa-whatsapp"></i>
                                                     </a>
                                                 </div>
@@ -507,13 +507,16 @@
                                             </div>
                                         </div>
 
-                                        @if (!string.IsNullOrEmpty(service.Phone1))
+                                        @if (!string.IsNullOrEmpty(service.Phone1) || !string.IsNullOrEmpty(service.WhatsApp))
                                         {
                                             <div class="d-flex gap-1">
-                                                <a href="@PhoneNumberHelper.GetTelUrl(service.Phone1)" class="btn btn-xs btn-outline-primary rounded-circle" title="اتصال">
-                                                    <i class="fa-solid fa-phone"></i>
-                                                </a>
-                                                <a href="@GetWhatsAppLink(service.Phone1)" target="_blank" class="btn btn-xs btn-outline-success rounded-circle" title="واتساب">
+                                                @if (!string.IsNullOrEmpty(service.Phone1))
+                                                {
+                                                    <a href="@PhoneNumberHelper.GetTelUrl(service.Phone1)" class="btn btn-xs btn-outline-primary rounded-circle" title="اتصال">
+                                                        <i class="fa-solid fa-phone"></i>
+                                                    </a>
+                                                }
+                                                <a href="@GetMarketingWhatsAppLink(service)" target="_blank" class="btn btn-xs btn-outline-success rounded-circle" title="إرسال رسالة تسويقية وكارت الخدمة عبر واتساب">
                                                     <i class="fa-brands fa-whatsapp"></i>
                                                 </a>
                                             </div>
@@ -521,13 +524,19 @@
                                     </div>
                                 </div>
 
-                                <!-- Card Footer: Full Control (معاينة، قبول، رفض) -->
+                                <!-- Card Footer: Full Control (معاينة، تسويق، قبول، رفض) -->
                                 <div class="p-3 bg-light border-top d-flex flex-wrap gap-2">
                                     <button class="btn btn-outline-primary rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-1"
                                             @onclick='() => Navigation.NavigateTo($"/service/{service.Id}")' title="فتح صفحة الخدمة لمعاينتها كاملاً">
                                         <i class="fa-solid fa-eye"></i>
                                         <span>معاينة الخدمة</span>
                                     </button>
+                                    <a href="@GetMarketingWhatsAppLink(service)" target="_blank"
+                                       class="btn btn-outline-success rounded-pill px-3 py-2 fw-bold d-flex align-items-center gap-1"
+                                       title="إرسال رسالة تسويقية وكارت الخدمة لصاحب الخدمة عبر واتساب">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                        <span>رسالة تسويقية</span>
+                                    </a>
                                     <button class="btn btn-success flex-grow-1 rounded-pill py-2 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-1"
                                             @onclick="() => ApproveService(service)">
                                         <i class="fa-solid fa-check"></i>
@@ -598,6 +607,15 @@
                                             <div class="p-3 bg-white rounded-3 border">
                                                 <small class="text-muted d-block mb-1">الهاتف المقترح:</small>
                                                 <strong dir="ltr">@req.ProposedPhone1</strong>
+                                            </div>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(req.ProposedPhone2))
+                                    {
+                                        <div class="col-md-6">
+                                            <div class="p-3 bg-white rounded-3 border">
+                                                <small class="text-muted d-block mb-1">الهاتف الثاني المقترح:</small>
+                                                <strong dir="ltr">@req.ProposedPhone2</strong>
                                             </div>
                                         </div>
                                     }
@@ -1074,7 +1092,7 @@
                 var t = searchQuery.Trim().ToLowerInvariant();
                 q = q.Where(s =>
                     Has(s.Title, t) || Has(s.CategoryName, t) || Has(s.SubCategoryName, t) ||
-                    Has(s.ProviderName, t) || Has(s.Phone1, t) || Has(s.CityName, t));
+                    Has(s.ProviderName, t) || Has(s.Phone1, t) || Has(s.Phone2, t) || Has(s.CityName, t));
             }
             if (!string.IsNullOrWhiteSpace(filterCategory)) q = q.Where(s => s.CategoryName == filterCategory);
             if (!string.IsNullOrWhiteSpace(filterProvider)) q = q.Where(s => s.ProviderName == filterProvider);
@@ -1124,8 +1142,39 @@
     {
         if (string.IsNullOrWhiteSpace(phone)) return "#";
         return PhoneNumberHelper.GetWhatsAppUrl(phone);
+    }
 
+    private string GetProviderWelcomeWhatsAppLink(PendingProviderDto provider)
+    {
+        if (string.IsNullOrWhiteSpace(provider.Phone)) return "#";
+        var baseUrl = Navigation.BaseUri.TrimEnd('/');
+        var msg = $"مرحباً بك أستاذ {provider.Name ?? "الكريم"} 🌸\n\n" +
+                  $"يسر إدارة منصة خدماوي إبلاغك باعتماد وتفعيل حسابك كمقدم خدمة معتمد! 🎉\n\n" +
+                  $"يمكنك الآن الدخول إلى لوحة التحكم وإضافة خدماتك وعروضك للعملاء:\n" +
+                  $"{baseUrl}/provider/dashboard\n\n" +
+                  $"📲 حمّل تطبيق خدماوي الآن:\nhttps://play.google.com/store/apps/details?id=com.nassar84.khadamawy\n\n" +
+                  $"أهلاً وسهلاً بك في عائلة خدماوي! ✨";
+        return PhoneNumberHelper.GetWhatsAppUrl(provider.Phone, msg);
+    }
 
+    private string GetMarketingWhatsAppLink(ServiceDto service)
+    {
+        var phone = !string.IsNullOrWhiteSpace(service.WhatsApp) ? service.WhatsApp : service.Phone1;
+        if (string.IsNullOrWhiteSpace(phone)) return "#";
+
+        var baseUrl = Navigation.BaseUri.TrimEnd('/');
+        var serviceUrl = $"{baseUrl}/service/{service.Id}";
+        var shareCardUrl = $"{baseUrl}/share/service/{service.Id}/og-image";
+        var appDownloadUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+
+        var msg = $"مرحباً بك أستاذ {service.ProviderName ?? "الكريم"} 🌸\n\n" +
+                  $"يسر إدارة منصة خدماوي تهنئتك باعتماد ونشر خدمتك: «{service.Title}» بنجاح! 🎉\n\n" +
+                  $"🔗 رابط صفحة خدمتك المباشر:\n{serviceUrl}\n\n" +
+                  $"🖼️ كارت التسويق والبانر الخاص بك للمشاركة:\n{shareCardUrl}\n\n" +
+                  $"📲 حمّل تطبيق خدماوي الآن واستقبل طلبات العملاء:\n{appDownloadUrl}\n\n" +
+                  $"نتمنى لك كل التوفيق والمزيد من الزبائن والأرباح! ✨";
+
+        return PhoneNumberHelper.GetWhatsAppUrl(phone, msg);
     }
 
     // ── معاينة المستندات والصور ──

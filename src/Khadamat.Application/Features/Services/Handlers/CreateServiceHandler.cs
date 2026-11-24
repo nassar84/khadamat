@@ -20,6 +20,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
     private readonly IGenericRepository<Category> _categoryRepository;
     private readonly IGenericRepository<SubCategory> _subCategoryRepository;
     private readonly IGenericRepository<ServiceImage> _imageRepository;
+    private readonly INotificationService _notificationService;
 
     public CreateServiceHandler(
         IGenericRepository<Service> serviceRepository,
@@ -29,7 +30,8 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         IGenericRepository<ProviderSubscription> subRepository,
         IGenericRepository<Category> categoryRepository,
         IGenericRepository<SubCategory> subCategoryRepository,
-        IGenericRepository<ServiceImage> imageRepository)
+        IGenericRepository<ServiceImage> imageRepository,
+        INotificationService notificationService)
     {
         _serviceRepository = serviceRepository;
         _providerRepository = providerRepository;
@@ -39,6 +41,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         _categoryRepository = categoryRepository;
         _subCategoryRepository = subCategoryRepository;
         _imageRepository = imageRepository;
+        _notificationService = notificationService;
     }
 
     public async Task<int> Handle(Commands.CreateServiceCommand request, CancellationToken cancellationToken)
@@ -47,7 +50,16 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         string formattedTitle = ClinicServiceHelper.FormatDoctorNameIfNeeded(request.Title, isClinic);
 
         // 1. Ensure Provider Profile exists (Required by FK)
-        var provider = await _providerRepository.GetAsync(p => p.UserId == request.UserId);
+        ProviderProfile? provider = null;
+        if (request.ProviderProfileId.HasValue && request.ProviderProfileId.Value > 0)
+        {
+            provider = await _providerRepository.GetByIdAsync(request.ProviderProfileId.Value);
+        }
+
+        if (provider == null)
+        {
+            provider = await _providerRepository.GetAsync(p => p.UserId == request.UserId);
+        }
         
         if (provider == null)
         {
@@ -103,23 +115,31 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         if (request.CategoryId.HasValue == false && request.SubCategoryId.HasValue == false)
             throw new Exception("Service must belong to a Category or SubCategory");
 
+        string effectiveDescription = !string.IsNullOrWhiteSpace(request.Description)
+            ? request.Description.Trim()
+            : $"خدمة {formattedTitle} متوفرة بجودة واحترافية.";
+
+        string effectiveAddress = !string.IsNullOrWhiteSpace(request.Address)
+            ? request.Address.Trim()
+            : (!string.IsNullOrWhiteSpace(request.Location) ? request.Location.Trim() : "المدينة");
+
         // 2. Create Service Entity using Rich Domain Constructor
         var service = new Service(
             request.SubCategoryId,
             request.CategoryId,
             request.CityId,
             formattedTitle,
-            request.Description,
-            request.Location ?? string.Empty,
+            effectiveDescription,
+            effectiveAddress,
             provider.Id, // ProviderProfileId
-            request.UserId // UserCreated
+            provider.UserId ?? request.UserId // UserCreated
         );
 
         // Update additional details
         service.UpdateDetails(
             formattedTitle,
-            request.Description,
-            request.Address ?? string.Empty,
+            effectiveDescription,
+            effectiveAddress,
             request.Price,
             request.Phone1,
             request.Phone2,
@@ -138,6 +158,12 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
             service.SetImage(request.Images.First());
         }
 
+        // Auto-approve if requested by Admin/SuperAdmin
+        if (request.AutoApprove)
+        {
+            service.Approve("تم النشر الفوري بواسطة الإدارة");
+        }
+
         // Persist
         await _serviceRepository.AddAsync(service);
 
@@ -153,6 +179,80 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
                     order++;
                 }
             }
+        }
+
+        // 3. Trigger Notification & Marketing Scenario
+        try
+        {
+            var ownerUserId = provider?.UserId ?? request.UserId;
+            var primaryImage = request.Images?.FirstOrDefault();
+
+            if (request.AutoApprove)
+            {
+                // A) Auto-Approved / Immediate Publish:
+                // 1. Notify service owner: In-App + FCM Push
+                if (!string.IsNullOrEmpty(ownerUserId))
+                {
+                    await _notificationService.SendNotificationAsync(
+                        ownerUserId,
+                        "تمت الموافقة على خدمتك ونشرها بنجاح 🎉",
+                        $"تهانينا! تم اعتماد ونشر خدمتك «{formattedTitle}» على منصة خدماوي. يمكنك الآن مشاركة كارت التسويق ورسالتك الترويجية عبر واتساب لجلب العملاء.",
+                        "ServiceApproved",
+                        $"/service/{service.Id}",
+                        primaryImage
+                    );
+                }
+
+                // 2. Broadcast announcement to users (In-App + FCM)
+                var broadcastDesc = !string.IsNullOrWhiteSpace(request.Description)
+                    ? (request.Description.Length > 120 ? request.Description.Substring(0, 120) + "..." : request.Description)
+                    : $"تمت إضافة خدمة جديدة «{formattedTitle}» على منصة خدماوي، تصفح تفاصيل الخدمة وتواصل مع مقدم الخدمة الآن!";
+
+                await _notificationService.SendBroadcastAsync(
+                    $"خدمة جديدة: {formattedTitle} ✨",
+                    broadcastDesc,
+                    "NewServiceAnnouncement",
+                    $"/service/{service.Id}",
+                    role: null,           // all users
+                    governorateId: null,  // all governorates
+                    cityId: request.CityId, // users in same city or surrounding
+                    mainCategoryId: null,
+                    imageUrl: primaryImage
+                );
+            }
+            else
+            {
+                // B) Pending Approval:
+                // 1. Notify service creator that request is under review
+                if (!string.IsNullOrEmpty(ownerUserId))
+                {
+                    await _notificationService.SendNotificationAsync(
+                        ownerUserId,
+                        "تم استلام طلب إضافة خدمتك ⏳",
+                        $"تم استلام طلب إضافة خدمتك «{formattedTitle}» بنجاح، وهي قيد المراجعة حالياً من قبل إدارة المنصة وسيتم إشعارك فور الاعتماد.",
+                        "ServiceSubmitted",
+                        "/provider/my-services",
+                        primaryImage
+                    );
+                }
+
+                // 2. Alert Admins to review and approve the service
+                await _notificationService.SendBroadcastAsync(
+                    "طلب اعتماد خدمة جديدة 📋",
+                    $"تمت إضافة خدمة جديدة «{formattedTitle}» بواسطة ({provider?.BusinessName ?? "مقدم خدمة"}) وبانتظار المراجعة والاعتماد.",
+                    "PendingServiceApproval",
+                    "/admin/approvals",
+                    role: "SuperAdmin",
+                    governorateId: null,
+                    cityId: null,
+                    mainCategoryId: null,
+                    imageUrl: primaryImage
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[CreateServiceHandler] Notification dispatch error: {ex.Message}");
         }
         
         return service.Id;

@@ -10,4 +10,5 @@ public record UpdateRequestStatusCommand : IRequest<ApiResponse<bool>>
     public RequestStatus Status { get; set; }
     public string? ProviderNotes { get; set; }
     public int ProviderId { get; set; }
+    public bool IsAdmin { get; set; }
 }

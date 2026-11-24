@@ -77,9 +77,10 @@ public class ServiceDto
     public bool IsGovernment
     {
         get => _isGovernment ?? (
+            MainCategoryId == 10 ||
             (!string.IsNullOrEmpty(MainCategoryName) && (MainCategoryName.Contains("حكوم") || MainCategoryName.Contains("gov", StringComparison.OrdinalIgnoreCase))) ||
-            (!string.IsNullOrEmpty(CategoryName) && CategoryName.Contains("حكوم")) ||
-            (!string.IsNullOrEmpty(SubCategoryName) && SubCategoryName.Contains("حكوم"))
+            (!string.IsNullOrEmpty(CategoryName) && (CategoryName.Contains("حكوم") || CategoryName.Contains("gov", StringComparison.OrdinalIgnoreCase))) ||
+            (!string.IsNullOrEmpty(SubCategoryName) && (SubCategoryName.Contains("حكوم") || SubCategoryName.Contains("gov", StringComparison.OrdinalIgnoreCase)))
         );
         set => _isGovernment = value;
     }
@@ -184,4 +185,35 @@ public class ServiceEditRequestDto
     // Logic context
     public bool HasOwner { get; set; }
     public string? OwnerUserId { get; set; }
+}
+
+public class ServicePhoneLookupDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? CategoryName { get; set; }
+    public string? SubCategoryName { get; set; }
+    public string? MainCategoryName { get; set; }
+    public string? CityName { get; set; }
+    public string? GovernorateName { get; set; }
+    public string? ProviderName { get; set; }
+    public string? Phone1 { get; set; }
+    public string? WhatsApp { get; set; }
+    public bool IsApproved { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? ImageUrl { get; set; }
+}
+
+public class ServiceAssignmentResultDto
+{
+    public int ServiceId { get; set; }
+    public string ServiceTitle { get; set; } = string.Empty;
+    public bool IsNewUser { get; set; }
+    public string? UserId { get; set; }
+    public string? UserName { get; set; }
+    public string? PhoneNumber { get; set; }
+    public string? DefaultPassword { get; set; }
+    public string? ServiceUrl { get; set; }
+    public string? WhatsAppUrl { get; set; }
+    public string? MessageText { get; set; }
 }

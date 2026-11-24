@@ -1,0 +1,226 @@
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@inject ApiClient Api
+@inject MenuApi MenuService
+
+<div class="service-menu-view">
+    @if (_loading)
+    {
+        <div class="menu-skeleton">
+            <div class="skeleton-category-bar"></div>
+            @for (int i = 0; i < 4; i++)
+            {
+                <div class="skeleton-item"></div>
+            }
+        </div>
+    }
+    else if (_menu == null || !_menu.Categories.Any(c => c.Items.Any()))
+    {
+        <!-- لا توجد قائمة -->
+        <div class="menu-empty-state text-center py-4">
+            <div class="empty-icon fs-1 mb-2">🍽️</div>
+            <p class="text-muted small mb-2">لم يتم إضافة قائمة المنتجات بعد</p>
+            @if (CanManage)
+            {
+                <a href="/provider/manage-menu/@ServiceId" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm">
+                    <i class="fa-solid fa-plus me-1"></i>إضافة قائمة المنتجات (المنيو) الآن
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- شريط التنقل بين الأقسام -->
+        <div class="menu-category-nav" @ref="_navRef">
+            @foreach (var cat in _menu.Categories.Where(c => c.IsVisible && c.Items.Any()))
+            {
+                <button class="menu-cat-btn @(_activeCategory == cat.Id ? "active" : "")"
+                        @onclick="() => ScrollToCategory(cat.Id)">
+                    @if (!string.IsNullOrEmpty(cat.Icon))
+                    {
+                        <span class="cat-icon">@cat.Icon</span>
+                    }
+                    @cat.Name
+                </button>
+            }
+        </div>
+
+        <!-- الأقسام والعناصر -->
+        <div class="menu-content">
+            @foreach (var cat in _menu.Categories.Where(c => c.IsVisible && c.Items.Any()))
+            {
+                <div class="menu-category-section" id="cat-@cat.Id" @ref="_catRefs[cat.Id]">
+                    <h3 class="category-title">
+                        @if (!string.IsNullOrEmpty(cat.Icon))
+                        {
+                            <span>@cat.Icon</span>
+                        }
+                        @cat.Name
+                    </h3>
+                    @if (!string.IsNullOrEmpty(cat.Description))
+                    {
+                        <p class="category-desc">@cat.Description</p>
+                    }
+
+                    <div class="menu-items-grid">
+                        @foreach (var item in cat.Items.OrderBy(i => i.SortOrder))
+                        {
+                            <MenuItemCard Item="item" OnAddToCart="HandleAddToCart" />
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@inject IJSRuntime JS
+
+@code {
+    [Parameter] public int ServiceId { get; set; }
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public EventCallback<MenuItemViewModel> OnAddToCart { get; set; }
+
+    private ServiceMenuViewModel? _menu;
+    private bool _loading = true;
+    private int _activeCategory;
+    private ElementReference _navRef;
+    private Dictionary<int, ElementReference> _catRefs = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _menu = await MenuService.GetMenuAsync(ServiceId);
+
+        if (_menu?.Categories.Any() == true)
+        {
+            foreach (var cat in _menu.Categories)
+                _catRefs[cat.Id] = new ElementReference();
+
+            _activeCategory = _menu.Categories.First().Id;
+        }
+
+        _loading = false;
+    }
+
+    private async Task ScrollToCategory(int categoryId)
+    {
+        _activeCategory = categoryId;
+        try
+        {
+            await JS.InvokeVoidAsync("eval", $"document.getElementById('cat-{categoryId}')?.scrollIntoView({{ behavior: 'smooth', block: 'start' }})");
+        }
+        catch { }
+    }
+
+    private async Task HandleAddToCart(MenuItemViewModel item)
+    {
+        await OnAddToCart.InvokeAsync(item);
+    }
+}
+
+<style>
+    .service-menu-view {
+        width: 100%;
+    }
+    .menu-category-nav {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 8px 4px 12px;
+        position: sticky;
+        top: 0;
+        background: #edf2f9;
+        z-index: 10;
+        scrollbar-width: none;
+    }
+    .menu-category-nav::-webkit-scrollbar {
+        display: none;
+    }
+    .menu-cat-btn {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .menu-cat-btn:hover {
+        background: #f1f5f9;
+        color: #1e40af;
+    }
+    .menu-cat-btn.active {
+        background: #1e40af;
+        color: #ffffff;
+        border-color: #1e40af;
+        box-shadow: 0 2px 8px rgba(30,64,175,0.25);
+    }
+    .menu-category-section {
+        margin-bottom: 24px;
+        scroll-margin-top: 60px;
+    }
+    .category-title {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .category-desc {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-bottom: 12px;
+    }
+    .menu-items-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    @@media (min-width: 576px) {
+        .menu-items-grid {
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        }
+    }
+    .menu-empty-state {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 40px 20px;
+        text-align: center;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+    }
+    .empty-icon {
+        font-size: 2.5rem;
+        margin-bottom: 8px;
+    }
+    .menu-skeleton {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .skeleton-category-bar {
+        height: 38px;
+        background: #e2e8f0;
+        border-radius: 20px;
+        animation: pulse 1.5s infinite;
+    }
+    .skeleton-item {
+        height: 90px;
+        background: #e2e8f0;
+        border-radius: 16px;
+        animation: pulse 1.5s infinite;
+    }
+    @@keyframes pulse {
+        0%, 100% { opacity: 0.6; }
+        50% { opacity: 1; }
+    }
+</style>

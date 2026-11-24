@@ -42,9 +42,12 @@
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public string Class { get; set; } = "rounded-pill px-4";
 
+    [Parameter] public bool AutoSelectDefault { get; set; } = true;
+
     private int? selectedGovernorateId;
     private List<CityDto> filteredCities = new();
     private bool isLoadingCities = false;
+    private bool hasAppliedDefault = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -96,6 +99,33 @@
              {
                  // Handle error or ignore
              }
+        }
+        else if (AutoSelectDefault && !hasAppliedDefault && Governorates != null && Governorates.Any())
+        {
+            hasAppliedDefault = true;
+            try
+            {
+                // Default location: المنوفية - سرس الليان
+                var defaultGov = Governorates.FirstOrDefault(g => g.NameAr.Contains("منوفية") || g.Id == 10);
+                if (defaultGov != null)
+                {
+                    selectedGovernorateId = defaultGov.Id;
+                    await LoadCities();
+                    var defaultCity = filteredCities.FirstOrDefault(c => c.NameAr.Contains("سرس") || c.Id == 212);
+                    if (defaultCity != null)
+                    {
+                        await UpdateCity(defaultCity.Id);
+                    }
+                    else if (filteredCities.Any())
+                    {
+                        await UpdateCity(filteredCities.First().Id);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LocationSelector] Error applying default location: {ex.Message}");
+            }
         }
     }
 

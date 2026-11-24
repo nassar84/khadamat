@@ -65,6 +65,17 @@ public class KhadamatDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Specialization> Specializations { get; set; }
     public DbSet<TesterDevice> TesterDevices { get; set; }
     public DbSet<TesterActivityLog> TesterActivityLogs { get; set; }
+    public DbSet<ProviderNomination> ProviderNominations { get; set; }
+
+    // ── Menu / Product Catalog ─────────────────────────────────────────────
+    public DbSet<ServiceMenu> ServiceMenus { get; set; }
+    public DbSet<MenuCategory> MenuCategories { get; set; }
+    public DbSet<MenuItem> MenuItems { get; set; }
+    public DbSet<MenuItemOffer> MenuItemOffers { get; set; }
+
+    // ── Orders System ───────────────────────────────────────────────────────
+    public DbSet<Order> Orders { get; set; }
+    public DbSet<OrderItem> OrderItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -105,6 +116,77 @@ public class KhadamatDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<MarketplaceCategory>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<MarketplaceSubCategory>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<Specialization>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<AppSettings>(entity =>
+        {
+            entity.HasQueryFilter(e => !e.IsDeleted);
+            entity.Property(e => e.ApplicationName).IsRequired(false);
+            entity.Property(e => e.ApplicationNameAr).IsRequired(false);
+            entity.Property(e => e.ApplicationNameEn).IsRequired(false);
+            entity.Property(e => e.DefaultTheme).IsRequired(false);
+            entity.Property(e => e.PrimaryColor).IsRequired(false);
+            entity.Property(e => e.SecondaryColor).IsRequired(false);
+            entity.Property(e => e.ContactEmail).IsRequired(false);
+            entity.Property(e => e.ContactPhone).IsRequired(false);
+            entity.Property(e => e.MaxServiceImages).IsRequired(false);
+            entity.Property(e => e.MaxServicesPerProvider).IsRequired(false);
+            entity.Property(e => e.MarketplaceDefaultListingDays).IsRequired(false);
+            entity.Property(e => e.MarketplaceMaxListingsPerUser).IsRequired(false);
+            entity.Property(e => e.MarketplaceRequireApproval).IsRequired(false);
+            entity.Property(e => e.MarketplaceAutoExpire).IsRequired(false);
+            entity.Property(e => e.AllowUserRegistration).IsRequired(false);
+            entity.Property(e => e.RequireEmailVerification).IsRequired(false);
+            entity.Property(e => e.EnableReviewAutoApproval).IsRequired(false);
+            entity.Property(e => e.EnableAppSounds).IsRequired(false);
+            entity.Property(e => e.IsMaintenanceMode).IsRequired(false);
+            entity.Property(e => e.EnableTesterTracking).IsRequired(false);
+            entity.Property(e => e.ShowContactNumbers).IsRequired(false);
+            entity.Property(e => e.RequireLoginToViewContactNumbers).IsRequired(false);
+            entity.Property(e => e.IsForceUpdateEnabled).IsRequired(false);
+            entity.Property(e => e.MinSupportedMobileBuild).IsRequired(false);
+            entity.Property(e => e.LatestMobileBuild).IsRequired(false);
+        });
+
+        // ── Menu / Product Catalog ─────────────────────────────────────────
+        builder.Entity<ServiceMenu>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<MenuCategory>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<MenuItem>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<MenuItemOffer>().HasQueryFilter(e => !e.IsDeleted);
+
+        builder.Entity<Service>()
+            .HasOne(s => s.Menu)
+            .WithOne(m => m.Service)
+            .HasForeignKey<ServiceMenu>(m => m.ServiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<ServiceMenu>()
+            .HasMany(m => m.Categories)
+            .WithOne(c => c.ServiceMenu)
+            .HasForeignKey(c => c.ServiceMenuId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<MenuCategory>()
+            .HasMany(c => c.Items)
+            .WithOne(i => i.MenuCategory)
+            .HasForeignKey(i => i.MenuCategoryId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<MenuItem>()
+            .HasOne(i => i.Offer)
+            .WithOne(o => o.MenuItem)
+            .HasForeignKey<MenuItemOffer>(o => o.MenuItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<MenuItem>()
+            .Property(i => i.Price).HasColumnType("decimal(18,2)");
+        builder.Entity<MenuItem>()
+            .Property(i => i.DiscountedPrice).HasColumnType("decimal(18,2)");
+
+        builder.Entity<ServiceMenu>()
+            .HasIndex(m => m.ServiceId).IsUnique();
+        builder.Entity<MenuCategory>()
+            .HasIndex(c => new { c.ServiceMenuId, c.SortOrder });
+        builder.Entity<MenuItem>()
+            .HasIndex(i => new { i.MenuCategoryId, i.SortOrder });
 
         // Configure relationships and constraints
         builder.Entity<Governorate>().HasMany(g => g.Cities).WithOne(c => c.Governorate).HasForeignKey(c => c.GovernorateId);
@@ -353,5 +435,18 @@ public class KhadamatDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ProviderPoints>()
             .HasIndex(p => p.ProviderId)
             .IsUnique();
+
+        // ── Orders System Configuration ─────────────────────────────────────
+        builder.Entity<Order>().Property(o => o.TotalAmount).HasPrecision(18, 2);
+        builder.Entity<OrderItem>().Property(i => i.UnitPrice).HasPrecision(18, 2);
+        builder.Entity<OrderItem>().Property(i => i.SubTotal).HasPrecision(18, 2);
+        builder.Entity<Order>().HasIndex(o => o.ServiceId);
+        builder.Entity<Order>().HasIndex(o => o.CustomerUserId);
+        builder.Entity<Order>().HasIndex(o => o.CreatedAt);
+        builder.Entity<Order>()
+            .HasMany(o => o.Items)
+            .WithOne(i => i.Order)
+            .HasForeignKey(i => i.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

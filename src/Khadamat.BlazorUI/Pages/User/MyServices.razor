@@ -6,6 +6,7 @@
 @inject NavigationManager Navigation
 @using Khadamat.BlazorUI.Services.Auth
 @inject IAuthService AuthService
+@inject IJSRuntime JS
 
 <div class="px-3 pt-3 pb-5">
     @if (profile != null)
@@ -188,12 +189,24 @@
                                     <i class="fa-solid fa-location-dot me-1"></i> @(s.CityName ?? "غير محدد")
                                 </div>
                                 
-                                <div class="d-flex gap-2">
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
                                      <button class="btn btn-outline-primary btn-sm flex-grow-1 rounded-pill" @onclick='() => Navigation.NavigateTo($"/provider/edit-service/{s.Id}")'>
                                         <i class="fa-solid fa-pen-to-square me-1"></i> تعديل
                                     </button>
+                                    @if (s.IsApproved)
+                                    {
+                                        <a href="@GetWhatsAppShareLink(s)" target="_blank"
+                                           class="btn btn-outline-success btn-sm rounded-pill px-3 d-flex align-items-center gap-1"
+                                           title="مشاركة وتسويق خدمتك على واتساب">
+                                            <i class="fa-brands fa-whatsapp fs-6"></i>
+                                            <span>تسويق</span>
+                                        </a>
+                                    }
                                     <button class="btn btn-light btn-sm rounded-circle" @onclick='() => Navigation.NavigateTo($"/service/{s.Id}")' title="عرض">
                                         <i class="fa-solid fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-light btn-sm rounded-circle text-danger" @onclick='() => ConfirmDelete(s)' title="حذف">
+                                        <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </div>
                             </div>
@@ -269,6 +282,30 @@
         }
     }
 
+    private async Task ConfirmDelete(ServiceDto s)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm",
+            $"هل أنت متأكد من حذف خدمة \"{s.Title}\"؟\nلا يمكن التراجع عن هذا الإجراء."))
+            return;
+        try
+        {
+            var success = await Api.DeleteServiceAsync(s.Id);
+            if (success)
+            {
+                services?.Remove(s);
+                StateHasChanged();
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", "فشل حذف الخدمة، يرجى المحاولة مرة أخرى.");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", $"خطأ: {ex.Message}");
+        }
+    }
+
     private List<ServiceDto> GetMockServices()
     {
         return new List<ServiceDto>
@@ -294,5 +331,20 @@
                 Images = new List<string> { "https://placehold.co/600x400/f43f5e/ffffff?text=AC+Fix" } 
             }
         };
+    }
+
+    private string GetWhatsAppShareLink(ServiceDto s)
+    {
+        var baseUrl = Navigation.BaseUri.TrimEnd('/');
+        var serviceUrl = $"{baseUrl}/service/{s.Id}";
+        var shareCardUrl = $"{baseUrl}/share/service/{s.Id}/og-image";
+        var appDownloadUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+
+        var text = $"🌟 أهلاً بكم! يسعدني تقديم خدمتي «{s.Title}» عبر منصة وتطبيق خدماوي:\n\n" +
+                   $"🔗 لتفاصيل الخدمة والتواصل والحجز مباشرة:\n{serviceUrl}\n\n" +
+                   $"🖼️ كارت الخدمة:\n{shareCardUrl}\n\n" +
+                   $"📲 حمّل تطبيق خدماوي الآن مجاناً:\n{appDownloadUrl}";
+
+        return $"https://wa.me/?text={Uri.EscapeDataString(text)}";
     }
 }

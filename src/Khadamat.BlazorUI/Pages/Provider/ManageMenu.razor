@@ -1,0 +1,730 @@
+@page "/provider/manage-menu/{ServiceId:int}"
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject MenuApi MenuApi
+@inject ApiClient Api
+@inject NavigationManager Navigation
+@inject IFeedbackService Feedback
+
+<div class="manage-menu-container pb-5">
+    <!-- Header -->
+    <div class="menu-top-bar d-flex align-items-center justify-content-between p-3 mb-3 glass-card">
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-light btn-sm rounded-circle" @onclick="GoBack">
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <div>
+                <h5 class="mb-0 fw-bold">إدارة القائمة والمنتجات 📋</h5>
+                <small class="text-muted">أضف الأقسام والأصناف والأسعار والعروض الخاصة</small>
+            </div>
+        </div>
+
+        @if (_menu != null)
+        {
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => Navigation.NavigateTo($"/service/{ServiceId}")'>
+                    <i class="fa-solid fa-eye me-1"></i>معاينة
+                </button>
+                <button class="btn btn-sm btn-primary rounded-pill px-3" @onclick="OpenAddCategoryModal">
+                    <i class="fa-solid fa-plus me-1"></i>مجموعة جديدة
+                </button>
+            </div>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <div class="p-5 text-center">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">جاري تحميل القائمة...</p>
+        </div>
+    }
+    else if (_menu == null)
+    {
+        <!-- Empty / Create Menu First -->
+        <div class="glass-card p-5 text-center my-4">
+            <div class="display-3 text-warning mb-3">🍽️</div>
+            <h4>لم تقم بإنشاء قائمة لهذه الخدمة بعد</h4>
+            <p class="text-muted">ابدأ الآن بعرض قائمة مأكولاتك، منتجاتك، أو باقات أسعارك لعملائك</p>
+            <button class="btn btn-primary rounded-pill px-5 py-2 mt-2" @onclick="CreateMenuFirst">
+                <i class="fa-solid fa-sparkles me-2"></i>إنشاء القائمة الآن
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- Categories List -->
+        @if (!_menu.Categories.Any())
+        {
+            <div class="glass-card p-4 text-center my-3">
+                <i class="fa-solid fa-layer-group display-4 text-muted opacity-50 mb-2"></i>
+                <h6>لا توجد مجموعات بعد (مثل: مشويات، فطائر، حلو...)</h6>
+                <p class="text-muted small">قم بإضافة مجموعتك الأولى لتنظيم الأصناف والمنتجات</p>
+                <button class="btn btn-outline-primary rounded-pill btn-sm px-4" @onclick="OpenAddCategoryModal">
+                    <i class="fa-solid fa-plus me-1"></i>إضافة مجموعة
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-4">
+                @foreach (var cat in _menu.Categories.OrderBy(c => c.SortOrder))
+                {
+                    <div class="category-block glass-card p-3">
+                        <!-- Category Header -->
+                        <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fs-4">@(string.IsNullOrEmpty(cat.Icon) ? "📁" : cat.Icon)</span>
+                                <div>
+                                    <h6 class="fw-bold mb-0">@cat.Name</h6>
+                                    @if (!string.IsNullOrEmpty(cat.Description))
+                                    {
+                                        <small class="text-muted">@cat.Description</small>
+                                    }
+                                </div>
+                                <span class="badge bg-secondary rounded-pill ms-2">@cat.Items.Count صنف</span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <button class="btn btn-sm btn-outline-success rounded-pill" @onclick="() => OpenAddItemModal(cat.Id)">
+                                    <i class="fa-solid fa-plus me-1"></i>إضافة صنف
+                                </button>
+                                <button class="btn btn-sm btn-light rounded-circle" @onclick="() => OpenEditCategoryModal(cat)" title="تعديل المجموعة">
+                                    <i class="fa-solid fa-pen small"></i>
+                                </button>
+                                <button class="btn btn-sm btn-light rounded-circle text-danger" @onclick="() => DeleteCategory(cat.Id)" title="حذف المجموعة">
+                                    <i class="fa-solid fa-trash small"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Items Grid -->
+                        @if (!cat.Items.Any())
+                        {
+                            <div class="p-3 text-center text-muted small bg-light rounded-3">
+                                لا توجد أصناف في هذه المجموعة بعد. اضغط "إضافة صنف" لإضافة منتج.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="row g-3">
+                                @foreach (var item in cat.Items.OrderBy(i => i.SortOrder))
+                                {
+                                    <div class="col-12 col-md-6">
+                                        <div class="item-manage-card p-3 rounded-3 border @(!item.IsAvailable ? "item-disabled" : "")">
+                                            <div class="d-flex gap-3">
+                                                <!-- Image upload / preview -->
+                                                <div class="item-img-box flex-shrink-0 position-relative">
+                                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                                    {
+                                                        <img src="@Api.GetAbsoluteUrl(item.ImageUrl)" alt="@item.Name" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="no-img-placeholder">
+                                                            <i class="fa-solid fa-image text-muted"></i>
+                                                        </div>
+                                                    }
+                                                    <label class="img-upload-badge" title="تغيير الصورة">
+                                                        <i class="fa-solid fa-camera"></i>
+                                                        <InputFile OnChange="e => HandleImageUpload(e, cat.Id, item.Id)" accept="image/*" class="d-none" />
+                                                    </label>
+                                                </div>
+
+                                                <!-- Item Details -->
+                                                <div class="flex-grow-1 min-w-0">
+                                                    <div class="d-flex align-items-start justify-content-between gap-1 mb-1">
+                                                        <h6 class="fw-bold mb-0 text-truncate">@item.Name</h6>
+                                                        <div class="d-flex align-items-center gap-1">
+                                                            <button class="btn btn-xs btn-light rounded-circle" @onclick="() => OpenEditItemModal(cat.Id, item)" title="تعديل">
+                                                                <i class="fa-solid fa-pen text-muted"></i>
+                                                            </button>
+                                                            <button class="btn btn-xs btn-light rounded-circle text-danger" @onclick="() => DeleteItem(cat.Id, item.Id)" title="حذف">
+                                                                <i class="fa-solid fa-trash"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    @if (!string.IsNullOrEmpty(item.Description))
+                                                    {
+                                                        <p class="x-small text-muted mb-1 text-truncate-2">@item.Description</p>
+                                                    }
+
+                                                    <!-- Pricing & Discounts -->
+                                                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                                                        @if (item.HasDiscount)
+                                                        {
+                                                            <span class="text-decoration-line-through text-muted small">@item.OriginalPriceDisplay</span>
+                                                            <span class="fw-bold text-success">@item.PriceDisplay</span>
+                                                            @if (!string.IsNullOrEmpty(item.DiscountLabel))
+                                                            {
+                                                                <span class="badge bg-danger-subtle text-danger rounded-pill x-small">@item.DiscountLabel</span>
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="fw-bold text-primary">@item.PriceDisplay</span>
+                                                        }
+                                                    </div>
+
+                                                    <!-- Tags -->
+                                                    <div class="d-flex gap-1 flex-wrap mb-2">
+                                                        @if (item.IsRecommended)
+                                                        {
+                                                            <span class="badge bg-warning text-dark rounded-pill x-small">⭐ موصى به</span>
+                                                        }
+                                                        @if (item.IsNew)
+                                                        {
+                                                            <span class="badge bg-info text-dark rounded-pill x-small">🆕 جديد</span>
+                                                        }
+                                                        @if (item.IsBestSeller)
+                                                        {
+                                                            <span class="badge bg-danger rounded-pill x-small">🔥 الأكثر طلباً</span>
+                                                        }
+                                                    </div>
+
+                                                    <!-- Limited Offer Info -->
+                                                    @if (item.Offer != null)
+                                                    {
+                                                        <div class="offer-alert p-2 rounded-2 mb-2 bg-warning-subtle text-dark x-small">
+                                                            <div class="d-flex align-items-center justify-content-between">
+                                                                <span class="fw-bold">🎉 @item.Offer.OfferTitle</span>
+                                                                <button class="btn btn-link btn-xs text-danger p-0" @onclick="() => DeleteOffer(cat.Id, item.Id)">حذف العرض</button>
+                                                            </div>
+                                                            @if (item.Offer.ExpiresAt.HasValue)
+                                                            {
+                                                                <div>ينتهي: @item.Offer.ExpiresAt.Value.ToLocalTime().ToString("g")</div>
+                                                            }
+                                                            @if (item.Offer.MaxQuantity.HasValue)
+                                                            {
+                                                                <div>الكمية: @item.Offer.QuantitySold / @item.Offer.MaxQuantity</div>
+                                                            }
+                                                        </div>
+                                                    }
+
+                                                    <!-- Action controls -->
+                                                    <div class="d-flex align-items-center justify-content-between pt-1 border-top">
+                                                        <div class="form-check form-switch mb-0">
+                                                            <input class="form-check-input" type="checkbox" id="avail-@item.Id"
+                                                                   checked="@item.IsAvailable"
+                                                                   @onchange="e => ToggleAvailability(cat.Id, item.Id, (bool)(e.Value ?? false))" />
+                                                            <label class="form-check-label x-small" for="avail-@item.Id">
+                                                                @(item.IsAvailable ? "متاح" : "غير متاح اليوم")
+                                                            </label>
+                                                        </div>
+
+                                                        <button class="btn btn-outline-warning btn-xs rounded-pill" @onclick="() => OpenOfferModal(cat.Id, item)">
+                                                            <i class="fa-solid fa-tag me-1"></i>@(item.Offer == null ? "إضافة عرض خاص" : "تعديل العرض")
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+<!-- ── Category Modal ──────────────────────────────────────────────────────── -->
+@if (_showCategoryModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">@(_isEditingCategory ? "تعديل المجموعة" : "إضافة مجموعة جديدة")</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showCategoryModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">اسم المجموعة (مثال: مشويات، فطائر، حلو...)</label>
+                        <input type="text" class="form-control" @bind="_categoryModel.Name" placeholder="أدخل اسم المجموعة" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">أيقونة أو إيموجي (اختياري)</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="text" class="form-control" style="max-width: 100px;" @bind="_categoryModel.Icon" placeholder="🔥🥐" />
+                            <div class="d-flex gap-1">
+                                @foreach (var emo in new[] { "🔥", "🥐", "🍖", "🍮", "☕", "🍕", "🍔", "🥗", "🍰", "📦" })
+                                {
+                                    <button type="button" class="btn btn-light btn-sm p-1 px-2" @onclick="() => _categoryModel.Icon = emo">@emo</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">وصف المجموعة (اختياري)</label>
+                        <textarea class="form-control" rows="2" @bind="_categoryModel.Description" placeholder="وصف موجز للمجموعة"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="() => _showCategoryModal = false">إلغاء</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4" @onclick="SaveCategory" disabled="@string.IsNullOrWhiteSpace(_categoryModel.Name)">
+                        حفظ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Item Modal ──────────────────────────────────────────────────────────── -->
+@if (_showItemModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">@(_isEditingItem ? "تعديل الصنف" : "إضافة صنف جديد")</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showItemModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label small fw-bold">اسم الصنف أو المنتج *</label>
+                            <input type="text" class="form-control" @bind="_itemModel.Name" placeholder="مثال: كباب حلبي مشوي" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-bold">الترتيب</label>
+                            <input type="number" class="form-control" @bind="_itemModel.SortOrder" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">الوصف أو المكونات (اختياري)</label>
+                            <textarea class="form-control" rows="2" @bind="_itemModel.Description" placeholder="مثال: لحم بلدي طازج متبل بالبهارات الشامية مع الخضار المشوية"></textarea>
+                        </div>
+
+                        <!-- الأسعار والخصم -->
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-bold">السعر الأصلي (ج.م)</label>
+                            <input type="number" step="0.5" class="form-control" @bind="_itemModel.Price" placeholder="اتركه فارغاً لو بالاتفاق" />
+                            <small class="text-muted x-small">فارغ = السعر عند الاتفاق</small>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-bold">السعر بعد الخصم (ج.م)</label>
+                            <input type="number" step="0.5" class="form-control" @bind="_itemModel.DiscountedPrice" placeholder="اختياري" />
+                            <small class="text-muted x-small">سيظهر السعر الأصلي مشطوباً</small>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-bold">شارة الخصم (اختياري)</label>
+                            <input type="text" class="form-control" @bind="_itemModel.DiscountLabel" placeholder="مثال: خصم 20% أو عرض خاص" />
+                        </div>
+
+                        <!-- الوسوم المميزة -->
+                        <div class="col-12">
+                            <label class="form-label small fw-bold mb-2">وسوم مميزة للصنف</label>
+                            <div class="d-flex gap-3 flex-wrap">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="tag-rec" @bind="_itemModel.IsRecommended" />
+                                    <label class="form-check-label" for="tag-rec">⭐ موصى به</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="tag-new" @bind="_itemModel.IsNew" />
+                                    <label class="form-check-label" for="tag-new">🆕 صنف جديد</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="tag-best" @bind="_itemModel.IsBestSeller" />
+                                    <label class="form-check-label" for="tag-best">🔥 الأكثر طلباً</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="tag-avail" @bind="_itemModel.IsAvailable" />
+                                    <label class="form-check-label" for="tag-avail">✅ متاح حالياً للطلب</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="() => _showItemModal = false">إلغاء</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4" @onclick="SaveItem" disabled="@string.IsNullOrWhiteSpace(_itemModel.Name)">
+                        حفظ الصنف
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Offer Modal ─────────────────────────────────────────────────────────── -->
+@if (_showOfferModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">🎉 عرض خاص ومحدود</h5>
+                    <button type="button" class="btn-close" @onclick="() => _showOfferModal = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">عنوان العرض</label>
+                        <input type="text" class="form-control" @bind="_offerModel.OfferTitle" placeholder="مثال: عرض نهاية الأسبوع أو عرض العيد" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">تاريخ البداية (اختياري)</label>
+                            <input type="datetime-local" class="form-control" @bind="_offerModel.StartsAt" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">تاريخ الانتهاء (عداد تنازلي)</label>
+                            <input type="datetime-local" class="form-control" @bind="_offerModel.ExpiresAt" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">أقصى كمية متاحة بالعرض (اختياري)</label>
+                        <input type="number" min="1" class="form-control" @bind="_offerModel.MaxQuantity" placeholder="مثال: 10 (اتركه فارغاً لكمية غير محدودة)" />
+                        <small class="text-muted x-small">عند نفاد الكمية سينتهي العرض تلقائياً</small>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="() => _showOfferModal = false">إلغاء</button>
+                    <button type="button" class="btn btn-warning rounded-pill px-4" @onclick="SaveOffer" disabled="@string.IsNullOrWhiteSpace(_offerModel.OfferTitle)">
+                        تطبيق العرض
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .manage-menu-container {
+        max-width: 960px;
+        margin: 0 auto;
+    }
+    .item-manage-card {
+        background: #ffffff;
+        transition: box-shadow 0.2s ease;
+    }
+    .item-manage-card:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    .item-disabled {
+        opacity: 0.65;
+        background: #f8fafc;
+    }
+    .item-img-box {
+        width: 80px;
+        height: 80px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .item-img-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .img-upload-badge {
+        position: absolute;
+        bottom: 2px;
+        right: 2px;
+        background: rgba(30,64,175,0.85);
+        color: white;
+        border-radius: 50%;
+        width: 26px;
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 11px;
+    }
+    .btn-xs {
+        padding: 0.2rem 0.5rem;
+        font-size: 0.75rem;
+    }
+    .text-truncate-2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+</style>
+
+@code {
+    [Parameter] public int ServiceId { get; set; }
+
+    private ServiceMenuViewModel? _menu;
+    private bool _loading = true;
+
+    // Category modal state
+    private bool _showCategoryModal = false;
+    private bool _isEditingCategory = false;
+    private int _editingCategoryId = 0;
+    private SaveCategoryRequest _categoryModel = new();
+
+    // Item modal state
+    private bool _showItemModal = false;
+    private bool _isEditingItem = false;
+    private int _targetCategoryId = 0;
+    private int _editingItemId = 0;
+    private SaveMenuItemRequest _itemModel = new();
+
+    // Offer modal state
+    private bool _showOfferModal = false;
+    private int _offerTargetCategoryId = 0;
+    private int _offerTargetItemId = 0;
+    private SaveOfferRequest _offerModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMenu();
+    }
+
+    private async Task LoadMenu()
+    {
+        _loading = true;
+        _menu = await MenuApi.GetMenuAsync(ServiceId);
+        _loading = false;
+    }
+
+    private async Task CreateMenuFirst()
+    {
+        var ok = await MenuApi.CreateMenuAsync(ServiceId, new SaveMenuRequest { Description = "قائمة المنتجات والخدمات" });
+        if (ok)
+        {
+            await LoadMenu();
+            Feedback.ShowSuccess("تم إنشاء القائمة بنجاح! يمكنك الآن إضافة المجموعات والأصناف.");
+        }
+        else
+        {
+            Feedback.ShowError("فشل إنشاء القائمة، يرجى المحاولة لاحقاً.");
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/provider/my-services");
+    }
+
+    // ── Categories ────────────────────────────────────────────────────────────
+    private void OpenAddCategoryModal()
+    {
+        _categoryModel = new SaveCategoryRequest { SortOrder = (_menu?.Categories.Count ?? 0) + 1 };
+        _isEditingCategory = false;
+        _showCategoryModal = true;
+    }
+
+    private void OpenEditCategoryModal(MenuCategoryViewModel cat)
+    {
+        _categoryModel = new SaveCategoryRequest
+        {
+            Name = cat.Name,
+            Description = cat.Description,
+            Icon = cat.Icon,
+            SortOrder = cat.SortOrder,
+            IsVisible = cat.IsVisible
+        };
+        _editingCategoryId = cat.Id;
+        _isEditingCategory = true;
+        _showCategoryModal = true;
+    }
+
+    private async Task SaveCategory()
+    {
+        if (string.IsNullOrWhiteSpace(_categoryModel.Name)) return;
+
+        bool ok;
+        if (_isEditingCategory)
+        {
+            ok = await MenuApi.UpdateCategoryAsync(ServiceId, _editingCategoryId, _categoryModel);
+        }
+        else
+        {
+            var id = await MenuApi.AddCategoryAsync(ServiceId, _categoryModel);
+            ok = id.HasValue;
+        }
+
+        if (ok)
+        {
+            _showCategoryModal = false;
+            Feedback.ShowSuccess("تم حفظ المجموعة بنجاح.");
+            await LoadMenu();
+        }
+        else
+        {
+            Feedback.ShowError("حدث خطأ أثناء حفظ المجموعة.");
+        }
+    }
+
+    private async Task DeleteCategory(int catId)
+    {
+        var confirmed = await Feedback.ConfirmAsync("هل أنت متأكد من حذف هذه المجموعة وجميع الأصناف بداخلها؟");
+        if (!confirmed) return;
+
+        var ok = await MenuApi.DeleteCategoryAsync(ServiceId, catId);
+        if (ok)
+        {
+            Feedback.ShowSuccess("تم حذف المجموعة.");
+            await LoadMenu();
+        }
+    }
+
+    // ── Items ─────────────────────────────────────────────────────────────────
+    private void OpenAddItemModal(int catId)
+    {
+        _targetCategoryId = catId;
+        var cat = _menu?.Categories.FirstOrDefault(c => c.Id == catId);
+        _itemModel = new SaveMenuItemRequest { SortOrder = (cat?.Items.Count ?? 0) + 1, IsAvailable = true };
+        _isEditingItem = false;
+        _showItemModal = true;
+    }
+
+    private void OpenEditItemModal(int catId, MenuItemViewModel item)
+    {
+        _targetCategoryId = catId;
+        _editingItemId = item.Id;
+        _itemModel = new SaveMenuItemRequest
+        {
+            Name = item.Name,
+            Description = item.Description,
+            Price = item.Price,
+            DiscountedPrice = item.DiscountedPrice,
+            DiscountLabel = item.DiscountLabel,
+            IsRecommended = item.IsRecommended,
+            IsNew = item.IsNew,
+            IsBestSeller = item.IsBestSeller,
+            IsAvailable = item.IsAvailable,
+            SortOrder = item.SortOrder
+        };
+        _isEditingItem = true;
+        _showItemModal = true;
+    }
+
+    private async Task SaveItem()
+    {
+        if (string.IsNullOrWhiteSpace(_itemModel.Name)) return;
+
+        bool ok;
+        if (_isEditingItem)
+        {
+            ok = await MenuApi.UpdateItemAsync(ServiceId, _targetCategoryId, _editingItemId, _itemModel);
+        }
+        else
+        {
+            var id = await MenuApi.AddItemAsync(ServiceId, _targetCategoryId, _itemModel);
+            ok = id.HasValue;
+        }
+
+        if (ok)
+        {
+            _showItemModal = false;
+            Feedback.ShowSuccess("تم حفظ الصنف بنجاح.");
+            await LoadMenu();
+        }
+        else
+        {
+            Feedback.ShowError("حدث خطأ أثناء حفظ الصنف.");
+        }
+    }
+
+    private async Task DeleteItem(int catId, int itemId)
+    {
+        var confirmed = await Feedback.ConfirmAsync("هل أنت متأكد من حذف هذا الصنف؟");
+        if (!confirmed) return;
+
+        var ok = await MenuApi.DeleteItemAsync(ServiceId, catId, itemId);
+        if (ok)
+        {
+            Feedback.ShowSuccess("تم حذف الصنف.");
+            await LoadMenu();
+        }
+    }
+
+    private async Task ToggleAvailability(int catId, int itemId, bool isAvailable)
+    {
+        var ok = await MenuApi.SetAvailabilityAsync(ServiceId, catId, itemId, isAvailable);
+        if (ok)
+        {
+            var cat = _menu?.Categories.FirstOrDefault(c => c.Id == catId);
+            var item = cat?.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item != null) item.IsAvailable = isAvailable;
+        }
+    }
+
+    private async Task HandleImageUpload(InputFileChangeEventArgs e, int catId, int itemId)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var url = await MenuApi.UploadItemImageAsync(ServiceId, catId, itemId, stream, file.Name);
+            if (!string.IsNullOrEmpty(url))
+            {
+                Feedback.ShowSuccess("تم رفع صورة الصنف بنجاح.");
+                await LoadMenu();
+            }
+        }
+        catch (Exception ex)
+        {
+            Feedback.ShowError("فشل رفع الصورة: " + ex.Message);
+        }
+    }
+
+    // ── Offers ────────────────────────────────────────────────────────────────
+    private void OpenOfferModal(int catId, MenuItemViewModel item)
+    {
+        _offerTargetCategoryId = catId;
+        _offerTargetItemId = item.Id;
+
+        if (item.Offer != null)
+        {
+            _offerModel = new SaveOfferRequest
+            {
+                OfferTitle = item.Offer.OfferTitle,
+                StartsAt = item.Offer.StartsAt,
+                ExpiresAt = item.Offer.ExpiresAt,
+                MaxQuantity = item.Offer.MaxQuantity,
+                IsActive = item.Offer.IsCurrentlyActive
+            };
+        }
+        else
+        {
+            _offerModel = new SaveOfferRequest
+            {
+                OfferTitle = "عرض خاص",
+                ExpiresAt = DateTime.UtcNow.AddDays(3),
+                IsActive = true
+            };
+        }
+
+        _showOfferModal = true;
+    }
+
+    private async Task SaveOffer()
+    {
+        var ok = await MenuApi.SetOfferAsync(ServiceId, _offerTargetCategoryId, _offerTargetItemId, _offerModel);
+        if (ok)
+        {
+            _showOfferModal = false;
+            Feedback.ShowSuccess("تم تطبيق العرض بنجاح.");
+            await LoadMenu();
+        }
+        else
+        {
+            Feedback.ShowError("حدث خطأ أثناء تطبيق العرض.");
+        }
+    }
+
+    private async Task DeleteOffer(int catId, int itemId)
+    {
+        var ok = await MenuApi.DeleteOfferAsync(ServiceId, catId, itemId);
+        if (ok)
+        {
+            Feedback.ShowSuccess("تم إلغاء العرض.");
+            await LoadMenu();
+        }
+    }
+}

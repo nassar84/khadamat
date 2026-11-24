@@ -5,6 +5,8 @@
 @using Khadamat.Domain.Common
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.Services.Auth
+@using System.Threading
+@implements IDisposable
 @inject ApiClient Api
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
@@ -191,8 +193,15 @@
 
                         <div class="row g-4">
                             <div class="col-md-4">
-                                <label class="form-label fw-bold small">رقم الهاتف 1</label>
-                                <InputText @bind-Value="model.Phone1" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control premium-input text-start" placeholder="01xxxxxxxxx" />
+                                <label class="form-label fw-bold small">
+                                    رقم الهاتف 1
+                                    @if (isCheckingPhone)
+                                    {
+                                        <span class="spinner-border spinner-border-sm text-primary ms-1" style="width: 0.8rem; height: 0.8rem;"></span>
+                                        <span class="text-muted fw-normal xx-small">جاري الفحص...</span>
+                                    }
+                                </label>
+                                <input value="@model.Phone1" @oninput="OnPhone1Input" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control premium-input text-start" placeholder="01xxxxxxxxx" />
                                 <ValidationMessage For="@(() => model.Phone1)" class="text-danger small mt-1" />
                             </div>
                             <div class="col-md-4">
@@ -200,9 +209,52 @@
                                 <InputText @bind-Value="model.Phone2" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control premium-input text-start" placeholder="رقم إضافي" />
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-bold small">رقم واتساب</label>
-                                <InputText @bind-Value="model.WhatsApp" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control premium-input text-start" placeholder="رقم مخصص للواتساب" />
+                                <label class="form-label fw-bold small">رقم واتساب <span class="badge bg-success bg-opacity-10 text-success fw-normal px-1.5" style="font-size:0.72rem;">دولي تلقائي</span></label>
+                                <input value="@model.WhatsApp" @oninput="OnWhatsAppInput" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control premium-input text-start" placeholder="2010XXXXXXXX" />
+                                <div class="form-text xx-small text-muted"><i class="fa-brands fa-whatsapp text-success me-1"></i>يُملأ تلقائياً بالصيغة الدولية</div>
                             </div>
+
+                            @if (existingPhoneServices != null && existingPhoneServices.Any())
+                            {
+                                <div class="col-12 animate-fade-in">
+                                    <div class="alert alert-warning border-2 border-warning shadow-sm rounded-4 p-3 mb-0">
+                                        <div class="d-flex align-items-center mb-2">
+                                            <i class="fa-solid fa-triangle-exclamation text-warning fs-5 me-2"></i>
+                                            <strong class="text-dark">تنبيه: هذا الرقم مسجل مسبقاً في (@existingPhoneServices.Count) خدمة / نشاط:</strong>
+                                        </div>
+                                        <div class="row g-2 mt-1">
+                                            @foreach (var s in existingPhoneServices)
+                                            {
+                                                <div class="col-md-6">
+                                                    <div class="bg-white p-2.5 rounded-3 border d-flex justify-content-between align-items-center">
+                                                        <div>
+                                                            <div class="fw-bold text-dark text-truncate" style="max-width: 250px;">
+                                                                <i class="fa-solid fa-briefcase text-muted me-1 small"></i>
+                                                                @s.Title
+                                                            </div>
+                                                            <div class="text-muted small mt-1">
+                                                                <span><i class="fa-solid fa-tag me-1"></i>@(s.CategoryName ?? "عام")</span>
+                                                                @if (!string.IsNullOrEmpty(s.CityName))
+                                                                {
+                                                                    <span class="ms-2"><i class="fa-solid fa-location-dot me-1"></i>@s.CityName</span>
+                                                                }
+                                                                @if (!string.IsNullOrEmpty(s.ProviderName))
+                                                                {
+                                                                    <span class="ms-2 text-primary"><i class="fa-solid fa-user me-1"></i>@s.ProviderName</span>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                        <a href="/service/@s.Id" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 ms-2 text-nowrap">
+                                                            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>
+                                                            عرض
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
 
                             <div class="col-md-6">
                                 <label class="form-label fw-bold small">رابط فيسبوك</label>
@@ -497,6 +549,81 @@
         {
             Console.WriteLine($"Error loading initial data: {ex.Message}");
         }
+    }
+
+    private bool isWhatsAppManuallyEdited = false;
+    private List<ServicePhoneLookupDto> existingPhoneServices = new();
+    private bool isCheckingPhone = false;
+    private CancellationTokenSource? _phoneCheckCts;
+
+    private async Task OnPhone1Input(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        model.Phone1 = raw;
+        if (!isWhatsAppManuallyEdited)
+        {
+            model.WhatsApp = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeForWhatsApp(raw);
+        }
+        await TriggerPhoneDuplicateCheckAsync(raw);
+    }
+
+    private void OnWhatsAppInput(ChangeEventArgs e)
+    {
+        model.WhatsApp = e.Value?.ToString();
+        isWhatsAppManuallyEdited = !string.IsNullOrWhiteSpace(model.WhatsApp);
+    }
+
+    private async Task TriggerPhoneDuplicateCheckAsync(string? phone)
+    {
+        _phoneCheckCts?.Cancel();
+        _phoneCheckCts?.Dispose();
+        _phoneCheckCts = new CancellationTokenSource();
+        var token = _phoneCheckCts.Token;
+
+        var clean = PhoneNumberHelper.NormalizeDigits(phone);
+        if (string.IsNullOrWhiteSpace(clean) || clean.Length < 7)
+        {
+            existingPhoneServices.Clear();
+            isCheckingPhone = false;
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            isCheckingPhone = true;
+            StateHasChanged();
+
+            await Task.Delay(400, token); // Debounce typing
+
+            var results = await Api.CheckServicePhoneAsync(clean);
+            if (!token.IsCancellationRequested)
+            {
+                existingPhoneServices = results ?? new List<ServicePhoneLookupDto>();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            // Ignore debounce cancellation
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[CreateRequest] Phone check error: {ex.Message}");
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                isCheckingPhone = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _phoneCheckCts?.Cancel();
+        _phoneCheckCts?.Dispose();
     }
 
     private async Task OnMainCategoryChanged(ChangeEventArgs e)

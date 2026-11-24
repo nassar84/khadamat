@@ -75,9 +75,9 @@ public class ReminderBackgroundWorker : BackgroundService
         var currentMinute = nowLocal.Minute;
         var currentDayOfWeek = nowLocal.DayOfWeek.ToString();
 
-        // 1. Fetch currently active campaigns (lightweight query)
+        // 1. Fetch currently active campaigns (lightweight query - excluding testers)
         var activeCampaigns = await db.ReminderCampaigns
-            .Where(r => r.IsActive && r.Status == ReminderStatus.Active && !r.IsDeleted)
+            .Where(r => r.IsActive && r.Status == ReminderStatus.Active && !r.IsDeleted && r.TargetAudience != ReminderTargetAudience.Testers)
             .ToListAsync(cancellationToken);
 
         if (activeCampaigns.Count == 0) return;

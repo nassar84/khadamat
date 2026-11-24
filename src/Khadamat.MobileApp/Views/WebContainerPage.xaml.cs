@@ -358,10 +358,14 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                 }
 
                 // If shareUrl is present and text doesn't contain it, append it
+                bool hasExplicitText = !string.IsNullOrWhiteSpace(text);
                 if (!string.IsNullOrEmpty(shareUrl) && !text.Contains(shareUrl))
                 {
-                    text = string.IsNullOrEmpty(text) ? shareUrl : $"{text}\n\n{shareUrl}";
+                    text = hasExplicitText ? $"{text}\n\n{shareUrl}" : shareUrl;
                 }
+
+                // If text already contains the URL or formatted text, do not set Uri separately to prevent Android ShareSheet duplicating it
+                string? requestUri = (hasExplicitText || (!string.IsNullOrEmpty(shareUrl) && text.Contains(shareUrl))) ? null : shareUrl;
 
                 MainThread.BeginInvokeOnMainThread(async () =>
                 {
@@ -380,7 +384,7 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                                     Title = title,
                                     Subject = title,
                                     Text = text,
-                                    Uri = !string.IsNullOrEmpty(shareUrl) ? shareUrl : null
+                                    Uri = requestUri
                                 });
                         }
                     }
@@ -666,6 +670,36 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
             return;
         }
 
+        if (url.StartsWith("khadamat://pick_contact", StringComparison.OrdinalIgnoreCase))
+        {
+            e.Cancel = true;
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                try
+                {
+                    var status = await Permissions.CheckStatusAsync<Permissions.ContactsRead>();
+                    if (status != PermissionStatus.Granted)
+                    {
+                        status = await Permissions.RequestAsync<Permissions.ContactsRead>();
+                    }
+
+                    var contact = await Microsoft.Maui.ApplicationModel.Communication.Contacts.Default.PickContactAsync();
+                    if (contact != null)
+                    {
+                        var name = contact.DisplayName ?? $"{contact.GivenName} {contact.FamilyName}".Trim();
+                        var phone = contact.Phones?.FirstOrDefault()?.PhoneNumber ?? "";
+                        var jsCode = $"window.dispatchEvent(new CustomEvent('native_contact_picked', {{ detail: {{ name: '{name.Replace("'", "\\'")}', phone: '{phone.Replace("'", "\\'")}' }} }}));";
+                        await MainWebView.EvaluateJavaScriptAsync(jsCode);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[MAUI] Pick contact error: {ex.Message}");
+                }
+            });
+            return;
+        }
+
         // Intercept external social sharing and application links
         if (url.StartsWith("whatsapp:", StringComparison.OrdinalIgnoreCase) ||
             url.StartsWith("tg:", StringComparison.OrdinalIgnoreCase) ||
@@ -807,22 +841,34 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                 (function() {
                     // Save nativeapp flag in sessionStorage so Blazor can read it
                     sessionStorage.setItem('nativeapp', '1');
+                    sessionStorage.setItem('nativeSupportsContactPicker', '1');
+                    window.isKhadamawyMobileApp = true;
+                    window.nativeSupportsContactPicker = true;
                     
                     if (window.__khadamat_nav_sync) return;
                     window.__khadamat_nav_sync = true;
+                    window.__khadamat_history_depth = 0;
 
                     function notifyMaui(url) {
                         try {
-                            const iframe = document.createElement('iframe');
-                            iframe.style.display = 'none';
-                            iframe.src = 'khadamat://routechange?path=' + encodeURIComponent(url);
-                            document.body.appendChild(iframe);
-                            setTimeout(() => iframe.remove(), 200);
+                            let iframe = document.getElementById('__khadamat_nav_frame');
+                            if (!iframe) {
+                                iframe = document.createElement('iframe');
+                                iframe.id = '__khadamat_nav_frame';
+                                iframe.style.display = 'none';
+                                document.body.appendChild(iframe);
+                            }
+                            if (iframe.contentWindow) {
+                                iframe.contentWindow.location.replace('khadamat://routechange?path=' + encodeURIComponent(url));
+                            } else {
+                                iframe.src = 'khadamat://routechange?path=' + encodeURIComponent(url);
+                            }
                         } catch(e) {}
                     }
 
                     const originalPush = history.pushState;
                     history.pushState = function() {
+                        window.__khadamat_history_depth = (window.__khadamat_history_depth || 0) + 1;
                         originalPush.apply(this, arguments);
                         notifyMaui(arguments[2] || location.pathname);
                     };
@@ -834,6 +880,9 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                     };
 
                     window.addEventListener('popstate', () => {
+                        if (window.__khadamat_history_depth && window.__khadamat_history_depth > 0) {
+                            window.__khadamat_history_depth--;
+                        }
                         notifyMaui(location.pathname + location.search);
                     });
 
@@ -892,19 +941,19 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
         await KhadamatDialogHelper.ShowAlertAsync("تقرير التشخيص", report.ToString(), "موافق", MobileDialogType.Info, this);
     }
 
-    private DateTime _lastBackPressTime = DateTime.MinValue;
+    private static DateTime _lastBackPressTime = DateTime.MinValue;
 
-    protected override bool OnBackButtonPressed()
+    public bool HandleBackButtonInternal()
     {
         // 0. If Flyout (side menu) is open, close it first
-        if (Shell.Current.FlyoutIsPresented)
+        if (Shell.Current != null && Shell.Current.FlyoutIsPresented)
         {
             Console.WriteLine("ANTIGRAVITY_LOG: Back button pressed — closing open flyout/sidebar.");
             Shell.Current.FlyoutIsPresented = false;
-            return true; // Consumed — don't go back further
+            return true; // Consumed
         }
 
-        // 1. Try to go back in the WebView (Blazor SPA internal history)
+        // 1. Try to go back in the WebView (Blazor SPA internal history or modal dismissal)
         if (MainWebView != null)
         {
             try
@@ -913,45 +962,119 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                 {
                     try
                     {
-                        var jsResult = await MainWebView.EvaluateJavaScriptAsync(@"(function() {
-                            try {
-                                var path = window.location.pathname || '';
-                                if (path !== '/' && path !== '' && path !== '/index.html' && path !== '/Client_Home' && path !== '/Guest_Home') {
-                                    window.history.back();
-                                    return 'went_back';
-                                }
-                            } catch(e) {}
-                            return 'at_root';
-                        })()");
+                        string safeBaseRoute = (_route ?? "").Trim('/').ToLower();
 
+                        // Evaluate JS:
+                        // A) If a modal/dialog/backdrop is open, dismiss it.
+                        // B) If on nomination screen or any nominate subroute, go back to Home directly.
+                        // C) If we navigated deeper inside this tab (or path != base route), go back in history.
+                        // D) If at the root of this tab, report 'at_root'.
+                        var jsScript = $@"(function() {{
+                            try {{
+                                // A. Dismiss open modal if present
+                                var openModal = document.querySelector('.modal.show, .swal2-container, #nominateProviderModal');
+                                if (openModal) {{
+                                    var closeBtn = openModal.querySelector('.btn-close, [data-bs-dismiss=""modal""], .swal2-close, .swal2-confirm, .swal2-cancel');
+                                    if (closeBtn) {{
+                                        closeBtn.click();
+                                    }} else {{
+                                        openModal.click();
+                                    }}
+                                    return 'modal_closed';
+                                }}
+
+                                var path = (window.location.pathname || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+                                var base = '{safeBaseRoute}';
+                                var depth = window.__khadamat_history_depth || 0;
+
+                                // B. If on nomination screen or any nominate subroute, go back to Home directly
+                                if (path === 'nominate' || path.indexOf('nominate') !== -1) {{
+                                    if (window.Blazor) {{
+                                        history.pushState(null, '', '/');
+                                        window.dispatchEvent(new Event('popstate'));
+                                    }} else {{
+                                        window.location.href = '/';
+                                    }}
+                                    return 'went_back';
+                                }}
+
+                                var isTabRoot = (path === base) || 
+                                                (base === '' && (path === '' || path === 'index.html' || path === 'client_home' || path === 'guest_home'));
+
+                                // C. If not at tab root or we have pushed internal history, navigate back
+                                if (!isTabRoot || depth > 0) {{
+                                    if (window.history.length > 1) {{
+                                        window.history.back();
+                                    }} else {{
+                                        var targetRoot = base ? ('/' + base) : '/';
+                                        if (window.Blazor) {{
+                                            history.pushState(null, '', targetRoot);
+                                            window.dispatchEvent(new Event('popstate'));
+                                        }} else {{
+                                            window.location.href = targetRoot;
+                                        }}
+                                    }}
+                                    return 'went_back';
+                                }}
+                            }} catch(e) {{}}
+                            return 'at_root';
+                        }})()";
+
+                        var jsResult = await MainWebView.EvaluateJavaScriptAsync(jsScript);
                         string res = (jsResult ?? "").Trim('\"', ' ');
-                        if (res == "at_root")
+
+                        if (res == "modal_closed" || res == "went_back")
                         {
-                            // If at root of the WebView, check Shell navigation stack
-                            if (Shell.Current.Navigation.NavigationStack.Count > 1)
+                            Console.WriteLine($"ANTIGRAVITY_LOG: Back navigation handled in WebView: {res}");
+                            return;
+                        }
+
+                        // If at root of this tab's WebView:
+                        if (res == "at_root" || string.IsNullOrEmpty(res))
+                        {
+                            // A) If native MAUI Shell navigation stack has pages, pop
+                            if (Shell.Current != null && Shell.Current.Navigation.NavigationStack.Count > 1)
                             {
                                 await Shell.Current.Navigation.PopAsync();
                                 return;
                             }
 
-                            // If on another tab than Home, return to Home Tab
-                            var currentState = Shell.Current.CurrentState;
-                            var currentRoute = currentState.Location.ToString();
-                            if (!currentRoute.Contains("Home") && !currentRoute.Contains("Dashboard") && !currentRoute.EndsWith("//"))
+                            // B) If on another tab than Home, return to Home Tab
+                            var currentState = Shell.Current?.CurrentState;
+                            var currentRoute = currentState != null ? currentState.Location.ToString() : "";
+                            bool isHomeTab = currentRoute.Contains("Home") || currentRoute.Contains("Dashboard") || currentRoute == "//";
+
+                            if (!isHomeTab)
                             {
-                                string target = (Shell.Current.BindingContext is ViewModels.ShellViewModel vm && vm.IsProviderActive) 
+                                Console.WriteLine($"ANTIGRAVITY_LOG: At root of sub-tab ('{currentRoute}'), returning to Home Tab.");
+                                string targetHome = (Shell.Current?.BindingContext is ViewModels.ShellViewModel vm && vm.IsProviderActive) 
                                     ? "//Provider_Dashboard" 
-                                    : (Shell.Current.BindingContext is ViewModels.ShellViewModel vm2 && vm2.IsAuthenticated ? "//Client_Home" : "//Guest_Home");
-                                try { await Shell.Current.GoToAsync(target); } catch { }
+                                    : (Shell.Current?.BindingContext is ViewModels.ShellViewModel vm2 && vm2.IsAuthenticated ? "//Client_Home" : "//Guest_Home");
+                                
+                                try 
+                                { 
+                                    if (Shell.Current != null)
+                                        await Shell.Current.GoToAsync(targetHome); 
+                                } 
+                                catch { }
                                 return;
                             }
 
-                            // At home root: double tap to exit
+                            // C) User is on the Home page tab at the root: require double-tap to minimize
                             var now = DateTime.Now;
                             if ((now - _lastBackPressTime).TotalSeconds < 2.5)
                             {
+                                Console.WriteLine("ANTIGRAVITY_LOG: Double back pressed on Home — minimizing app.");
 #if ANDROID
-                                Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+                                var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+                                if (activity != null)
+                                {
+                                    activity.MoveTaskToBack(true);
+                                }
+                                else
+                                {
+                                    Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+                                }
 #else
                                 Microsoft.Maui.Controls.Application.Current?.Quit();
 #endif
@@ -972,7 +1095,7 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                     }
                 });
 
-                return true; // Consumed — prevent immediate activity destruction
+                return true; // Consumed — prevents immediate unhandled minimization
             }
             catch (Exception ex)
             {
@@ -981,7 +1104,7 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
         }
 
         // 2. Try to go back in the Shell navigation stack (if we pushed any pages)
-        if (Shell.Current.Navigation.NavigationStack.Count > 1)
+        if (Shell.Current != null && Shell.Current.Navigation.NavigationStack.Count > 1)
         {
             Console.WriteLine("ANTIGRAVITY_LOG: Shell stack has items, popping page.");
             Shell.Current.Navigation.PopAsync();
@@ -989,6 +1112,11 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
         }
 
         return false;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        return HandleBackButtonInternal();
     }
 
     private async Task HandleNativeExternalLogin(string provider, string fallbackBaseUrl = "")

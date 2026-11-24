@@ -92,7 +92,7 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
             : new List<ProviderProfile>();
         var providersDict = providers.ToDictionary(p => p.Id, p => p);
         
-        var userIds = providers.Select(p => p.UserId).Distinct().ToList();
+        var userIds = providers.Where(p => !string.IsNullOrEmpty(p.UserId)).Select(p => p.UserId).Distinct().ToList();
         var userDict = userIds.Any()
             ? await _userService.GetUsersBasicInfoAsync(userIds)
             : new Dictionary<string, (string Name, string Avatar)>();
@@ -161,8 +161,12 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
 
             if (service != null && providersDict.TryGetValue(service.ProviderProfileId, out var provider))
             {
-                userDict.TryGetValue(provider.UserId, out var userInfo);
-                string actualUserName = !string.IsNullOrWhiteSpace(userInfo.Name) ? userInfo.Name : "مقدم خدمة";
+                dto.UserId = provider.UserId ?? service.UserCreated;
+                string actualUserName = "مقدم خدمة";
+                if (!string.IsNullOrEmpty(provider.UserId) && userDict.TryGetValue(provider.UserId, out var userInfo) && !string.IsNullOrWhiteSpace(userInfo.Name))
+                {
+                    actualUserName = userInfo.Name;
+                }
                 
                 dto.ProviderName = !string.IsNullOrWhiteSpace(provider.BusinessName)
                     ? provider.BusinessName

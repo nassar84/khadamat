@@ -41,17 +41,25 @@ namespace Khadamat.WebAPI.Controllers;
 [ApiController]
 [Route("v1/upload")]
 [Authorize]
+[RequestSizeLimit(45 * 1024 * 1024)]
+[RequestFormLimits(MultipartBodyLengthLimit = 45 * 1024 * 1024)]
 public class UploadController : ControllerBase
 {
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly IWebHostEnvironment _env;
 
-    public UploadController(Khadamat.Application.Interfaces.IImageStorageService imageStorage)
+    public UploadController(
+        Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        IWebHostEnvironment env)
     {
         _imageStorage = imageStorage;
+        _env = env;
     }
 
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-        { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif", ".jfif", ".bmp", ".svg", ".heic", ".heif", ".avif", ".ico"
+    };
 
     /// <summary>
     /// Allowed upload types and their corresponding folder names.
@@ -70,7 +78,7 @@ public class UploadController : ControllerBase
         { "hero",            ""                },   // hero banners (saved directly in images/)
     };
 
-    private const long MaxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
+    private const long MaxFileSizeBytes = 35 * 1024 * 1024; // 35 MB
 
     /// <summary>
     /// Upload a single image file. Returns the filename ONLY (not the full path).
@@ -102,7 +110,7 @@ public class UploadController : ControllerBase
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedExtensions.Contains(ext))
-            return BadRequest(new { success = false, message = "نوع الملف غير مدعوم. المدعوم: jpg, jpeg, png, webp, gif" });
+            return BadRequest(new { success = false, message = "نوع الملف غير مدعوم. الصيغ المدعومة: JPG, PNG, WEBP, GIF, JFIF, BMP, SVG, HEIC" });
 
         // Validate and resolve folder
         if (!AllowedTypes.TryGetValue(type, out var folder))
@@ -113,6 +121,27 @@ public class UploadController : ControllerBase
         try
         {
             var folderPath = _imageStorage.GetFolderPath(folder);
+
+            // Handle SVG separately (vector, no rasterization or ImageSharp needed)
+            if (ext.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var svgName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}.svg";
+                var svgPath = Path.Combine(folderPath, svgName);
+                await using (var outStream = new FileStream(svgPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+                {
+                    await file.CopyToAsync(outStream);
+                }
+
+                return Ok(new
+                {
+                    success  = true,
+                    filename = svgName,
+                    url      = $"/images/{folder}/{svgName}",
+                    type     = folder,
+                    sizeKb   = Math.Round(new FileInfo(svgPath).Length / 1024.0, 1),
+                    message  = "تم رفع الصورة بنجاح"
+                });
+            }
 
             var (maxWidth, maxHeight, targetQuality, maxOutputBytes) = folder switch
             {
@@ -194,8 +223,59 @@ public class UploadController : ControllerBase
     /// DELETE /v1/upload?type=services&filename=1749754465123_abc123.jpg
     /// </summary>
     /// <summary>
-    /// Upload a hero banner image (saved as images/hero_banner.png, hero_banner2.png, etc.).
-    /// POST /v1/upload/hero?slot=1  (slot = 1 or 2 or 3)
+    /// Get all active hero slider images.
+    /// GET /v1/upload/hero
+    /// </summary>
+    [HttpGet("hero")]
+    [AllowAnonymous]
+    public IActionResult GetHeroImages()
+    {
+        try
+        {
+            var folderPath = _imageStorage.GetFolderPath("");
+            var list = new List<Khadamat.Application.DTOs.HeroItemDto>();
+
+            // Check slots 1 to 10
+            for (int slot = 1; slot <= 10; slot++)
+            {
+                var patterns = slot == 1 
+                    ? new[] { "hero_banner1.webp", "hero_banner.webp", "hero_banner1.png", "hero_banner.png", "hero_banner1.jpg", "hero_banner.jpg" }
+                    : new[] { $"hero_banner{slot}.webp", $"hero_banner{slot}.png", $"hero_banner{slot}.jpg", $"hero_banner{slot}.jpeg" };
+
+                string? foundFile = null;
+                foreach (var name in patterns)
+                {
+                    var p = Path.Combine(folderPath, name);
+                    if (System.IO.File.Exists(p))
+                    {
+                        foundFile = name;
+                        break;
+                    }
+                }
+
+                if (foundFile != null)
+                {
+                    list.Add(new Khadamat.Application.DTOs.HeroItemDto
+                    {
+                        Slot = slot,
+                        Filename = foundFile,
+                        Url = $"images/{foundFile}"
+                    });
+                }
+            }
+
+            return Ok(list);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UploadController] GetHeroImages error: {ex.Message}");
+            return StatusCode(500, new { success = false, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Upload a hero banner image (saved as images/hero_banner{slot}.webp).
+    /// POST /v1/upload/hero?slot=1  (slot = 1 to 10)
     /// Returns: { success, filename, url }
     /// </summary>
     [HttpPost("hero")]
@@ -210,38 +290,174 @@ public class UploadController : ControllerBase
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedExtensions.Contains(ext))
-            return BadRequest(new { success = false, message = "نوع الملف غير مدعوم" });
+            return BadRequest(new { success = false, message = "نوع الملف غير مدعوم. الصيغ المدعومة: JPG, PNG, WEBP, GIF, JFIF, BMP" });
 
-        if (slot < 1 || slot > 5)
-            return BadRequest(new { success = false, message = "slot يجب أن يكون بين 1 و 5" });
+        if (slot < 1 || slot > 10)
+            return BadRequest(new { success = false, message = "slot يجب أن يكون بين 1 و 10" });
 
         try
         {
             var folderPath = _imageStorage.GetFolderPath("");
 
-            // Always save as hero_banner.png or hero_banner2.png etc.
-            var filename = slot == 1 ? $"hero_banner{ext}" : $"hero_banner{slot}{ext}";
-            var filePath = Path.Combine(folderPath, filename);
+            // Clean up old files for this slot first
+            var existingPatterns = slot == 1
+                ? new[] { "hero_banner1.webp", "hero_banner.webp", "hero_banner.png", "hero_banner1.png", "hero_banner.jpg", "hero_banner1.jpg" }
+                : new[] { $"hero_banner{slot}.webp", $"hero_banner{slot}.png", $"hero_banner{slot}.jpg", $"hero_banner{slot}.jpeg" };
 
-            using (var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true))
+            foreach (var p in existingPatterns)
             {
-                await file.CopyToAsync(stream);
+                var pPath = Path.Combine(folderPath, p);
+                if (System.IO.File.Exists(pPath))
+                {
+                    try { System.IO.File.Delete(pPath); } catch { }
+                }
+            }
+
+            var targetName = slot == 1 ? "hero_banner1.webp" : $"hero_banner{slot}.webp";
+            var targetPath = Path.Combine(folderPath, targetName);
+
+            using var inputStream = file.OpenReadStream();
+            using var img = await Image.LoadAsync<Rgba32>(inputStream);
+
+            // Resize if dimensions exceed 1920x1080
+            if (img.Width > 1920 || img.Height > 1080)
+            {
+                img.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(1920, 1080),
+                    Mode = ResizeMode.Max,
+                    Sampler = KnownResamplers.Lanczos3
+                }));
+            }
+
+            var webpEncoder = new WebpEncoder
+            {
+                FileFormat = WebpFileFormatType.Lossy,
+                Quality = 85,
+                TransparentColorMode = WebpTransparentColorMode.Preserve,
+                Method = WebpEncodingMethod.BestQuality
+            };
+
+            await using (var outStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await img.SaveAsync(outStream, webpEncoder);
+            }
+
+            // Also maintain legacy hero_banner.png for slot 1 so any old cache or reference is supported
+            if (slot == 1)
+            {
+                try
+                {
+                    var legacyPng = Path.Combine(folderPath, "hero_banner.png");
+                    await using var pngStream = new FileStream(legacyPng, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+                    await img.SaveAsPngAsync(pngStream);
+                }
+                catch { }
             }
 
             return Ok(new
             {
                 success = true,
-                filename = filename,
-                url = $"/images/{filename}",
+                filename = targetName,
+                url = $"/images/{targetName}",
                 slot = slot,
-                message = $"تم رفع صورة Hero #{slot} بنجاح"
+                message = $"تم رفع ومعالجة صورة Hero #{slot} بنجاح"
             });
         }
         catch (Exception ex)
         {
             Console.WriteLine($"[UploadController] Hero upload error: {ex.Message}");
-            return StatusCode(500, new { success = false, message = "حدث خطأ أثناء رفع الصورة" });
+            return StatusCode(500, new { success = false, message = "حدث خطأ أثناء معالجة وحفظ الصورة: " + ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Delete a hero banner image by slot.
+    /// DELETE /v1/upload/hero?slot=2
+    /// </summary>
+    [HttpDelete("hero")]
+    [Authorize(Policy = "RequireAdmin")]
+    public IActionResult DeleteHeroImage([FromQuery] int slot)
+    {
+        if (slot < 1 || slot > 10)
+            return BadRequest(new { success = false, message = "slot يجب أن يكون بين 1 و 10" });
+
+        try
+        {
+            var folderPath = _imageStorage.GetFolderPath("");
+            var existingPatterns = slot == 1
+                ? new[] { "hero_banner1.webp", "hero_banner.webp", "hero_banner.png", "hero_banner1.png", "hero_banner.jpg", "hero_banner1.jpg" }
+                : new[] { $"hero_banner{slot}.webp", $"hero_banner{slot}.png", $"hero_banner{slot}.jpg", $"hero_banner{slot}.jpeg" };
+
+            bool deletedAny = false;
+            foreach (var p in existingPatterns)
+            {
+                var pPath = Path.Combine(folderPath, p);
+                if (System.IO.File.Exists(pPath))
+                {
+                    try
+                    {
+                        System.IO.File.Delete(pPath);
+                        deletedAny = true;
+                    }
+                    catch { }
+                }
+            }
+
+            return Ok(new
+            {
+                success = true,
+                slot = slot,
+                message = deletedAny ? $"تم حذف صورة Hero #{slot} بنجاح" : $"لم يتم العثور على صورة لـ Hero #{slot}"
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UploadController] DeleteHeroImage error: {ex.Message}");
+            return StatusCode(500, new { success = false, message = "حدث خطأ أثناء الحذف: " + ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Upload an audio/sound file for system and notification tones.
+    /// Saved directly to wwwroot/sounds/{filename}
+    /// </summary>
+    [HttpPost("sound")]
+    [Authorize(Policy = "RequireAdmin")]
+    public async Task<IActionResult> UploadSound(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { success = false, message = "لم يتم اختيار ملف صوتي" });
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var allowedSoundExts = new[] { ".mp3", ".wav", ".ogg", ".m4a" };
+        if (!allowedSoundExts.Contains(ext))
+            return BadRequest(new { success = false, message = "صيغة الصوت غير مدعومة. الصيغ المسموحة: MP3, WAV, OGG, M4A" });
+
+        var soundsDir = Path.Combine(_env.WebRootPath, "sounds");
+        if (!Directory.Exists(soundsDir)) Directory.CreateDirectory(soundsDir);
+
+        var safeName = Path.GetFileNameWithoutExtension(file.FileName)
+            .Replace(" ", "_")
+            .Replace("-", "_");
+        safeName = System.Text.RegularExpressions.Regex.Replace(safeName, @"[^a-zA-Z0-9_]", "");
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = "sound";
+
+        var fileName = $"{safeName}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}{ext}";
+        var targetPath = Path.Combine(soundsDir, fileName);
+
+        using (var stream = new FileStream(targetPath, FileMode.Create))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        return Ok(new
+        {
+            success = true,
+            filename = fileName,
+            url = $"/sounds/{fileName}",
+            message = "تم رفع النغمة الصوتية بنجاح"
+        });
     }
 
     [HttpDelete]

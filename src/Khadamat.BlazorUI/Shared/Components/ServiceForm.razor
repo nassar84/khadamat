@@ -2,6 +2,9 @@
 @using Khadamat.Application.Features.Services.Commands
 @using Khadamat.Domain.Common
 @using System.ComponentModel.DataAnnotations
+@using System.Threading
+@implements IDisposable
+@inject Khadamat.BlazorUI.State.AppState State
 
 <div class="row g-4">
     <!-- Main Form -->
@@ -19,6 +22,56 @@
 
             <EditForm Model="@Model" OnValidSubmit="HandleSubmit">
                 <DataAnnotationsValidator />
+                
+                @if (State.IsAdmin || State.IsSuperAdmin)
+                {
+                    <div class="card border-0 bg-primary-subtle bg-opacity-10 rounded-4 p-3 mb-4 shadow-sm border-start border-primary border-4">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="d-flex align-items-center">
+                                <i class="fa-solid fa-user-shield text-primary fs-5 me-2"></i>
+                                <span class="fw-bold text-primary">خيارات الإدارة وصاحب الخدمة</span>
+                            </div>
+                            <span class="badge bg-primary text-white rounded-pill px-2 py-1 small">لوحة الإدارة</span>
+                        </div>
+                        
+                        <div class="row g-3 align-items-center">
+                            <div class="col-md-7">
+                                <label class="form-label fw-bold small text-dark mb-1">
+                                    <i class="fa-solid fa-id-card text-muted me-1"></i> مقدم الخدمة / صاحب الخدمة <span class="text-danger">*</span>
+                                </label>
+                                @if (isLoadingProviders)
+                                {
+                                    <div class="text-muted small py-2"><span class="spinner-border spinner-border-sm me-1"></span> جاري تحميل مقدمي الخدمة...</div>
+                                }
+                                else
+                                {
+                                    <select class="form-select rounded-3 border-0 bg-white shadow-sm" @bind="Model.ProviderProfileId" disabled="@ReadOnly">
+                                        <option value="">-- ربط تلقائي برقم الهاتف (إنشاء حساب جديد إذا لم يكن مسجلاً) --</option>
+                                        @foreach (var provider in availableProviders)
+                                        {
+                                            <option value="@provider.Id">@provider.DisplayName</option>
+                                        }
+                                    </select>
+                                }
+                                <div class="form-text x-small text-muted mt-1">
+                                    الافتراضي هو <strong>الربط التلقائي برقم هاتف الخدمة</strong> وإنشاء حساب للمزود، أو يمكنك تحديد مزود مسجل يدوياً.
+                                </div>
+                            </div>
+
+                            <div class="col-md-5">
+                                <div class="form-check form-switch mt-md-4 pt-1">
+                                    <input class="form-check-input" type="checkbox" id="autoApproveSwitch" @bind="Model.AutoApprove" disabled="@ReadOnly" />
+                                    <label class="form-check-label fw-bold small text-dark" for="autoApproveSwitch">
+                                        <i class="fa-solid fa-circle-check text-success me-1"></i> نشر فوري للخدمة
+                                    </label>
+                                    <div class="form-text x-small text-muted">
+                                        عند التفعيل، يتم اعتماد ونشر الخدمة فوراً وتخطي قائمة الموافقات المعلقة.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
                 
                 <div class="mb-4">
                     <label class="form-label fw-bold">اسم الخدمة <span class="text-danger">*</span></label>
@@ -160,14 +213,109 @@
                 <h6 class="fw-bold mb-3"><i class="fa-solid fa-address-book text-primary me-2"></i> معلومات التواصل</h6>
                 
                 <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">رقم الهاتف 1</label>
-                        <InputText class="form-control rounded-3 border-0 bg-light text-start" dir="ltr" lang="en" inputmode="tel" type="tel" @bind-Value="Model.Phone1" placeholder="010XXXXXXXX" disabled="@ReadOnly" />
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">رقم الهاتف 1 <span class="text-danger">*</span></label>
+                        <input class="form-control rounded-3 border-0 bg-light text-start" dir="ltr" lang="en" inputmode="tel" type="tel" value="@Model.Phone1" @oninput="OnPhone1Input" placeholder="010XXXXXXXX" disabled="@ReadOnly" />
+                        
+                        @if (isCheckingPhone)
+                        {
+                            <div class="small text-muted mt-1.5 d-flex align-items-center gap-1.5">
+                                <span class="spinner-border spinner-border-sm text-primary" style="width: 12px; height: 12px;"></span>
+                                <span class="x-small">جاري فحص الرقم في قاعدة البيانات...</span>
+                            </div>
+                        }
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">رقم واتساب</label>
-                        <InputText class="form-control rounded-3 border-0 bg-light text-start" dir="ltr" lang="en" inputmode="tel" type="tel" @bind-Value="Model.WhatsApp" placeholder="2010XXXXXXXX" disabled="@ReadOnly" />
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">رقم هاتف إضافي (اختياري)</label>
+                        <input class="form-control rounded-3 border-0 bg-light text-start" dir="ltr" lang="en" inputmode="tel" type="tel" value="@Model.Phone2" @oninput="OnPhone2Input" placeholder="010XXXXXXXX" disabled="@ReadOnly" />
+                        <div class="form-text xx-small text-muted">رقم هاتف ثانٍ للتواصل مع العملاء</div>
                     </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">رقم واتساب <span class="badge bg-success bg-opacity-10 text-success fw-normal px-1.5" style="font-size:0.72rem;">دولي تلقائي</span></label>
+                        <input class="form-control rounded-3 border-0 bg-light text-start" dir="ltr" lang="en" inputmode="tel" type="tel" value="@Model.WhatsApp" @oninput="OnWhatsAppInput" placeholder="2010XXXXXXXX" disabled="@ReadOnly" />
+                        <div class="form-text xx-small text-muted"><i class="fa-brands fa-whatsapp text-success me-1"></i>يُملأ تلقائياً بالصيغة الدولية لمحادثات واتساب</div>
+                    </div>
+
+                    @if (existingPhoneServices.Any())
+                    {
+                        <div class="col-12">
+                            <div class="alert alert-warning border border-warning border-opacity-50 rounded-4 p-3 mb-0 shadow-sm animate-fade-in" role="alert">
+                                <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-warning border-opacity-25">
+                                    <div class="d-flex align-items-center gap-2 fw-bold text-dark">
+                                        <i class="fa-solid fa-triangle-exclamation text-warning fs-5"></i>
+                                        <span>تنبيه: هذا الرقم مسجل بالفعل في المنصة ومرتبط بـ (@existingPhoneServices.Count) خدمة سابقة!</span>
+                                    </div>
+                                    <span class="badge bg-warning text-dark rounded-pill px-2.5 py-1 small fw-bold">رقم مكرر</span>
+                                </div>
+                                <p class="small text-muted mb-2.5">
+                                    رقم الهاتف <strong>(@Model.Phone1)</strong> مسجل مسبقاً ومرتبط بالخدمات التالية:
+                                </p>
+                                <div class="d-flex flex-column gap-2">
+                                    @foreach (var svc in existingPhoneServices)
+                                    {
+                                        <div class="bg-white p-3 rounded-3 border d-flex align-items-center justify-content-between flex-wrap gap-2 shadow-2xs">
+                                            <div class="d-flex align-items-center gap-2.5">
+                                                <div class="rounded-3 bg-light border p-1 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px;">
+                                                    @if (!string.IsNullOrEmpty(svc.ImageUrl))
+                                                    {
+                                                        <img src="@Api.GetAbsoluteUrl(svc.ImageUrl)" class="w-100 h-100 object-fit-cover rounded-2" alt="@svc.Title" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <i class="fa-solid fa-briefcase text-primary fs-5"></i>
+                                                    }
+                                                </div>
+                                                <div>
+                                                    <div class="fw-bold text-dark mb-0.5">
+                                                        <span>@svc.Title</span>
+                                                        <span class="badge rounded-pill ms-1.5 @(svc.IsApproved ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis")" style="font-size: 0.72rem;">
+                                                            @(svc.IsApproved ? "معتمدة ونشطة ✓" : "قيد المراجعة ⏳")
+                                                        </span>
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap text-muted small" style="font-size: 0.8rem;">
+                                                        @if (!string.IsNullOrEmpty(svc.CategoryName) || !string.IsNullOrEmpty(svc.SubCategoryName))
+                                                        {
+                                                            <span>
+                                                                <i class="fa-solid fa-layer-group text-primary me-1"></i>
+                                                                @svc.CategoryName @(!string.IsNullOrEmpty(svc.SubCategoryName) ? $" › {svc.SubCategoryName}" : "")
+                                                            </span>
+                                                        }
+                                                        @if (!string.IsNullOrEmpty(svc.CityName))
+                                                        {
+                                                            <span>•</span>
+                                                            <span>
+                                                                <i class="fa-solid fa-location-dot text-danger me-1"></i>
+                                                                @svc.CityName @(!string.IsNullOrEmpty(svc.GovernorateName) ? $" ({svc.GovernorateName})" : "")
+                                                            </span>
+                                                        }
+                                                        @if (!string.IsNullOrEmpty(svc.ProviderName))
+                                                        {
+                                                            <span>•</span>
+                                                            <span>
+                                                                <i class="fa-solid fa-user-tie text-secondary me-1"></i>
+                                                                صاحب الخدمة: <strong>@svc.ProviderName</strong>
+                                                            </span>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <a href="/service/details/@svc.Id" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 small fw-bold d-inline-flex align-items-center gap-1" title="فتح صفحة الخدمة في نافذة جديدة">
+                                                    <span>معاينة الخدمة</span>
+                                                    <i class="fa-solid fa-arrow-up-right-from-square small"></i>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="form-text x-small text-muted mt-2 d-flex align-items-center gap-1">
+                                    <i class="fa-solid fa-circle-info text-primary"></i>
+                                    <span>يمكنك إكمال إضافة الخدمة إن كانت تابعة لنفس مزود الخدمة كخدمة فرعية أو إضافية، أو تعديل الرقم إن كان قد كُتب بالخطأ.</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
                     <div class="col-md-6">
                         <label class="form-label fw-bold small">رابط فيسبوك</label>
                         <InputText class="form-control rounded-3 border-0 bg-light" @bind-Value="Model.Facebook" placeholder="https://facebook.com/..." disabled="@ReadOnly" />
@@ -223,7 +371,7 @@
                         var isMain = i == 0;
                         <div class="d-flex align-items-center justify-content-between p-2 bg-light rounded-3 border">
                             <div class="d-flex align-items-center gap-2 overflow-hidden">
-                                <img src="@Api.GetAbsoluteUrl(imgUrl)" class="rounded-2 shadow-2xs flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover;" onerror="this.onerror=null;this.src='/images/logo.png';" />
+                                <img src="@Api.GetAbsoluteUrl(ImagePathResolver.Service(imgUrl))" class="rounded-2 shadow-2xs flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover;" onerror="this.onerror=null;this.src='/images/logo.png';" />
                                 <div>
                                     @if (isMain)
                                     {
@@ -362,6 +510,8 @@
          
          private string? _phone1;
          public string? Phone1 { get => _phone1; set => _phone1 = PhoneNumberHelper.NormalizeDigits(value); }
+         private string? _phone2;
+         public string? Phone2 { get => _phone2; set => _phone2 = PhoneNumberHelper.NormalizeDigits(value); }
          private string? _whatsApp;
          public string? WhatsApp { get => _whatsApp; set => _whatsApp = PhoneNumberHelper.NormalizeDigits(value); }
          public string? Facebook { get; set; }
@@ -372,6 +522,42 @@
          
          public string? YouTubeUrl { get; set; }
          public List<string> Images { get; set; } = new();
+
+         public int? ProviderProfileId { get; set; }
+         public bool AutoApprove { get; set; } = true;
+    }
+
+    private List<ProviderLookupDto> availableProviders = new();
+    private bool isLoadingProviders = false;
+
+    private async Task LoadProvidersAsync()
+    {
+        if (State.IsAdmin || State.IsSuperAdmin)
+        {
+            isLoadingProviders = true;
+            try
+            {
+                availableProviders = await Api.GetProvidersLookupAsync();
+                if (Id != 0 && (!Model.ProviderProfileId.HasValue || Model.ProviderProfileId.Value == 0))
+                {
+                    var defaultProvider = availableProviders.FirstOrDefault(p => p.BusinessName.Contains("إدارة خدماوي"))
+                                          ?? availableProviders.FirstOrDefault(p => p.UserId == State.UserId)
+                                          ?? availableProviders.FirstOrDefault();
+                    if (defaultProvider != null)
+                    {
+                        Model.ProviderProfileId = defaultProvider.Id;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ServiceForm] Failed to load providers: {ex.Message}");
+            }
+            finally
+            {
+                isLoadingProviders = false;
+            }
+        }
     }
 
     private List<SpecializationDto> specializations = new();
@@ -442,11 +628,93 @@
         Model.SpecializationId = matched?.Id;
     }
 
+    private bool isWhatsAppManuallyEdited = false;
+    private List<ServicePhoneLookupDto> existingPhoneServices = new();
+    private bool isCheckingPhone = false;
+    private CancellationTokenSource? _phoneCheckCts;
+
+    private async Task OnPhone1Input(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? string.Empty;
+        Model.Phone1 = raw;
+        if (!isWhatsAppManuallyEdited)
+        {
+            Model.WhatsApp = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeForWhatsApp(raw);
+        }
+        await TriggerPhoneDuplicateCheckAsync(raw);
+    }
+
+    private void OnPhone2Input(ChangeEventArgs e)
+    {
+        Model.Phone2 = e.Value?.ToString();
+    }
+
+    private async Task TriggerPhoneDuplicateCheckAsync(string? phone)
+    {
+        _phoneCheckCts?.Cancel();
+        _phoneCheckCts?.Dispose();
+        _phoneCheckCts = new CancellationTokenSource();
+        var token = _phoneCheckCts.Token;
+
+        var clean = PhoneNumberHelper.NormalizeDigits(phone);
+        if (string.IsNullOrWhiteSpace(clean) || clean.Length < 7)
+        {
+            existingPhoneServices.Clear();
+            isCheckingPhone = false;
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            isCheckingPhone = true;
+            StateHasChanged();
+
+            await Task.Delay(400, token); // Debounce typing
+
+            var results = await Api.CheckServicePhoneAsync(clean, Id > 0 ? Id : null);
+            if (!token.IsCancellationRequested)
+            {
+                existingPhoneServices = results ?? new List<ServicePhoneLookupDto>();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            // Ignore debounce cancellation
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ServiceForm] Phone check error: {ex.Message}");
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                isCheckingPhone = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _phoneCheckCts?.Cancel();
+        _phoneCheckCts?.Dispose();
+    }
+
+    private void OnWhatsAppInput(ChangeEventArgs e)
+    {
+        Model.WhatsApp = e.Value?.ToString();
+        isWhatsAppManuallyEdited = !string.IsNullOrWhiteSpace(Model.WhatsApp);
+    }
+
     private void ClearSpecialization()
     {
         Model.Specialization = null;
         Model.SpecializationId = null;
     }
+
+    private string? _lastCheckedPhone;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -463,6 +731,12 @@
                  selectedMainCategoryId = cat.MainCategoryId;
                  filteredCategories = await Api.GetCategoriesByMainIdAsync(selectedMainCategoryId);
              }
+        }
+
+        if (!string.IsNullOrWhiteSpace(Model.Phone1) && Model.Phone1 != _lastCheckedPhone)
+        {
+            _lastCheckedPhone = Model.Phone1;
+            await TriggerPhoneDuplicateCheckAsync(Model.Phone1);
         }
     }
 
@@ -499,6 +773,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadProvidersAsync();
         try
         {
             var settings = await Api.GetSettingsAsync();
@@ -549,11 +824,21 @@
     private async Task HandleSubmit()
     {
         Model.Phone1 = PhoneNumberHelper.NormalizeDigits(Model.Phone1);
+        Model.Phone2 = PhoneNumberHelper.NormalizeDigits(Model.Phone2);
         Model.WhatsApp = PhoneNumberHelper.NormalizeDigits(Model.WhatsApp);
-        if (Model.CategoryId == null && Model.SubCategoryId == null) 
+        
+        if (string.IsNullOrWhiteSpace(Model.Description))
         {
-             // Custom validation if needed
+            Model.Description = !string.IsNullOrWhiteSpace(Model.Title) 
+                ? $"خدمة {Model.Title.Trim()} متوفرة بأعلى جودة واحترافية." 
+                : "خدمة متوفرة للطلب والاستفسار.";
         }
+
+        if (string.IsNullOrWhiteSpace(Model.Address))
+        {
+            Model.Address = !string.IsNullOrWhiteSpace(Model.Location) ? Model.Location.Trim() : "المدينة";
+        }
+
         await OnSave.InvokeAsync(Model);
     }
     

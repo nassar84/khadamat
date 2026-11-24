@@ -2,459 +2,211 @@
 @using Khadamat.BlazorUI.State
 @inject AppState State
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 
-<header class="mobile-header-premium">
-    <div class="header-glass-content">
+<header class="mobile-header-royal">
+    <div class="mobile-header-top-bar">
+        <!-- Right Side (RTL): Hamburger menu -->
+        <button class="mobile-header-btn menu-toggle" @onclick="ToggleSidebar" aria-label="القائمة الرئيسية" title="القائمة">
+            <i class="fa-solid fa-bars"></i>
+        </button>
 
-        <!-- Right Side (RTL): Hamburger menu FIRST, then Logo -->
-        <div class="header-right">
-            <!-- زر القائمة الجانبية فقط
-                 (تمت إزالة صورة المستخدم من الشريط العلوى - تظهر فقط على الشريط السفلى) -->
-            <button class="menu-toggle-btn-glass" @onclick="ToggleSidebar">
-                <i class="fa-solid fa-bars-staggered"></i>
-            </button>
-
-            <!-- Logo immediately after hamburger -->
-            <div class="header-logo-area" @onclick='() => NavigateTo("/")'>
-                <div class="logo-wrapper-mobile">
-                    @if (!string.IsNullOrEmpty(State.AppLogo))
-                    {
-                        <img src="@State.GetAbsoluteUrl(State.AppLogo)" class="logo-img-mobile" alt="Logo" style="height: 30px; width: auto; object-fit: contain; flex-shrink:0;" />
-                    }
-                    else
-                    {
-                        <img src="/images/logo.png" class="logo-img-mobile" alt="Logo" style="height: 30px; width: auto; object-fit: contain; flex-shrink:0;" />
-                    }
-                    <span class="logo-text-premium">@(string.IsNullOrEmpty(State.AppNameAr) ? State.AppName : State.AppNameAr)</span>
-                </div>
+        <!-- Center: Logo + Name -->
+        <div class="mobile-header-brand" @onclick='() => NavigateTo("/")' role="button" tabindex="0">
+            <img src="@State.LogoUrl" class="brand-logo-img" alt="خدماوي" onerror="this.onerror=null;this.src='/logo.png';" />
+            <div class="d-flex flex-column align-items-start justify-content-center text-white" style="line-height: 1.1;">
+                <span class="brand-name-text">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "خدماوي" : State.AppName) : State.AppNameAr)</span>
+                <span class="fw-bold text-warning" style="font-size: 0.65rem; letter-spacing: 0.5px; opacity: 0.95;">سرس الليان</span>
             </div>
         </div>
 
-        <!-- Left Side (RTL): Theme, Messages, Notifications -->
-        <div class="header-left" dir="rtl">
-
-            <!-- Theme Toggle -->
-            <div id="mobileThemeToggle" class="icon-btn-minimal theme-switcher-mobile" @onclick="ToggleThemeMenu" title="تغيير الثيم">
-                <i class="fa-solid fa-palette text-secondary"></i>
-                @if (isThemeMenuOpen)
+        <!-- Left Side (RTL): Notification Bell ONLY with Red Badge -->
+        <div class="mobile-header-left">
+            <div class="mobile-header-btn notification-btn position-relative" @onclick='() => NavigateTo("/notifications")' title="الإشعارات" role="button">
+                <i class="fa-solid fa-bell"></i>
+                @if (State.NotificationCount > 0)
                 {
-                    <div class="theme-popover-mobile animate-up" @onclick:stopPropagation="true" dir="rtl">
-                        <div class="theme-grid-mobile">
-                            <div class="theme-dot-mobile default @(State.CurrentTheme == "default" ? "active" : "")" @onclick='() => HandleSetTheme("default")' title="أزرق ملكي (الافتراضي)"></div>
-                            <div class="theme-dot-mobile sunset @(State.CurrentTheme == "sunset" ? "active" : "")" @onclick='() => HandleSetTheme("sunset")'></div>
-                            <div class="theme-dot-mobile ocean @(State.CurrentTheme == "ocean" ? "active" : "")" @onclick='() => HandleSetTheme("ocean")'></div>
-                            <div class="theme-dot-mobile forest @(State.CurrentTheme == "forest" ? "active" : "")" @onclick='() => HandleSetTheme("forest")'></div>
-                            <div class="theme-dot-mobile lavender @(State.CurrentTheme == "lavender" ? "active" : "")" @onclick='() => HandleSetTheme("lavender")'></div>
-                            <div class="theme-dot-mobile royal @(State.CurrentTheme == "royal" ? "active" : "")" @onclick='() => HandleSetTheme("royal")'></div>
-                        </div>
-                    </div>
+                    <span class="notification-badge-red">@(State.NotificationCount > 99 ? "+99" : State.NotificationCount.ToString())</span>
                 }
             </div>
-
-            <!-- Messages -->
-            <div class="icon-btn-minimal" @onclick='() => NavigateTo("/user/messages")' title="الرسائل">
-                <i class="fa-solid fa-message text-primary"></i>
-                @if (State.HasUnreadMessages)
-                {
-                    <span class="badge-dot danger"></span>
-                }
-            </div>
-
-            <AuthorizeView>
-                <Authorized>
-                    <!-- Notifications -->
-                    <div class="icon-btn-minimal position-relative" @onclick='() => NavigateTo("/notifications")' title="الإشعارات" style="cursor: pointer;">
-                        <i class="fa-regular fa-bell"></i>
-                        @if (State.HasUnreadNotifications)
-                        {
-                            <span class="notification-badge bg-danger text-white rounded-pill d-flex align-items-center justify-content-center" style="position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; font-size: 0.6rem; font-weight: bold; padding: 0 3px;">@(State.NotificationCount > 99 ? "+99" : (State.NotificationCount > 0 ? State.NotificationCount.ToString() : ""))</span>
-                        }
-                    </div>
-                </Authorized>
-            </AuthorizeView>
         </div>
+    </div>
+
+    <!-- Downward Curved Arc (مقوس لأسفل يتدلى بنعومة تامة كالصورة المرجعية) -->
+    <div class="header-downward-arc-wrap">
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" class="downward-arc-svg" aria-hidden="true">
+            <path d="M0,0 Q500,60 1000,0 L1000,0 L0,0 Z" fill="#1e40af" />
+        </svg>
     </div>
 </header>
 
-<div class="mobile-search-bar px-3 pb-2" @onclick="GoToSearch">
-    <div class="search-tap-btn">
-        <div class="search-tap-inner">
-            <div class="search-tap-icon-wrap">
+@if (IsHomePage)
+{
+    <!-- Search Bar Pill (Directly beneath the curved header) -->
+    <div class="mobile-search-pill-wrapper" @onclick="GoToSearch">
+        <div class="mobile-search-pill">
+            <span class="search-placeholder-text">ما الخدمة التي تبحث عنها؟</span>
+            <div class="search-icon-circle">
                 <i class="fa-solid fa-magnifying-glass"></i>
-            </div>
-            <span class="search-tap-placeholder">ابحث عن خدمة، تاجر، أو صناع...</span>
-            <div class="search-tap-filter">
-                <i class="fa-solid fa-sliders"></i>
             </div>
         </div>
     </div>
-</div>
-@* <CategoryMarquee /> *@
-
+}
 
 <style>
-    .mobile-header-premium {
+    .mobile-header-royal {
         position: sticky;
         top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
         z-index: 1000;
-        padding: 8px 12px;
-        background: transparent;
+        background: linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%);
+        padding: 12px 18px 0 18px;
+        direction: rtl;
+        box-sizing: border-box;
+        box-shadow: 0 4px 20px rgba(30, 64, 175, 0.22);
     }
 
-    .header-glass-content {
-        background: rgba(255, 255, 255, 0.7);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        border-radius: 20px;
-        height: 56px;
+    .mobile-header-top-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 10px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-        direction: rtl;
-        overflow: visible;
-    }
-
-    /* Right group: hamburger + logo side by side */
-    .header-right {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 1;
-        min-width: 0;
-        flex: 1;
-    }
-
-    /* Logo area sits right after hamburger */
-    .header-logo-area {
-        display: flex;
-        align-items: center;
-        cursor: pointer;
-        min-width: 0;
-        overflow: hidden;
-    }
-
-    .logo-wrapper-mobile {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-width: 0;
-        overflow: hidden;
-    }
-
-    /* Left group: action icons */
-    .header-left {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        flex-shrink: 0;
-    }
-
-    .menu-toggle-btn-glass {
-        background: rgba(var(--theme-primary-rgb), 0.1);
-        border: none;
-        color: var(--theme-primary);
-        width: 38px;
-        height: 38px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.15rem;
-        transition: all 0.2s;
-        flex-shrink: 0;
-    }
-
-    .logo-icon-glow {
-        color: var(--theme-primary);
-        font-size: 1.3rem;
-        filter: drop-shadow(0 0 10px var(--theme-glow));
-        animation: pulse-glow 2s infinite;
-    }
-
-    .logo-text-premium {
-        font-weight: 900;
-        font-size: 1.05rem;
-        background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        letter-spacing: -0.5px;
-        position: relative;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        max-width: 90px;
-    }
-
-    /* Responsive: very small screens */
-    @@media (max-width: 360px) {
-        .logo-text-premium {
-            font-size: 0.9rem;
-            max-width: 70px;
-        }
-        .icon-btn-minimal {
-            width: 32px;
-            height: 32px;
-            font-size: 0.95rem;
-        }
-    }
-
-    .logo-text-premium::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 50%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-        animation: shimmer 3s infinite;
-    }
-
-    @@keyframes shimmer {
-        0% { left: -100%; }
-        100% { left: 200%; }
-    }
-
-    .user-profile-header-premium {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        background: rgba(255, 255, 255, 0.5);
-        padding: 4px 4px 4px 12px;
-        border-radius: 50px;
-        border: 1px solid rgba(0, 0, 0, 0.03);
-        flex-shrink: 0;
-    }
-
-    [dir="rtl"] .user-profile-header-premium {
-        padding: 4px 12px 4px 4px;
-    }
-
-    .user-name-header {
-        font-size: 0.8rem;
-        font-weight: 800;
-        color: var(--text-body);
-        max-width: 80px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .avatar-header-wrapper {
-        position: relative;
-    }
-
-    .user-header-avatar-premium {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid white;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-    }
-
-    .online-dot-small {
-        position: absolute;
-        bottom: 1px;
-        right: 1px;
-        width: 8px;
-        height: 8px;
-        background: #22c55e;
-        border-radius: 50%;
-        border: 1.5px solid white;
-    }
-
-    .icon-btn-minimal {
-        width: 36px;
-        height: 36px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text-muted);
-        font-size: 1rem;
-        position: relative;
-        cursor: pointer;
-        transition: transform 0.2s, background 0.2s;
-        border-radius: 12px;
-        flex-shrink: 0;
-    }
-
-    .icon-btn-minimal:hover {
-        background: rgba(0,0,0,0.05);
-        transform: scale(1.05);
-    }
-
-    .icon-btn-minimal:active {
-        transform: scale(0.95);
-    }
-
-    .marketplace-mobile-premium {
-        color: #f43f5e !important;
-        background: rgba(244, 63, 94, 0.1);
-        border-radius: 10px;
-    }
-
-    .icon-pulse {
-        animation: pulse-icon 2s infinite;
-    }
-
-    @@keyframes pulse-icon {
-        0% { transform: scale(1); }
-        50% { transform: scale(1.2); }
-        100% { transform: scale(1); }
-    }
-
-    .btn-login-minimal {
-        background: var(--theme-primary);
-        color: white;
-        border: none;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.9rem;
-        box-shadow: 0 4px 12px var(--theme-glow);
-    }
-
-    .badge-dot {
-        position: absolute;
-        top: 8px;
-        right: 8px;
-        width: 8px;
-        height: 8px;
-        background: #ef4444;
-        border-radius: 50%;
-        border: 2px solid white;
-    }
-    .badge-dot.danger { background: #f43f5e; box-shadow: 0 0 5px rgba(244, 63, 94, 0.5); }
-
-    .mobile-search-bar {
-        background: transparent;
-        margin-top: -5px;
-        cursor: pointer;
-    }
-
-    /* ── New tap-to-search button ── */
-    .search-tap-btn {
         width: 100%;
-        padding: 0 5px;
+        min-height: 44px;
+        padding-bottom: 6px;
     }
 
-    .search-tap-inner {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1.5px solid rgba(99, 102, 241, 0.25);
-        border-radius: 18px;
-        padding: 11px 14px;
-        box-shadow: 0 4px 18px rgba(99, 102, 241, 0.1), 0 1px 4px rgba(0,0,0,0.04);
-        transition: all 0.2s ease;
-        direction: rtl;
-    }
-
-    .search-tap-inner:active {
-        transform: scale(0.98);
-        box-shadow: 0 2px 10px rgba(99, 102, 241, 0.15);
-        background: rgba(245, 243, 255, 0.98);
-    }
-
-    .search-tap-icon-wrap {
-        width: 34px;
-        height: 34px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, var(--theme-primary, #6366f1), var(--theme-secondary, #a855f7));
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-size: 0.9rem;
-        flex-shrink: 0;
-        box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
-    }
-
-    .search-tap-placeholder {
-        flex: 1;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #94a3b8;
-        text-align: right;
-        user-select: none;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .search-tap-filter {
-        width: 30px;
-        height: 30px;
-        border-radius: 10px;
-        background: rgba(99, 102, 241, 0.08);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--theme-primary, #6366f1);
-        font-size: 0.85rem;
-        flex-shrink: 0;
-    }
-    .theme-switcher-mobile {
-        position: relative;
-    }
-
-    .theme-popover-mobile {
-        position: absolute;
-        top: 110%;
-        right: 0;
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(10px);
-        padding: 12px;
-        border-radius: 18px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-        z-index: 1001;
-        border: 1px solid rgba(0, 0, 0, 0.05);
-        min-width: 150px;
-    }
-
-    .theme-grid-mobile {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-    }
-
-    .theme-dot-mobile {
-        width: 32px;
-        height: 32px;
+    .mobile-header-btn {
+        background: transparent;
+        border: none;
+        color: #ffffff;
+        font-size: 1.4rem;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: 2px solid white;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
-        transition: transform 0.2s;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+        flex-shrink: 0;
+        padding: 0;
+        text-decoration: none;
+    }
+    .mobile-header-btn:active {
+        transform: scale(0.92);
+        background: rgba(255, 255, 255, 0.15);
     }
 
-    .theme-dot-mobile:active { transform: scale(0.9); }
-    .theme-dot-mobile.active { border-color: var(--theme-primary); transform: scale(1.1); }
+    .mobile-header-brand {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+    }
+    .brand-logo-img {
+        height: 38px;
+        width: 38px;
+        object-fit: contain;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+    }
+    .brand-name-text {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -0.5px;
+        font-family: inherit;
+    }
 
-    .theme-dot-mobile.default { background: linear-gradient(135deg, #2563eb, #0ea5e9); }
-    .theme-dot-mobile.sunset { background: linear-gradient(135deg, #ff4e50, #f9d423); }
-    .theme-dot-mobile.ocean { background: linear-gradient(135deg, #00c6ff, #0072ff); }
-    .theme-dot-mobile.forest { background: linear-gradient(135deg, #00f260, #0575e6); }
-    .theme-dot-mobile.lavender { background: linear-gradient(135deg, #bf5af2, #5e5ce6); }
-    .theme-dot-mobile.royal { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .mobile-header-left {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
 
-    .animate-up { animation: slideUp 0.3s ease-out; }
-    @@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .notification-badge-red {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 0.65rem;
+        font-weight: 800;
+        min-width: 18px;
+        height: 18px;
+        line-height: 18px;
+        border-radius: 9999px;
+        text-align: center;
+        padding: 0 4px;
+        border: 2px solid #1e40af;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    /* ── Downward Curved Arc (قوس هابط لأسفل) ── */
+    .header-downward-arc-wrap {
+        position: relative;
+        left: -18px;
+        right: -18px;
+        width: calc(100% + 36px);
+        height: 24px;
+        margin-bottom: -24px;
+        pointer-events: none;
+    }
+    .downward-arc-svg {
+        display: block;
+        width: 100%;
+        height: 24px;
+    }
+
+    /* ── Pill Search Bar Directly Under Curved Header ── */
+    .mobile-search-pill-wrapper {
+        padding: 30px 16px 8px 16px;
+        cursor: pointer;
+        background: transparent;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .mobile-search-pill {
+        background: #ffffff;
+        border-radius: 9999px;
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px 0 20px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+        border: 1.5px solid #e2e8f0;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        direction: rtl;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .mobile-search-pill:active {
+        transform: scale(0.985);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .search-placeholder-text {
+        font-size: 0.95rem;
+        font-weight: 500;
+        color: #64748b;
+        user-select: none;
+    }
+
+    .search-icon-circle {
+        color: var(--theme-primary, #1e40af);
+        font-size: 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
 </style>
 
 @code {
-    private bool isThemeMenuOpen;
     private bool _disposed = false;
 
     protected override void OnInitialized()
@@ -470,18 +222,20 @@
         catch (InvalidOperationException) { }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await SetupClickOutsideHandler();
-        }
-    }
-
     public void Dispose()
     {
         _disposed = true;
         State.OnChange -= OnStateChange;
+    }
+
+    private bool IsHomePage
+    {
+        get
+        {
+            var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
+            var pathOnly = relativePath.Split('?')[0];
+            return string.IsNullOrEmpty(pathOnly) || pathOnly == "/" || pathOnly == "home";
+        }
     }
 
     private void GoToSearch()
@@ -491,7 +245,6 @@
 
     private void NavigateTo(string path)
     {
-        // Preserve nativeapp/mobileapp params when in mobile app
         if (State.IsNativeApp || State.IsMobileApp)
         {
             var separator = path.Contains('?') ? "&" : "?";
@@ -504,47 +257,9 @@
         }
     }
 
-    private async Task SetupClickOutsideHandler()
-    {
-        await JS.InvokeVoidAsync("eval", @"
-            if (!window.mobileHeaderClickHandlerAdded) {
-                window.mobileHeaderClickHandlerAdded = true;
-                document.addEventListener('click', function(event) {
-                    const themeToggle = document.getElementById('mobileThemeToggle');
-                    
-                    if (themeToggle && !themeToggle.contains(event.target)) {
-                        const themeMenu = themeToggle.querySelector('.theme-popover-mobile');
-                        if (themeMenu) {
-                            themeMenu.remove();
-                        }
-                    }
-                });
-            }
-        ");
-    }
-
     private void ToggleSidebar()
     {
         State.IsSidebarOpen = !State.IsSidebarOpen;
         State.TriggerStateChanged();
-    }
-
-    private void ToggleThemeMenu()
-    {
-        isThemeMenuOpen = !isThemeMenuOpen;
-    }
-
-    private async Task HandleSetTheme(string theme)
-    {
-        State.SetTheme(theme);
-        try 
-        {
-            await JS.InvokeVoidAsync("setBodyTheme", theme);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error setting theme in MobileHeader: {ex.Message}");
-        }
-        isThemeMenuOpen = false;
     }
 }

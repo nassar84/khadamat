@@ -19,7 +19,13 @@ public class UserService : IUserService
 
     public async Task<Dictionary<string, (string Name, string Avatar)>> GetUsersBasicInfoAsync(IEnumerable<string> userIds)
     {
-        var distinctIds = userIds.Distinct().ToList();
+        if (userIds == null)
+            return new Dictionary<string, (string Name, string Avatar)>();
+
+        var distinctIds = userIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        if (!distinctIds.Any())
+            return new Dictionary<string, (string Name, string Avatar)>();
+
         var users = await _userManager.Users
             .Where(u => distinctIds.Contains(u.Id))
             .Select(u => new { u.Id, u.FullName, u.UserName, u.ProfileImageUrl })

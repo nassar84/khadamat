@@ -1,0 +1,71 @@
+@using Khadamat.BlazorUI.Services
+@using Khadamat.BlazorUI.State
+@inject NavigationManager Navigation
+@inject AppState AppState
+
+<div class="empty-category-card text-center py-5 px-3 px-md-4 my-4 bg-white rounded-4 shadow-sm border animate-fade-in" style="max-width: 680px; margin-left: auto; margin-right: auto; border: 1.5px dashed rgba(30, 64, 175, 0.2) !important;">
+    <div class="empty-badge-icon mb-3 mx-auto" style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, rgba(30, 64, 175, 0.08) 0%, rgba(249, 115, 22, 0.15) 100%); display: flex; align-items: center; justify-content: center; font-size: 2.4rem; box-shadow: 0 6px 20px rgba(249, 115, 22, 0.18);">
+        🛠️✨
+    </div>
+
+    <div class="d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill mb-2 shadow-sm" style="background: rgba(30, 64, 175, 0.08); color: var(--theme-primary, #1e40af); font-size: 0.82rem; font-weight: 700;">
+        <i class="fa-solid fa-sparkles text-warning"></i>
+        <span>فرصة مميزة بانتظارك!</span>
+    </div>
+
+    <h4 class="fw-bold text-dark mb-2" style="font-size: 1.35rem;">
+        يا هلا بيك! الساحة هنا لسه فاضية ومستنية بطلها! 🌟
+    </h4>
+
+    <p class="text-muted mb-3 fs-6 px-md-3" style="line-height: 1.7;">
+        لا توجد خدمات مسجلة في قسم <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1 rounded-pill fw-bold" style="font-size: 0.95rem;">@(string.IsNullOrWhiteSpace(CategoryName) ? "هذا المجال" : CategoryName)</span> حتى الآن..
+        <br />
+        لو دي مهنتك وشطارتك، كن أنت أول من يلمع هنا ويعرض خدماته لكل أهالي المنطقة ويزوّد دخله! 💼
+        <br />
+        أو لو تعرف أي شخص متميز بيقدم خدمة في هذا المجال، رشّحه لينا دلوقتي واكسب ثواب زيادة رزقه! 🤝✨
+    </p>
+
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 pt-2">
+        <button type="button" class="btn btn-primary rounded-pill px-4 py-2.5 fw-bold shadow-sm d-inline-flex align-items-center gap-2" @onclick="HandleBecomeProvider">
+            <i class="fa-solid fa-briefcase"></i>
+            <span>كن أول معلن واعرض خدماتك</span>
+        </button>
+
+        <button type="button" class="btn btn-outline-success rounded-pill px-4 py-2.5 fw-bold shadow-sm d-inline-flex align-items-center gap-2" @onclick="HandleNominate">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>رشّح صاحب خدمة في @(string.IsNullOrWhiteSpace(CategoryName) ? "هذا القسم" : CategoryName) 🌟</span>
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? CategoryName { get; set; }
+    [Parameter] public EventCallback OnNominate { get; set; }
+    [Parameter] public EventCallback OnBecomeProvider { get; set; }
+
+    private async Task HandleBecomeProvider()
+    {
+        if (OnBecomeProvider.HasDelegate)
+        {
+            await OnBecomeProvider.InvokeAsync();
+            return;
+        }
+
+        if (AppState.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/provider/create-request");
+        }
+        else
+        {
+            Navigation.NavigateTo("/login?returnUrl=/provider/create-request");
+        }
+    }
+
+    private async Task HandleNominate()
+    {
+        if (OnNominate.HasDelegate)
+        {
+            await OnNominate.InvokeAsync();
+        }
+    }
+}

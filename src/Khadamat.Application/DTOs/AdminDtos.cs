@@ -32,6 +32,12 @@ public class UserDto
     public string? FacebookUrl { get; set; }
     public string? LinkedInUrl { get; set; }
     public string? TikTokUrl { get; set; }
+
+    // Service & Welcome Info
+    public int? ServiceId { get; set; }
+    public string? ServiceName { get; set; }
+    public string? ServiceUrl { get; set; }
+    public string? DefaultPassword { get; set; } = "Khadamat123";
 }
 
 public class PendingProviderDto

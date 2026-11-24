@@ -1,0 +1,323 @@
+@using Khadamat.BlazorUI.State
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@inject CartState Cart
+@inject OrderApi OrderApi
+@inject IJSRuntime JS
+@inject IFeedbackService Feedback
+@implements IDisposable
+
+@if (Cart.HasItems)
+{
+    <!-- ── Floating Bottom Cart Bar ────────────────────────────────────────── -->
+    @if (!_isOpen)
+    {
+        <div class="cart-floating-bar-wrapper animate-slide-up">
+            <div class="cart-floating-bar d-flex align-items-center justify-content-between p-3 rounded-4 shadow-lg text-white"
+                 @onclick="() => _isOpen = true" style="cursor: pointer;">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="cart-badge-circle position-relative">
+                        <i class="fa-solid fa-cart-shopping fs-5"></i>
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light">
+                            @Cart.TotalCount
+                        </span>
+                    </div>
+                    <div>
+                        <div class="fw-bold small">سلة طلبات: @Cart.CurrentServiceName</div>
+                        <div class="x-small opacity-75">انقر للمراجعة وتأكيد الطلب</div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    <div class="text-end">
+                        <div class="fw-bold fs-6">@Cart.TotalPrice.ToString("N0") ج.م</div>
+                        <div class="x-small opacity-75">المجموع التقديري</div>
+                    </div>
+                    <span class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark d-flex align-items-center gap-1 shadow-sm">
+                        <span>إتمام الطلب</span>
+                        <i class="fa-solid fa-chevron-left small"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- ── Cart Modal / Drawer ──────────────────────────────────────────────── -->
+    @if (_isOpen)
+    {
+        <div class="modal-backdrop fade show" @onclick="() => _isOpen = false" style="z-index: 1050;"></div>
+        <div class="cart-drawer show animate-slide-up" style="z-index: 1055;">
+            <div class="cart-drawer-content d-flex flex-column h-100 bg-white">
+                <!-- Header -->
+                <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-light">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-cart-shopping text-primary fs-5"></i>
+                        <div>
+                            <h6 class="fw-bold mb-0">سلة الطلبات (@Cart.TotalCount صنف)</h6>
+                            <small class="text-muted">@Cart.CurrentServiceName</small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-link btn-sm text-danger p-0 text-decoration-none x-small" @onclick="ClearCart">
+                            <i class="fa-solid fa-trash me-1"></i>تفريغ
+                        </button>
+                        <button class="btn-close ms-2" @onclick="() => _isOpen = false"></button>
+                    </div>
+                </div>
+
+                <!-- Items Scrollable Body -->
+                <div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-3" style="max-height: 50vh;">
+                    @foreach (var item in Cart.Items)
+                    {
+                        <div class="cart-item-row p-2.5 rounded-3 border bg-light d-flex flex-column gap-2">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="fw-bold small text-truncate">@item.Name</div>
+                                    <div class="x-small text-muted">
+                                        @(item.EffectivePrice.HasValue ? $"{item.EffectivePrice.Value:N0} ج.م" : "بالاتفاق")
+                                        @if (item.Price.HasValue && item.DiscountedPrice.HasValue && item.DiscountedPrice < item.Price)
+                                        {
+                                            <span class="text-decoration-line-through opacity-50 ms-1">@item.Price.Value.ToString("N0") ج</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- Stepper -->
+                                <div class="d-flex align-items-center gap-2">
+                                    <button class="btn btn-sm btn-white border rounded-circle p-0 cart-step-btn text-danger"
+                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, -1)">
+                                        <i class="fa-solid @(item.Quantity == 1 ? "fa-trash" : "fa-minus") xx-small"></i>
+                                    </button>
+                                    <span class="fw-bold small px-1">@item.Quantity</span>
+                                    <button class="btn btn-sm btn-white border rounded-circle p-0 cart-step-btn text-primary"
+                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, 1)">
+                                        <i class="fa-solid fa-plus xx-small"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Subtotal -->
+                                <div class="fw-bold text-primary small text-end" style="min-width: 60px;">
+                                    @(item.EffectivePrice.HasValue ? $"{item.SubTotal:N0} ج" : "-")
+                                </div>
+                            </div>
+
+                            <!-- Item Notes -->
+                            <div class="pt-1 border-top">
+                                <input type="text" class="form-control form-control-sm x-small bg-white border-0"
+                                       placeholder="ملاحظات على هذا الصنف (مثل: حار، بدون بصل...)"
+                                       value="@item.Notes"
+                                       @onchange="e => Cart.SetNotes(item.ItemId, e.Value?.ToString())" />
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Customer Info Accordion -->
+                    <div class="customer-info-box p-3 rounded-3 border bg-white mt-1">
+                        <div class="fw-bold small text-dark mb-2 d-flex align-items-center gap-1.5">
+                            <i class="fa-solid fa-user text-primary"></i>
+                            <span>بيانات التوصيل أو الاستلام (اختياري)</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="text" class="form-control form-control-sm x-small"
+                                       placeholder="اسمك الكريم"
+                                       @bind="_customerName" />
+                            </div>
+                            <div class="col-6">
+                                <input type="tel" class="form-control form-control-sm x-small"
+                                       placeholder="رقم هاتفك"
+                                       @bind="_customerPhone" />
+                            </div>
+                            <div class="col-12">
+                                <input type="text" class="form-control form-control-sm x-small"
+                                       placeholder="العنوان بالتفصيل أو المكان"
+                                       @bind="_customerAddress" />
+                            </div>
+                            <div class="col-12">
+                                <textarea class="form-control form-control-sm x-small" rows="2"
+                                          placeholder="أي ملاحظات عامة للطلب..."
+                                          @bind="_generalNotes"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Summary & CTA -->
+                <div class="p-3 border-top bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-muted small">المجموع الكلي التقديري:</span>
+                        <span class="fw-bold fs-5 text-primary">@Cart.TotalPrice.ToString("N0") ج.م</span>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(Cart.ProviderWhatsApp))
+                    {
+                        <button class="btn btn-success w-100 py-2.5 rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 mb-2"
+                                disabled="@_isSubmitting"
+                                @onclick="SendOrderByWhatsApp">
+                            @if (_isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                                <span>جاري تسجيل وإرسال الطلب...</span>
+                            }
+                            else
+                            {
+                                <i class="fa-brands fa-whatsapp fs-5"></i>
+                                <span>إرسال وتأكيد الطلب عبر واتساب</span>
+                            }
+                        </button>
+                    }
+                    else if (!string.IsNullOrEmpty(Cart.ProviderPhone))
+                    {
+                        <a href="tel:@Cart.ProviderPhone" class="btn btn-primary w-100 py-2.5 rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 mb-2">
+                            <i class="fa-solid fa-phone fs-5"></i>
+                            <span>الاتصال بمقدم الخدمة للطلب (@Cart.ProviderPhone)</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <button class="btn btn-secondary w-100 py-2.5 rounded-pill fw-bold mb-2" disabled>
+                            لا تتوفر وسيلة تواصل مباشرة
+                        </button>
+                    }
+
+                    <p class="x-small text-muted text-center mb-0">
+                        🔒 لن يتم سحب أي أموال منك الآن، سيتم التواصل المباشر مع مقدم الخدمة لتأكيد التنفيذ أو التوصيل.
+                    </p>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<style>
+    .cart-floating-bar-wrapper {
+        position: fixed;
+        bottom: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 92%;
+        max-width: 600px;
+        z-index: 1040;
+    }
+    .cart-floating-bar {
+        background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+    .cart-badge-circle {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .cart-drawer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-width: 640px;
+        margin: 0 auto;
+        border-radius: 20px 20px 0 0;
+        overflow: hidden;
+        box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
+    }
+    .cart-step-btn {
+        width: 26px;
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn-white {
+        background: #ffffff;
+    }
+</style>
+
+@code {
+    private bool _isOpen = false;
+    private bool _isSubmitting = false;
+    private string _customerName = "";
+    private string _customerPhone = "";
+    private string _customerAddress = "";
+    private string _generalNotes = "";
+
+    protected override void OnInitialized()
+    {
+        Cart.OnChange += StateHasChanged;
+    }
+
+    private void ClearCart()
+    {
+        Cart.Clear();
+        _isOpen = false;
+    }
+
+    private async Task SendOrderByWhatsApp()
+    {
+        if (string.IsNullOrEmpty(Cart.ProviderWhatsApp) || !Cart.HasItems || !Cart.CurrentServiceId.HasValue) return;
+
+        _isSubmitting = true;
+        StateHasChanged();
+
+        int? orderId = null;
+        try
+        {
+            var req = new CreateOrderRequest
+            {
+                ServiceId = Cart.CurrentServiceId.Value,
+                CustomerName = _customerName,
+                CustomerPhone = _customerPhone,
+                DeliveryAddress = _customerAddress,
+                Notes = _generalNotes,
+                Items = Cart.Items.Select(i => new CreateOrderItemRequest
+                {
+                    MenuItemId = i.ItemId,
+                    ItemName = i.Name,
+                    UnitPrice = i.EffectivePrice,
+                    Quantity = i.Quantity,
+                    Notes = i.Notes
+                }).ToList()
+            };
+
+            var res = await OrderApi.CreateOrderAsync(req);
+            orderId = res?.OrderId;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Order save error: {ex.Message}");
+        }
+
+        var message = Cart.GenerateWhatsAppMessage(_customerName, _customerPhone, _customerAddress, _generalNotes, orderId);
+        var cleanPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(Cart.ProviderWhatsApp);
+        if (cleanPhone.StartsWith("01"))
+        {
+            cleanPhone = "2" + cleanPhone;
+        }
+
+        var encoded = Uri.EscapeDataString(message);
+        var url = $"https://wa.me/{cleanPhone}?text={encoded}";
+
+        await JS.InvokeVoidAsync("open", url, "_blank");
+
+        // Clear cart and close drawer after order is placed
+        Cart.Clear();
+        _isOpen = false;
+        _isSubmitting = false;
+
+        if (orderId.HasValue)
+        {
+            Feedback.ShowSuccess($"تم تسجيل طلبك رقم #{orderId.Value} بنجاح، وفتح محادثة واتساب مع مقدم الخدمة! 🎉");
+        }
+        else
+        {
+            Feedback.ShowSuccess("تم فتح محادثة واتساب وتفريغ السلة بنجاح! 🚀");
+        }
+    }
+
+    public void Dispose()
+    {
+        Cart.OnChange -= StateHasChanged;
+    }
+}

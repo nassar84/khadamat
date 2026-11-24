@@ -1,17 +1,28 @@
 @page "/contact"
+@page "/support"
 @using Khadamat.Domain.Common
 @inject Khadamat.BlazorUI.State.AppState State
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsSupportMode ? "الدعم الفني والمساعدة" : "تواصل معنا") - @State.AppName</PageTitle>
 
 <div class="contact-page container py-4" style="max-width:920px;">
 
     <!-- ── رأس الصفحة ── -->
     <div class="mb-4 text-center animate-up">
         <div class="page-icon-wrap mx-auto mb-3">
-            <i class="fa-solid fa-headset"></i>
+            @if (IsSupportMode)
+            {
+                <i class="fa-solid fa-headset text-primary"></i>
+            }
+            else
+            {
+                <i class="fa-solid fa-headset"></i>
+            }
         </div>
-        <h1 class="fw-bold mb-1">تواصل مع إدارة المنصة</h1>
-        <p class="text-muted">نحن هنا لمساعدتك والإجابة على استفساراتك واستقبال طلبات الانضمام للخدمات.</p>
+        <h1 class="fw-bold mb-1">@(IsSupportMode ? "الدعم الفني والمساعدة" : "تواصل مع إدارة المنصة")</h1>
+        <p class="text-muted">@(IsSupportMode ? "فريق الدعم الفني وإدارة المنصة جاهز لمساعدتك وحل أي استفسار أو مشكلة تقنية فوراً." : "نحن هنا لمساعدتك والإجابة على استفساراتك واستقبال طلبات الانضمام للخدمات.")</p>
     </div>
 
     <!-- ── زر واتساب البارز ── -->
@@ -27,8 +38,8 @@
                 <i class="fa-brands fa-whatsapp"></i>
             </div>
             <div class="text-start">
-                <div class="fw-bold fs-5">تواصل عبر واتساب مباشرة</div>
-                <div class="wa-sub">اضغط هنا للتحدث مع فريق الدعم والإدارة فوراً</div>
+                <div class="fw-bold fs-5">@(IsSupportMode ? "تواصل مع الدعم الفني عبر واتساب مباشرة" : "تواصل عبر واتساب مباشرة")</div>
+                <div class="wa-sub">@(IsSupportMode ? "اضغط هنا للتحدث مع فريق الدعم الفني للمنصة فوراً" : "اضغط هنا للتحدث مع فريق الدعم والإدارة فوراً")</div>
                 <div class="wa-number" dir="ltr" style="direction: ltr !important; unicode-bidi: isolate !important; text-align: right;">@WhatsAppDisplay</div>
             </div>
         </div>
@@ -593,6 +604,16 @@
 @code {
     private string activeTab = "general"; // "general" or "service"
 
+    private bool IsSupportMode => Navigation.Uri.Contains("/support", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        if (IsSupportMode)
+        {
+            form.Subject = "technical";
+        }
+    }
+
     private string WhatsAppNumber => !string.IsNullOrWhiteSpace(State.ContactWhatsApp)
         ? PhoneNumberHelper.NormalizeForWhatsApp(State.ContactWhatsApp)
         : "201065016032";
@@ -703,7 +724,10 @@
         {
             return BuildServiceWhatsAppUrl();
         }
-        return $"https://wa.me/{WhatsAppNumber}?text={Uri.EscapeDataString("مرحباً، أحتاج مساعدة أو استفسار بخصوص منصة وتطبيق خدماوي.")}";
+        var defaultText = IsSupportMode
+            ? "مرحباً فريق الدعم الفني لمنصة وتطبيق خدماوي، أحتاج مساعدة ودعم فني."
+            : "مرحباً، أحتاج مساعدة أو استفسار بخصوص منصة وتطبيق خدماوي.";
+        return $"https://wa.me/{WhatsAppNumber}?text={Uri.EscapeDataString(defaultText)}";
     }
 
     private string BuildGeneralWhatsAppUrl()

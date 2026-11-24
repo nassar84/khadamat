@@ -83,16 +83,18 @@ public class AppState
     public string AppName { get; set; } = "خدماوي";
     public string AppNameAr { get; set; } = "خدماوي";
     public string AppNameEn { get; set; } = "Khadamawy";
-    public string AppLogo { get; set; } = "";
+    public string AppLogo { get; set; } = "/images/logo.png";
+    public string LogoUrl => !string.IsNullOrWhiteSpace(AppLogo) ? GetAbsoluteUrl(AppLogo) : "/images/logo.png";
     public string PrimaryColor { get; set; } = "#2563eb";
     public string SecondaryColor { get; set; } = "#0ea5e9";
     public string DefaultTheme { get; set; } = "default";
 
     // App Sharing Settings
-    public string AppShareUrl { get; set; } = "";
+    public string AppShareUrl { get; set; } = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
     public string AppShareText { get; set; } = "📲 تطبيق خدماوي — كل خدماتك في مكان واحد!\nتواصل مع أفضل الحرفيين والمهنيين بكل سهولة وأمان.\n\n🔗 حمل التطبيق الآن:";
     public string AppStoreUrl { get; set; } = "";
-    public string GooglePlayUrl { get; set; } = "";
+    public string GooglePlayUrl { get; set; } = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+    public string FacebookUrl { get; set; } = "https://www.facebook.com/share/1bpy2Jh2NF/";
 
     // Contact Visibility Controls
     public bool ShowContactNumbers { get; set; } = false;
@@ -112,6 +114,7 @@ public class AppState
     }
 
     // Sound Settings
+    public bool EnableAppSounds { get; set; } = true;
     public string? OpenAppSound { get; set; }
     public string? FindServiceSound { get; set; }
     public string? OpenDetailsSound { get; set; }

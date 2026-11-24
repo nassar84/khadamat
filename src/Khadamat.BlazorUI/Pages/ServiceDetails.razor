@@ -5,8 +5,13 @@
 @using Khadamat.Domain.Common
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.Services.Auth
+@using Khadamat.BlazorUI.Components.Menu
+@using Khadamat.BlazorUI.Models
 @using Microsoft.AspNetCore.Components.Authorization
 @inject ApiClient Api
+@inject MenuApi MenuApi
+@inject Khadamat.BlazorUI.State.CartState Cart
+@inject IFeedbackService Feedback
 @inject Khadamat.BlazorUI.State.AppState State
 @inject IAuthService AuthService
 @inject AuthenticationStateProvider AuthStateProvider
@@ -72,9 +77,9 @@
                 <button class="btn ref-circle-btn" @onclick="GoBack" title="رجوع">
                     <i class="fa-solid fa-chevron-right"></i>
                 </button>
-                <div class="ref-header-logo d-flex align-items-center gap-2">
-                    <span class="fw-bold fs-5 text-primary">خدماوى</span>
-                    <i class="fa-solid fa-helmet-safety text-warning fs-5"></i>
+                <div class="ref-header-logo d-flex align-items-center gap-2 pointer" @onclick='() => Navigation.NavigateTo("/")' style="cursor: pointer;" title="الرئيسية">
+                    <img src="@State.LogoUrl" alt="Logo" style="height: 28px; width: auto; object-fit: contain;" onerror="this.onerror=null;this.src='/logo.png';" />
+                    <span class="fw-bold fs-5 text-primary">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "خدماوي" : State.AppName) : State.AppNameAr)</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <button class="btn ref-circle-btn" @onclick="OpenShareModal" title="مشاركة">
@@ -82,11 +87,22 @@
                     </button>
                     @if (CanEdit)
                     {
-                        <button class="btn ref-circle-btn text-warning" @onclick='() => OpenEdit("main")' title="تعديل">
-                            <i class="fa-solid fa-pen"></i>
+                        <button class="btn owner-header-btn" @onclick='() => OpenEdit("main")' title="تعديل بيانات الخدمة">
+                            <i class="fa-solid fa-pen-to-square text-primary"></i>
+                            <span class="d-none d-md-inline ms-1.5 fw-bold">تعديل</span>
                         </button>
+                        <button class="btn owner-header-btn" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")' title="إدارة المنيو والأسعار">
+                            <i class="fa-solid fa-utensils text-warning"></i>
+                            <span class="d-none d-md-inline ms-1.5 fw-bold">المنيو</span>
+                        </button>
+                        @if (State.IsAdmin || IsAdmin)
+                        {
+                            <button class="btn owner-header-btn text-danger" @onclick="ConfirmDeleteService" title="حذف الخدمة">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        }
                     }
-                    else if (IsAuthenticated)
+                    else if (IsAuthenticated && !service.IsGovernment)
                     {
                         <button class="btn ref-circle-btn text-info" @onclick="OpenRequestEditModal" title="اقتراح تصحيح">
                             <i class="fa-solid fa-pen-to-square"></i>
@@ -98,13 +114,157 @@
             <!-- Main Scrollable Content Container -->
             <div class="ref-content-container mx-auto" style="max-width: 680px;">
                 
+                @if (CanEdit)
+                {
+                    <!-- شريط تحكم صاحب الخدمة / الإدارة بتصميم عصري وشديد الأناقة -->
+                    <div class="owner-control-card p-3 mb-3 animate-fade-in">
+                        <!-- رأس شريط التحكم: الشارة وحالة الاعتماد -->
+                        <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-light-subtle">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="owner-badge-pill">
+                                    <i class="fa-solid fa-shield-halved text-primary"></i>
+                                    <span>لوحة تحكم الخدمة</span>
+                                </span>
+                                <span class="owner-role-text text-muted d-none d-sm-inline">
+                                    @(State.IsAdmin ? "مدير النظام" : "صاحب الخدمة")
+                                </span>
+                            </div>
+                            <div>
+                                @if (service.IsApproved)
+                                {
+                                    <span class="owner-status-tag approved" title="الخدمة معتمدة وظاهرة في نتائج البحث والمنصة">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>معتمدة ونشطة</span>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="owner-status-tag pending" title="الخدمة غير معتمدة أو موقوفة ومخفية عن العامة">
+                                        <i class="fa-solid fa-clock"></i>
+                                        <span>موقوفة / غير معتمدة</span>
+                                    </span>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- شبكة أزرار التحكم الأساسية (تعديل، منيو، طلبات) -->
+                        <div class="row g-2">
+                            <!-- 1. تعديل بيانات الخدمة -->
+                            <div class="col-4">
+                                <button type="button" class="owner-btn-tile w-100" @onclick='() => OpenEdit("main")'>
+                                    <div class="owner-tile-icon-box edit-box">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </div>
+                                    <span class="owner-tile-label">تعديل الخدمة</span>
+                                    <span class="owner-tile-subtext d-none d-sm-block">البيانات والصور</span>
+                                </button>
+                            </div>
+
+                            <!-- 2. المنيو وقائمة الأسعار -->
+                            <div class="col-4">
+                                <button type="button" class="owner-btn-tile w-100" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'>
+                                    <div class="owner-tile-icon-box menu-box">
+                                        <i class="fa-solid fa-utensils"></i>
+                                    </div>
+                                    <span class="owner-tile-label">المنيو والأسعار</span>
+                                    <span class="owner-tile-subtext d-none d-sm-block">إضافة وتعديل</span>
+                                </button>
+                            </div>
+
+                            <!-- 3. الطلبات الواردة -->
+                            <div class="col-4">
+                                <button type="button" class="owner-btn-tile w-100" @onclick='() => Navigation.NavigateTo($"/provider/services/{service.Id}/orders")'>
+                                    <div class="owner-tile-icon-box orders-box">
+                                        <i class="fa-solid fa-receipt"></i>
+                                    </div>
+                                    <span class="owner-tile-label">الطلبات الواردة</span>
+                                    <span class="owner-tile-subtext d-none d-sm-block">متابعة الفواتير</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- أزرار الإجراءات المتقدمة (إيقاف/تفعيل وحذف الخدمة) -->
+                        <div class="row g-2 mt-2 pt-2 border-top border-light-subtle">
+                            @if (State.IsAdmin || IsAdmin)
+                            {
+                                <!-- إيقاف أو تفعيل الخدمة (للمدير) -->
+                                <div class="col-6">
+                                    @if (service.IsApproved)
+                                    {
+                                        <button type="button" class="owner-btn-tile w-100 suspend-tile" @onclick="ToggleServiceStatus" disabled="@isProcessingStatus" title="إيقاف ظهور الخدمة في المنصة مؤقتاً">
+                                            <div class="owner-tile-icon-box pause-box">
+                                                @if (isProcessingStatus)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm text-warning" role="status"></span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="fa-solid fa-circle-pause"></i>
+                                                }
+                                            </div>
+                                            <span class="owner-tile-label text-warning-emphasis">إيقاف الخدمة</span>
+                                            <span class="owner-tile-subtext d-none d-sm-block">تعطيل العرض مؤقتاً</span>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="owner-btn-tile w-100 activate-tile" @onclick="ToggleServiceStatus" disabled="@isProcessingStatus" title="اعتماد وتفعيل الخدمة لتظهر للجميع">
+                                            <div class="owner-tile-icon-box activate-box">
+                                                @if (isProcessingStatus)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm text-success" role="status"></span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="fa-solid fa-circle-check"></i>
+                                                }
+                                            </div>
+                                            <span class="owner-tile-label text-success">تفعيل الخدمة</span>
+                                            <span class="owner-tile-subtext d-none d-sm-block">اعتماد ونشر</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+
+                            <!-- حذف الخدمة (للمدير وصاحب الخدمة) -->
+                            <div class="@((State.IsAdmin || IsAdmin) ? "col-6" : "col-12")">
+                                <button type="button" class="owner-btn-tile w-100 delete-tile" @onclick="ConfirmDeleteService" disabled="@isDeletingService" title="حذف الخدمة نهائياً من المنصة">
+                                    <div class="owner-tile-icon-box delete-box">
+                                        @if (isDeletingService)
+                                        {
+                                            <span class="spinner-border spinner-border-sm text-danger" role="status"></span>
+                                        }
+                                        else
+                                        {
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        }
+                                    </div>
+                                    <span class="owner-tile-label text-danger">حذف الخدمة</span>
+                                    <span class="owner-tile-subtext d-none d-sm-block">حذف نهائي للخدمة</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+                
                 <!-- 1. Hero Media Card -->
                 <div class="ref-hero-media position-relative rounded-4 overflow-hidden mb-3 shadow-sm bg-light">
                     <!-- Favorite Button (Top Corner) -->
-                    <button class="btn ref-fav-floating-btn position-absolute top-0 start-0 m-3 z-3 shadow-sm @(service.IsFavorite ? "active" : "")" 
-                            @onclick="ToggleFavorite" title="إضافة للمفضلة">
-                        <i class="@(service.IsFavorite ? "fa-solid text-danger" : "fa-regular text-danger") fa-heart fs-5"></i>
-                    </button>
+                    @if (!service.IsGovernment)
+                    {
+                        <button class="btn ref-fav-floating-btn position-absolute top-0 start-0 m-3 z-3 shadow-sm @(service.IsFavorite ? "active" : "")" 
+                                @onclick="ToggleFavorite" title="إضافة للمفضلة">
+                            <i class="@(service.IsFavorite ? "fa-solid text-danger" : "fa-regular text-danger") fa-heart fs-5"></i>
+                        </button>
+                    }
+
+                    <!-- Views Count Badge (Top-End Corner) -->
+                    <div class="position-absolute top-0 end-0 m-3 z-3">
+                        <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-3 py-1.5 small shadow-sm d-flex align-items-center gap-1.5" style="backdrop-filter: blur(4px);">
+                            <i class="fa-regular fa-eye text-info"></i>
+                            <span>@service.ViewsCount مشاهدة</span>
+                        </span>
+                    </div>
 
                     <!-- Gallery Carousel -->
                     <div class="w-100 h-100 position-relative" style="min-height: 280px; max-height: 380px;"
@@ -164,12 +324,33 @@
                         }
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-center gap-2">
-                        <div class="d-flex text-warning">
-                            <i class="fa-solid fa-star"></i>
+                    <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
+                        @if (!service.IsGovernment)
+                        {
+                            <div class="d-flex align-items-center gap-1">
+                                <div class="d-flex text-warning">
+                                    <i class="fa-solid fa-star"></i>
+                                </div>
+                                <span class="fw-bold text-dark">@service.Rating.ToString("0.0")</span>
+                                <span class="text-muted small">(@service.RatersCount تقييم)</span>
+                            </div>
+                            <span class="text-muted opacity-50">•</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-bold">
+                                <i class="fa-solid fa-landmark me-1"></i>خدمة حكومية رسمية
+                            </span>
+                            <span class="badge bg-light text-muted border rounded-pill px-2.5 py-1 small">
+                                للعرض والاستعلام فقط
+                            </span>
+                            <span class="text-muted opacity-50">•</span>
+                        }
+                        <div class="d-flex align-items-center gap-1 text-muted small" title="عدد المشاهدات">
+                            <i class="fa-regular fa-eye text-primary"></i>
+                            <span class="fw-semibold text-dark">@service.ViewsCount</span>
+                            <span>مشاهدة</span>
                         </div>
-                        <span class="fw-bold text-dark">@service.Rating.ToString("0.1")</span>
-                        <span class="text-muted small">(@service.RatersCount تقييم)</span>
                     </div>
                 </div>
 
@@ -177,7 +358,15 @@
                 <div class="ref-triple-bar bg-light rounded-4 p-2 mb-3 border d-flex justify-content-around align-items-center text-center">
                     <!-- 1. Verification status -->
                     <div class="ref-bar-item flex-fill">
-                        @if (service.IsProviderVerified)
+                        @if (service.IsGovernment)
+                        {
+                            <div class="d-flex align-items-center justify-content-center gap-1 text-primary fw-bold small">
+                                <i class="fa-solid fa-landmark"></i>
+                                <span>جهة رسمية</span>
+                            </div>
+                            <span class="x-small text-muted d-block mt-1">خدمة حكومية</span>
+                        }
+                        else if (service.IsProviderVerified)
                         {
                             <div class="d-flex align-items-center justify-content-center gap-1 text-success fw-bold small">
                                 <i class="fa-solid fa-shield-halved"></i>
@@ -224,10 +413,10 @@
                             @onclick="CallProvider" 
                             disabled="@(string.IsNullOrEmpty(service.Phone1) && string.IsNullOrEmpty(service.Phone2))">
                         <i class="fa-solid fa-phone-volume fs-5"></i>
-                        <span class="fw-bold fs-6">تواصل مع مقدم الخدمة</span>
+                        <span class="fw-bold fs-6">@(service.IsGovernment ? "الاتصال بالجهة الرسمية" : "تواصل مع مقدم الخدمة")</span>
                     </button>
 
-                    @if (!string.IsNullOrEmpty(service.WhatsApp))
+                    @if (!service.IsGovernment && !string.IsNullOrEmpty(service.WhatsApp))
                     {
                         <button class="btn btn-whatsapp-ref px-3 rounded-pill shadow-sm d-flex align-items-center justify-content-center"
                                 @onclick="ContactWhatsApp" title="واتساب">
@@ -249,10 +438,11 @@
                         <div class="alert alert-light border rounded-4 py-2 px-3 text-center small text-muted mb-3">
                             <i class="fa-solid fa-phone text-success me-1"></i>
                             <span class="fw-bold me-1">أرقام التواصل المباشرة:</span>
-                            <span dir="ltr" class="fw-bold text-dark me-2">@service.Phone1</span>
+                            <a href="@PhoneNumberHelper.GetTelUrl(service.Phone1)" class="text-decoration-none fw-bold text-dark me-2">@service.Phone1</a>
                             @if (!string.IsNullOrEmpty(service.Phone2))
                             {
-                                <span dir="ltr" class="fw-bold text-dark">| @service.Phone2</span>
+                                <span class="text-muted mx-1">|</span>
+                                <a href="@PhoneNumberHelper.GetTelUrl(service.Phone2)" class="text-decoration-none fw-bold text-dark">@service.Phone2</a>
                             }
                         </div>
                     }
@@ -265,6 +455,48 @@
                     }
                 }
 
+                <!-- ── Tabs: معلومات الخدمة / المنيو والمنتجات ────────────────── -->
+                @if (!service.IsGovernment && (hasMenu || CanEdit))
+                {
+                    <div class="service-nav-tabs d-flex align-items-center gap-2 p-1.5 bg-white rounded-4 border mb-3 shadow-sm">
+                        <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold small text-center transition-all @(selectedDetailsTab == "details" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
+                                @onclick='() => selectedDetailsTab = "details"'>
+                            <i class="fa-solid fa-circle-info me-1.5"></i>معلومات الخدمة
+                        </button>
+                        <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold small text-center transition-all position-relative @(selectedDetailsTab == "menu" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
+                                @onclick='() => selectedDetailsTab = "menu"'>
+                            <i class="fa-solid fa-utensils me-1.5"></i>المنيو والمنتجات
+                            @if (menuItemsCount > 0)
+                            {
+                                <span class="badge @(selectedDetailsTab == "menu" ? "bg-light text-primary" : "bg-primary text-white") rounded-pill ms-1.5 x-small">
+                                    @menuItemsCount
+                                </span>
+                            }
+                            @if (hasActiveOffers)
+                            {
+                                <span class="badge bg-danger text-white rounded-pill ms-1 x-small animate-pulse">🔥 عروض</span>
+                            }
+                        </button>
+                        @if (CanEdit)
+                        {
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 d-flex align-items-center gap-1.5 flex-shrink-0 shadow-xs text-primary fw-bold"
+                                    @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'
+                                    title="إدارة قائمة المنتجات والأسعار">
+                                <i class="fa-solid fa-sliders text-warning"></i>
+                                <span class="x-small">إدارة المنيو</span>
+                            </button>
+                        }
+                    </div>
+                }
+
+                @if (selectedDetailsTab == "menu")
+                {
+                    <div class="ref-card bg-white rounded-4 p-3 mb-4 border shadow-sm">
+                        <ServiceMenuView ServiceId="service.Id" CanManage="CanEdit" OnAddToCart="HandleAddToCart" />
+                    </div>
+                }
+                else
+                {
                 <!-- 5. About Service Card (نبذة عن الخدمة) -->
                 <div class="ref-card bg-white rounded-4 p-4 mb-3 border shadow-sm">
                     <div class="d-flex align-items-center gap-2 mb-3">
@@ -301,78 +533,99 @@
                 </div>
 
                 <!-- 6. Ratings & Reviews Card (التقييمات وآراء العملاء) -->
-                <div class="ref-card bg-white rounded-4 p-4 mb-3 border shadow-sm">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="fa-solid fa-star text-warning fs-5"></i>
-                            <h5 class="fw-bold text-dark mb-0 fs-6">التقييمات وآراء العملاء</h5>
-                        </div>
-                        <button class="btn btn-link text-primary text-decoration-none fw-semibold small p-0" @onclick="() => StartRating(5)">
-                            أضف تقييمك <i class="fa-solid fa-chevron-left xx-small"></i>
-                        </button>
-                    </div>
-
-                    <div class="row align-items-center g-3">
-                        <!-- Left (in RTL): Rating Average -->
-                        <div class="col-5 text-center border-start">
-                            <div class="display-5 fw-bold text-dark">@service.Rating.ToString("0.1")</div>
-                            <div class="text-warning d-flex justify-content-center gap-1 my-1 small">
-                                @for (int i = 1; i <= 5; i++)
-                                {
-                                    <i class="@(i <= Math.Round(service.Rating) ? "fa-solid" : "fa-regular") fa-star"></i>
-                                }
+                @if (service.IsGovernment)
+                {
+                    <!-- Notice for Government Services: View Only -->
+                    <div class="ref-card bg-white rounded-4 p-4 mb-3 border shadow-sm">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle bg-primary bg-opacity-10 p-3 text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 50px; height: 50px; min-width: 50px;">
+                                <i class="fa-solid fa-landmark fs-4"></i>
                             </div>
-                            <span class="text-muted xx-small">@service.RatersCount تقييماً</span>
-                        </div>
-
-                        <!-- Right (in RTL): Star Breakdown Bars -->
-                        <div class="col-7">
-                            @for (int star = 5; star >= 1; star--)
-                            {
-                                int currentStar = star;
-                                int starCount = service.Reviews?.Count(r => r.Rating == currentStar) ?? 0;
-                                int totalReviews = service.Reviews?.Count ?? 0;
-                                int pct = totalReviews > 0 ? (starCount * 100 / totalReviews) : (currentStar == 5 ? 75 : (currentStar == 4 ? 20 : 5));
-
-                                <div class="d-flex align-items-center gap-2 mb-1 xx-small text-muted">
-                                    <div class="progress flex-grow-1" style="height: 6px; border-radius: 4px; background: #e2e8f0;">
-                                        <div class="progress-bar bg-primary" role="progressbar" style="width: @(pct)%; border-radius: 4px;"></div>
-                                    </div>
-                                    <span style="width: 20px;">@star <i class="fa-solid fa-star text-warning" style="font-size: 0.6rem;"></i></span>
-                                </div>
-                            }
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">خدمة حكومية - للعرض والاستعلام فقط</h6>
+                                <p class="text-muted small mb-0">هذه الصفحة مخصصة لعرض معلومات ومواعيد الخدمة الحكومية. التقييمات والتعليقات وإرسال الطلبات والمراسلات غير مفعلة للخدمات الحكومية.</p>
+                            </div>
                         </div>
                     </div>
+                }
+                else
+                {
+                    <div class="ref-card bg-white rounded-4 p-4 mb-3 border shadow-sm">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-star text-warning fs-5"></i>
+                                <h5 class="fw-bold text-dark mb-0 fs-6">التقييمات وآراء العملاء</h5>
+                            </div>
+                            <button class="btn btn-link text-primary text-decoration-none fw-semibold small p-0" @onclick="() => StartRating(5)">
+                                أضف تقييمك <i class="fa-solid fa-chevron-left xx-small"></i>
+                            </button>
+                        </div>
 
-                    <!-- Reviews Snippet -->
-                    @if (service.Reviews != null && service.Reviews.Any())
-                    {
-                        <div class="mt-3 pt-3 border-top">
-                            @foreach (var review in service.Reviews.Take(3))
-                            {
-                                <div class="mb-2 p-2 rounded-3 bg-light border">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="fw-bold x-small text-dark">@review.UserName</span>
-                                        <span class="text-muted xx-small">@review.CreatedAt.ToString("yyyy/MM/dd")</span>
-                                    </div>
-                                    <div class="text-warning xx-small mb-1">
-                                        @for (int i = 1; i <= 5; i++)
-                                        {
-                                            <i class="@(i <= review.Rating ? "fa-solid" : "fa-regular") fa-star"></i>
-                                        }
-                                    </div>
-                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                        <div class="row align-items-center g-3">
+                            <!-- Left (in RTL): Rating Average -->
+                            <div class="col-5 text-center border-start">
+                                <div class="display-5 fw-bold text-dark">@service.Rating.ToString("0.0")</div>
+                                <div class="text-warning d-flex justify-content-center gap-1 my-1 small">
+                                    @for (int i = 1; i <= 5; i++)
                                     {
-                                        <div class="x-small text-muted">@review.Comment</div>
+                                        <i class="@(i <= Math.Round(service.Rating) ? "fa-solid" : "fa-regular") fa-star"></i>
                                     }
                                 </div>
-                            }
+                                <span class="text-muted xx-small">@service.RatersCount تقييماً</span>
+                            </div>
+
+                            <!-- Right (in RTL): Star Breakdown Bars -->
+                            <div class="col-7">
+                                @for (int star = 5; star >= 1; star--)
+                                {
+                                    int currentStar = star;
+                                    int starCount = service.Reviews?.Count(r => r.Rating == currentStar) ?? 0;
+                                    int totalReviews = service.Reviews?.Count ?? 0;
+                                    int pct = totalReviews > 0 ? (starCount * 100 / totalReviews) : 0;
+
+                                    <div class="d-flex align-items-center gap-2 mb-1 xx-small text-muted">
+                                        <div class="progress flex-grow-1" style="height: 6px; border-radius: 4px; background: #e2e8f0;">
+                                            <div class="progress-bar bg-warning" role="progressbar" style="width: @(pct)%; border-radius: 4px; background-color: #f59e0b !important;"></div>
+                                        </div>
+                                        <span style="min-width: 32px; white-space: nowrap;" class="d-inline-flex align-items-center justify-content-end gap-1">
+                                            <span>@star</span>
+                                            <i class="fa-solid fa-star text-warning" style="font-size: 0.65rem;"></i>
+                                        </span>
+                                    </div>
+                                }
+                            </div>
                         </div>
-                    }
-                </div>
+
+                        <!-- Reviews Snippet -->
+                        @if (service.Reviews != null && service.Reviews.Any())
+                        {
+                            <div class="mt-3 pt-3 border-top">
+                                @foreach (var review in service.Reviews.Take(3))
+                                {
+                                    <div class="mb-2 p-2 rounded-3 bg-light border">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold x-small text-dark">@review.UserName</span>
+                                            <span class="text-muted xx-small">@review.CreatedAt.ToString("yyyy/MM/dd")</span>
+                                        </div>
+                                        <div class="text-warning xx-small mb-1">
+                                            @for (int i = 1; i <= 5; i++)
+                                            {
+                                                <i class="@(i <= review.Rating ? "fa-solid" : "fa-regular") fa-star"></i>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                        {
+                                            <div class="x-small text-muted">@review.Comment</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
 
                 <!-- 7. Provider Posts Card (منشورات مقدم الخدمة) -->
-                @if (service.Posts != null && service.Posts.Any())
+                @if (!service.IsGovernment && service.Posts != null && service.Posts.Any())
                 {
                     <div class="ref-card bg-white rounded-4 p-4 mb-3 border shadow-sm">
                         <div class="d-flex align-items-center justify-content-between mb-3">
@@ -451,9 +704,11 @@
                         </div>
                     </div>
                 }
+                }
             </div>
         </div>
     }
+    <CartDrawer />
 </div>
 
 <!-- Share Modal -->
@@ -539,6 +794,13 @@
                                         <div style="background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 6px; padding: 2px 6px; font-size: 0.68rem; font-weight: 800; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0;">
                                             <span style="font-size: 0.72rem;">📞</span>
                                             <span dir="ltr" style="unicode-bidi: isolate;">@service.Phone1</span>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(service?.Phone2))
+                                    {
+                                        <div style="background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 6px; padding: 2px 6px; font-size: 0.68rem; font-weight: 800; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0;">
+                                            <span style="font-size: 0.72rem;">📞</span>
+                                            <span dir="ltr" style="unicode-bidi: isolate;">@service.Phone2</span>
                                         </div>
                                     }
                                     @if (!string.IsNullOrEmpty(service?.WhatsApp))
@@ -676,7 +938,7 @@
     }
 </div>
 <!-- Rating Modal -->
-@if (showRateModal)
+@if (showRateModal && (service == null || !service.IsGovernment))
 {
     <div class="modal-overlay" @onclick="() => showRateModal = false">
         <div class="glass-card p-0 rounded-4 animate-pop" style="max-width:480px;width:95%;overflow:hidden;" @onclick:stopPropagation="true">
@@ -749,7 +1011,7 @@
 }
 
 <!-- Request Service Modal -->
-@if (showRequestModal)
+@if (showRequestModal && (service == null || !service.IsGovernment))
 {
     <div class="modal-overlay" @onclick="CloseRequestModal">
         <div class="glass-card p-4 rounded-4 animate-pop" style="max-width: 500px; width: 90%;" @onclick:stopPropagation="true">
@@ -939,6 +1201,166 @@
 }
 
 <style>
+    /* ── Owner / Admin Control Toolbar (Ultra-chic modern design) ── */
+    .owner-control-card {
+        background: #ffffff;
+        border-radius: 20px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+        position: relative;
+        overflow: hidden;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .owner-control-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3.5px;
+        background: linear-gradient(90deg, #3b82f6 0%, #6366f1 40%, #f59e0b 100%);
+    }
+    .owner-badge-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 30px;
+        background: #f1f5f9;
+        color: #0f172a;
+        font-size: 0.78rem;
+        font-weight: 700;
+        border: 1px solid #e2e8f0;
+    }
+    .owner-role-text {
+        font-size: 0.76rem;
+        font-weight: 500;
+    }
+    .owner-status-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 0.74rem;
+        font-weight: 700;
+    }
+    .owner-status-tag.approved {
+        background: #ecfdf5;
+        color: #059669;
+        border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+    .owner-status-tag.pending {
+        background: #fffbeb;
+        color: #d97706;
+        border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+    .owner-btn-tile {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 10px 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        outline: none;
+    }
+    .owner-btn-tile:hover {
+        transform: translateY(-2px);
+        background: #ffffff;
+        border-color: #cbd5e1;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+    .owner-btn-tile:active {
+        transform: translateY(0);
+    }
+    .owner-tile-icon-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        transition: transform 0.2s ease;
+    }
+    .owner-btn-tile:hover .owner-tile-icon-box {
+        transform: scale(1.1);
+    }
+    .owner-tile-icon-box.edit-box {
+        background: rgba(59, 130, 246, 0.12);
+        color: #2563eb;
+    }
+    .owner-tile-icon-box.menu-box {
+        background: rgba(245, 158, 11, 0.14);
+        color: #d97706;
+    }
+    .owner-tile-icon-box.orders-box {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+    }
+    .owner-tile-icon-box.pause-box {
+        background: rgba(245, 158, 11, 0.14);
+        color: #d97706;
+    }
+    .owner-tile-icon-box.activate-box {
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+    }
+    .owner-tile-icon-box.delete-box {
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+    }
+    .owner-btn-tile.delete-tile:hover {
+        border-color: #fca5a5;
+        background: #fff5f5;
+    }
+    .owner-btn-tile.suspend-tile:hover {
+        border-color: #fde68a;
+        background: #fffdf5;
+    }
+    .owner-btn-tile.activate-tile:hover {
+        border-color: #a7f3d0;
+        background: #f0fdf4;
+    }
+    .owner-tile-label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #1e293b;
+        line-height: 1.2;
+    }
+    .owner-tile-subtext {
+        font-size: 0.68rem;
+        color: #64748b;
+        line-height: 1;
+    }
+    .owner-header-btn {
+        height: 38px;
+        border-radius: 20px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #1e293b;
+        padding: 0 12px;
+        font-size: 0.8rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        transition: all 0.2s ease;
+    }
+    .owner-header-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
     /* === Khadamawy Reference Image Styles (Ultra-accurate UI) === */
     .ref-circle-btn {
         width: 40px;
@@ -1847,6 +2269,11 @@
     private List<ServiceDto>? similarServices;
     private string similarServicesLabel = "خدمات مشابهة قد تهمك";
     private string activeTab = "details";
+    private ServiceMenuViewModel? serviceMenu;
+    private bool hasMenu = false;
+    private int menuItemsCount = 0;
+    private bool hasActiveOffers = false;
+    private string selectedDetailsTab = "details";
     private bool isDescriptionExpanded = false;
     private bool showRateModal = false;
     private bool showShareModal = false;
@@ -1975,6 +2402,9 @@
 
     private string? selectedImage;
     private bool CanEdit = false;
+    private bool IsAdmin = false;
+    private bool isDeletingService = false;
+    private bool isProcessingStatus = false;
     
     // Posts
     private string newPostContent = "";
@@ -2076,10 +2506,30 @@
         }
         catch { similarServices = new(); }
 
+        // Load Menu
+        try
+        {
+            serviceMenu = await MenuApi.GetMenuAsync(Id);
+            hasMenu = serviceMenu != null && serviceMenu.Categories.Any(c => c.Items.Any());
+            menuItemsCount = serviceMenu?.Categories.Sum(c => c.Items.Count) ?? 0;
+            hasActiveOffers = serviceMenu?.Categories.Any(c => c.Items.Any(i => i.Offer?.IsCurrentlyActive == true)) ?? false;
+        }
+        catch
+        {
+            serviceMenu = null;
+            hasMenu = false;
+        }
+
         // Only fill truly missing fields — never overwrite real API data
         EnsureRequiredFields();
         StartCarousel();
         await InvokeAsync(StateHasChanged);
+
+        if (State.IsAdmin)
+        {
+            IsAdmin = true;
+            CanEdit = true;
+        }
 
         // Auth check — non-blocking
         try
@@ -2089,14 +2539,26 @@
             if (user.Identity?.IsAuthenticated == true)
             {
                 IsAuthenticated = true;
-                var profile = await AuthService.GetProfileAsync();
-                if (profile?.Success == true)
+                var myUserId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                               ?? user.FindFirst("sub")?.Value
+                               ?? user.FindFirst("nameid")?.Value;
+
+                var isAdm = user.IsInRole("Admin") ||
+                            user.IsInRole("SuperAdmin") ||
+                            user.IsInRole("SystemAdmin");
+
+                IsAdmin = isAdm || State.IsAdmin;
+
+                if (!isAdm && !IsAdmin)
                 {
-                    var myUserId = profile.Data?.Id;
-                    CanEdit = user.IsInRole("Admin") ||
-                              user.IsInRole("SystemAdmin") ||
-                              (service?.UserId != null && service.UserId == myUserId);
+                    var profile = await AuthService.GetProfileAsync();
+                    if (profile?.Success == true && !string.IsNullOrEmpty(profile.Data?.Id))
+                    {
+                        myUserId = profile.Data.Id;
+                    }
                 }
+
+                CanEdit = IsAdmin || (!string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(service?.UserId) && string.Equals(service.UserId, myUserId, StringComparison.OrdinalIgnoreCase));
 
                 // Sync favorite status
                 if (State.FavoriteServiceIds.Any())
@@ -2124,6 +2586,13 @@
             
             // Note: Share card upload happens inside OpenShareModal when the DOM element is visible
         }
+    }
+
+    private void HandleAddToCart(MenuItemViewModel item)
+    {
+        if (service == null) return;
+        Cart.AddItem(item, service.Id, service.Title, service.WhatsApp, service.Phone1 ?? service.Phone2);
+        Feedback.ShowSuccess($"تمت إضافة \"{item.Name}\" إلى السلة 🛒");
     }
 
 
@@ -2258,7 +2727,7 @@
 
     private async Task ToggleFavorite()
     {
-        if (service == null) return;
+        if (service == null || service.IsGovernment) return;
 
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         if (authState.User.Identity?.IsAuthenticated != true)
@@ -2354,10 +2823,13 @@
         {
             if (!string.IsNullOrEmpty(State.GooglePlayUrl)) return State.GooglePlayUrl;
             if (!string.IsNullOrEmpty(State.AppShareUrl)) return State.AppShareUrl;
-            var baseUri = Navigation.BaseUri.TrimEnd('/');
-            return $"{baseUri}/downloads/khadamat.apk";
+            return "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
         }
     }
+
+    private string FacebookPageUrl => !string.IsNullOrEmpty(State.FacebookUrl)
+        ? State.FacebookUrl
+        : "https://www.facebook.com/share/1bpy2Jh2NF/";
 
     private string WhatsAppShareUrl => $"https://api.whatsapp.com/send?text={Uri.EscapeDataString(GetUnifiedShareText())}";
     private string FacebookShareUrl => $"https://www.facebook.com/sharer/sharer.php?u={Uri.EscapeDataString(SharePageUrl)}";
@@ -2376,19 +2848,20 @@
         return $"🌟 *{title}*\n" +
                (!string.IsNullOrEmpty(desc) ? $"📝 {desc}\n" : "") +
                $"{addressLine}{phoneLine}\n\n" +
-               $"🔗 رابط صفحة الخدمة بالتفصيل:\n{SharePageUrl}\n\n" +
-               $"📲 *دعوة لتحميل تطبيق ومنصة خدماوي* 🇪🇬\n" +
+               $"🔗 رابط صفحة الخدمة على الموقع:\n{SharePageUrl}\n\n" +
+               $"📲 *حمّل تطبيق ومنصة خدماوي مجاناً من متجر Google Play* 🇪🇬\n" +
                $"سوق الخدمات والأعمال الأول في مصر — تصفح آلاف الخدمات والوظائف القريبة منك وتواصل مباشرة مع أصحاب الأعمال والمهنيين!\n" +
-               $"👇 رابط تحميل التطبيق المباشر (APK):\n{AppDownloadUrl}";
+               $"👇 رابط التحميل من متجر جوجل بلاي:\n{AppDownloadUrl}\n\n" +
+               $"👍 *تابعوا صفحتنا الرسمية على فيسبوك لكل جديد*:\n{FacebookPageUrl}";
     }
 
-    private string GetFacebookPostText() => GetUnifiedShareText();
+    private string GetFacebookPostText() => GetCardAttachedShareText();
 
     private string GetTwitterShareText()
     {
         var title = service?.Title ?? "";
         return $"🌟 {title}\n" +
-               $"📲 حمّل تطبيق خدماوي مجاناً:\n{AppDownloadUrl}\n" +
+               $"📲 حمّل تطبيق خدماوي من متجر جوجل بلاي:\n{AppDownloadUrl}\n" +
                $"🔗 التفاصيل: {SharePageUrl}";
     }
 
@@ -2400,10 +2873,11 @@
         var phoneLine = !string.IsNullOrEmpty(service?.Phone1) ? $"\n📞 التواصل: {service.Phone1}" : "";
 
         return $"🌟 *{service?.Title}*{addressLine}{phoneLine}\n\n" +
+               $"🔗 رابط تفاصيل الخدمة على الموقع:\n{SharePageUrl}\n\n" +
                $"📲 *دعوة لتجربة واستخدام تطبيق ومنصة {appName}* 🇪🇬\n" +
-               $"سوق الخدمات والأعمال الأول في مصر — تصفح آلاف الخدمات والمهنيين وتواصل معهم مباشرة مجاناً!\n\n" +
-               $"👇 رابط تحميل التطبيق المباشر (APK):\n{AppDownloadUrl}\n\n" +
-               $"🔗 أو تصفح تفاصيل الخدمة على الموقع:\n{SharePageUrl}";
+               $"سوق الخدمات والأعمال الأول في مصر — تصفح آلاف الخدمات والمهنيين وتواصل معهم مباشرة مجاناً!\n" +
+               $"👇 رابط تحميل التطبيق من متجر Google Play:\n{AppDownloadUrl}\n\n" +
+               $"👍 *تابعوا صفحتنا الرسمية على فيسبوك لكل جديد*:\n{FacebookPageUrl}";
     }
 
     private string GetWhatsAppShareText() => GetCardAttachedShareText();
@@ -2859,6 +3333,99 @@
             Navigation.NavigateTo($"/provider/edit-service/{service.Id}");
         }
     }
+
+    private async Task ConfirmDeleteService()
+    {
+        if (service == null || isDeletingService) return;
+
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"هل أنت متأكد من حذف الخدمة «{service.Title}» نهائياً؟\nلا يمكن التراجع عن هذا الإجراء.");
+        if (!confirmed) return;
+
+        try
+        {
+            isDeletingService = true;
+            StateHasChanged();
+
+            var success = await Api.DeleteServiceAsync(service.Id);
+            if (success)
+            {
+                Feedback.ShowSuccess("تم حذف الخدمة بنجاح");
+                await Task.Delay(500);
+                if (IsAdmin || State.IsAdmin)
+                {
+                    Navigation.NavigateTo("/admin/services");
+                }
+                else
+                {
+                    Navigation.NavigateTo("/provider/my-services");
+                }
+            }
+            else
+            {
+                Feedback.ShowError("فشل حذف الخدمة، يرجى المحاولة مرة أخرى.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Feedback.ShowError($"خطأ أثناء حذف الخدمة: {ex.Message}");
+        }
+        finally
+        {
+            isDeletingService = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleServiceStatus()
+    {
+        if (service == null || isProcessingStatus) return;
+
+        var targetAction = service.IsApproved ? "إيقاف" : "تفعيل";
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"هل أنت متأكد من {targetAction} الخدمة «{service.Title}»؟");
+        if (!confirmed) return;
+
+        try
+        {
+            isProcessingStatus = true;
+            StateHasChanged();
+
+            var res = await Api.ToggleServiceStatusAsync(service.Id);
+            if (res.Success)
+            {
+                service.IsApproved = res.Data;
+                Feedback.ShowSuccess(res.Message ?? (service.IsApproved ? "تم تفعيل الخدمة بنجاح" : "تم إيقاف الخدمة بنجاح"));
+            }
+            else
+            {
+                if (!service.IsApproved)
+                {
+                    var approved = await Api.ApproveServiceAsync(service.Id);
+                    if (approved)
+                    {
+                        service.IsApproved = true;
+                        Feedback.ShowSuccess("تم تفعيل واعتماد الخدمة بنجاح");
+                    }
+                    else
+                    {
+                        Feedback.ShowError("فشل تفعيل الخدمة");
+                    }
+                }
+                else
+                {
+                    Feedback.ShowError(res.Message ?? "فشل إيقاف الخدمة");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Feedback.ShowError($"خطأ أثناء تغيير حالة الخدمة: {ex.Message}");
+        }
+        finally
+        {
+            isProcessingStatus = false;
+            StateHasChanged();
+        }
+    }
     
     private void AddImage() { /* Add Image */ }
     private void RemoveImage(string img) { /* Remove Image */ }
@@ -2938,7 +3505,7 @@
 
     private async Task StartRating(int initialRating)
     {
-        if (service == null) return;
+        if (service == null || service.IsGovernment) return;
 
         // Auth check
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -2984,7 +3551,7 @@
 
     private async Task SubmitRating()
     {
-        if (service == null) return;
+        if (service == null || service.IsGovernment) return;
 
         if (userRating < 1)
         {
@@ -3086,7 +3653,8 @@
 
     private void StartChat()
     {
-        if (service?.UserId != null)
+        if (service == null || service.IsGovernment) return;
+        if (service.UserId != null)
         {
             var name = Uri.EscapeDataString(service.ProviderName ?? "");
             var photo = Uri.EscapeDataString(service.ProviderPhoto ?? "");
@@ -3096,6 +3664,8 @@
 
     private async Task OpenRequestModal()
     {
+        if (service == null || service.IsGovernment) return;
+
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         if (authState.User.Identity?.IsAuthenticated != true)
         {
@@ -3121,7 +3691,7 @@
 
     private async Task SubmitRequest()
     {
-        if (service == null) return;
+        if (service == null || service.IsGovernment) return;
 
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         if (authState.User.Identity?.IsAuthenticated != true)

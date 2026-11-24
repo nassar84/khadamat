@@ -107,24 +107,47 @@ public class GetServiceByIdHandler : IRequestHandler<GetServiceByIdQuery, Servic
             provider = userProviders.FirstOrDefault();
         }
 
-        if (provider != null)
+        dto.UserId = provider?.UserId ?? service.UserCreated;
+
+        // Government services are permanently active and do not require subscriptions
+        bool isGovernment = (service.Category?.MainCategoryId == 10)
+            || (service.Category?.MainCategory != null && (service.Category.MainCategory.Name.Contains("حكوم") || service.Category.MainCategory.Color == "gov"))
+            || (service.SubCategory?.Category != null && (service.SubCategory.Category.MainCategoryId == 10 || (service.SubCategory.Category.MainCategory?.Name.Contains("حكوم") ?? false) || service.SubCategory.Category.MainCategory?.Color == "gov"))
+            || (service.Category != null && service.Category.Name.Contains("حكوم"))
+            || (service.SubCategory != null && service.SubCategory.Name.Contains("حكوم"))
+            || (provider != null && ((provider.BusinessName != null && provider.BusinessName.Contains("حكوم")) || provider.Id == 17));
+
+        if (isGovernment)
         {
-            dto.IsProviderVerified = provider.Verified;
-            // Check Subscription Active State
-            bool isSubActive = provider.Subscription != null 
-                && provider.Subscription.IsActive 
-                && provider.Subscription.EndDate >= DateTime.UtcNow;
+            dto.IsProviderSubscriptionActive = true;
+            dto.ProviderSubscriptionMessage = null;
+        }
+        else if (provider != null)
+        {
+            // Check Subscription Active State (if null, fallback to active to avoid false expired lockouts)
+            bool isSubActive = provider.Subscription == null 
+                || (provider.Subscription.IsActive && provider.Subscription.EndDate >= DateTime.UtcNow);
 
             dto.IsProviderSubscriptionActive = isSubActive;
             if (!isSubActive)
             {
                 dto.ProviderSubscriptionMessage = "هذه الخدمة غير متاحة حالياً لانتهاء فترة اشتراك مقدم الخدمة.";
             }
+        }
 
-            var pUserDict = await _userService.GetUsersBasicInfoAsync(new List<string> { provider.UserId });
-            string actualUserName = pUserDict.TryGetValue(provider.UserId, out var pUserInfo) && !string.IsNullOrWhiteSpace(pUserInfo.Name)
-                ? pUserInfo.Name
-                : "مقدم خدمة";
+        if (provider != null)
+        {
+            dto.IsProviderVerified = provider.Verified;
+
+            string actualUserName = "مقدم خدمة";
+            if (!string.IsNullOrEmpty(provider.UserId))
+            {
+                var pUserDict = await _userService.GetUsersBasicInfoAsync(new List<string> { provider.UserId });
+                if (pUserDict.TryGetValue(provider.UserId, out var pUserInfo) && !string.IsNullOrWhiteSpace(pUserInfo.Name))
+                {
+                    actualUserName = pUserInfo.Name;
+                }
+            }
 
             dto.ProviderName = !string.IsNullOrWhiteSpace(provider.BusinessName) 
                 ? provider.BusinessName 
@@ -143,8 +166,11 @@ public class GetServiceByIdHandler : IRequestHandler<GetServiceByIdQuery, Servic
 
                 var commentUserIds = posts
                     .SelectMany(p => p.Comments ?? Enumerable.Empty<Comment>())
+                    .Where(c => !string.IsNullOrEmpty(c.UserId))
                     .Select(c => c.UserId).Distinct().ToList();
-                var commentUserDict = await _userService.GetUsersBasicInfoAsync(commentUserIds);
+                var commentUserDict = commentUserIds.Any()
+                    ? await _userService.GetUsersBasicInfoAsync(commentUserIds)
+                    : new Dictionary<string, (string Name, string Avatar)>();
 
                 dto.Posts = posts.Select(p => new PostDto
                 {
@@ -178,11 +204,13 @@ public class GetServiceByIdHandler : IRequestHandler<GetServiceByIdQuery, Servic
         // Map Ratings to Reviews manually if Mapper didn't do it (Mapper handles basic mapping but customization here is fine)
         if (service.Ratings != null && service.Ratings.Any())
         {
-            var userIds = service.Ratings.Select(r => r.UserId).Distinct().ToList();
-            var userDict = await _userService.GetUsersBasicInfoAsync(userIds);
+            var userIds = service.Ratings.Where(r => !string.IsNullOrEmpty(r.UserId)).Select(r => r.UserId).Distinct().ToList();
+            var userDict = userIds.Any()
+                ? await _userService.GetUsersBasicInfoAsync(userIds)
+                : new Dictionary<string, (string Name, string Avatar)>();
 
             dto.Reviews = service.Ratings.Select(r => {
-                userDict.TryGetValue(r.UserId, out var userInfo);
+                var userInfo = (!string.IsNullOrEmpty(r.UserId) && userDict.TryGetValue(r.UserId, out var info)) ? info : default;
                 return new ReviewDto
                 {
                     Id = r.Id,

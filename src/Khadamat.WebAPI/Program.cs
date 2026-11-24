@@ -213,14 +213,387 @@ try
             Log.Warning(ex, "Could not ensure tester tables via raw SQL.");
         }
 
-        // 2. Run migrations
+        // Ensure EnableAppSounds and Facebook Auto-Post columns exist in AppSettings
         try
         {
-            await context.Database.MigrateAsync();
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'EnableAppSounds')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [EnableAppSounds] BIT NOT NULL DEFAULT 1;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'FacebookAutoPostEnabled')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [FacebookAutoPostEnabled] BIT NULL CONSTRAINT [DF_AppSettings_FacebookAutoPostEnabled] DEFAULT 1;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'FacebookPageId')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [FacebookPageId] NVARCHAR(MAX) NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'FacebookPageAccessToken')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [FacebookPageAccessToken] NVARCHAR(MAX) NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'MinSupportedMobileVersion')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [MinSupportedMobileVersion] NVARCHAR(MAX) NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'MinSupportedMobileBuild')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [MinSupportedMobileBuild] INT NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'LatestMobileVersion')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [LatestMobileVersion] NVARCHAR(MAX) NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'LatestMobileBuild')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [LatestMobileBuild] INT NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'IsForceUpdateEnabled')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [IsForceUpdateEnabled] BIT NULL DEFAULT 0;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'ForceUpdateMessage')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [ForceUpdateMessage] NVARCHAR(MAX) NULL;
+                END
+            ");
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "An error occurred during database migration.");
+            Log.Warning(ex, "Could not ensure AppSettings extended columns via raw SQL.");
+        }
+
+        // Ensure ProviderNominations table exists
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ProviderNominations')
+                BEGIN
+                    CREATE TABLE [dbo].[ProviderNominations] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [ProviderName] NVARCHAR(200) NOT NULL,
+                        [PhoneNumber] NVARCHAR(50) NOT NULL,
+                        [Profession] NVARCHAR(200) NOT NULL,
+                        [City] NVARCHAR(200) NULL,
+                        [Notes] NVARCHAR(MAX) NULL,
+                        [NominatedByUserId] NVARCHAR(450) NULL,
+                        [NominatedByName] NVARCHAR(200) NULL,
+                        [NominatedByPhone] NVARCHAR(50) NULL,
+                        [Status] NVARCHAR(50) NOT NULL DEFAULT N'جديد',
+                        [AdminNotes] NVARCHAR(MAX) NULL,
+                        [ContactedAt] DATETIME2 NULL,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL
+                    );
+                    CREATE INDEX [IX_ProviderNominations_PhoneNumber] ON [dbo].[ProviderNominations]([PhoneNumber]);
+                    CREATE INDEX [IX_ProviderNominations_Status] ON [dbo].[ProviderNominations]([Status]);
+                    CREATE INDEX [IX_ProviderNominations_CreatedAt] ON [dbo].[ProviderNominations]([CreatedAt]);
+                END
+            ");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not ensure ProviderNominations table via raw SQL.");
+        }
+
+        // 1.1. Ensure Menu / Catalog tables exist
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ServiceMenus')
+                BEGIN
+                    CREATE TABLE [dbo].[ServiceMenus] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [ServiceId] INT NOT NULL,
+                        [Description] NVARCHAR(MAX) NULL,
+                        [IsActive] BIT NOT NULL DEFAULT 1,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_ServiceMenus_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [dbo].[Services] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE UNIQUE INDEX [IX_ServiceMenus_ServiceId] ON [dbo].[ServiceMenus]([ServiceId]);
+                END
+
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'MenuCategories')
+                BEGIN
+                    CREATE TABLE [dbo].[MenuCategories] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [ServiceMenuId] INT NOT NULL,
+                        [Name] NVARCHAR(MAX) NOT NULL,
+                        [Description] NVARCHAR(MAX) NULL,
+                        [Icon] NVARCHAR(MAX) NULL,
+                        [SortOrder] INT NOT NULL DEFAULT 0,
+                        [IsVisible] BIT NOT NULL DEFAULT 1,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_MenuCategories_ServiceMenus_ServiceMenuId] FOREIGN KEY ([ServiceMenuId]) REFERENCES [dbo].[ServiceMenus] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE INDEX [IX_MenuCategories_ServiceMenuId_SortOrder] ON [dbo].[MenuCategories]([ServiceMenuId], [SortOrder]);
+                END
+
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'MenuItems')
+                BEGIN
+                    CREATE TABLE [dbo].[MenuItems] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [MenuCategoryId] INT NOT NULL,
+                        [Name] NVARCHAR(MAX) NOT NULL,
+                        [Description] NVARCHAR(MAX) NULL,
+                        [Price] DECIMAL(18,2) NULL,
+                        [DiscountedPrice] DECIMAL(18,2) NULL,
+                        [DiscountLabel] NVARCHAR(MAX) NULL,
+                        [IsRecommended] BIT NOT NULL DEFAULT 0,
+                        [IsNew] BIT NOT NULL DEFAULT 0,
+                        [IsBestSeller] BIT NOT NULL DEFAULT 0,
+                        [ImageUrl] NVARCHAR(MAX) NULL,
+                        [IsAvailable] BIT NOT NULL DEFAULT 1,
+                        [SortOrder] INT NOT NULL DEFAULT 0,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_MenuItems_MenuCategories_MenuCategoryId] FOREIGN KEY ([MenuCategoryId]) REFERENCES [dbo].[MenuCategories] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE INDEX [IX_MenuItems_MenuCategoryId_SortOrder] ON [dbo].[MenuItems]([MenuCategoryId], [SortOrder]);
+                END
+
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'MenuItemOffers')
+                BEGIN
+                    CREATE TABLE [dbo].[MenuItemOffers] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [MenuItemId] INT NOT NULL,
+                        [OfferTitle] NVARCHAR(MAX) NOT NULL,
+                        [StartsAt] DATETIME2 NULL,
+                        [ExpiresAt] DATETIME2 NULL,
+                        [MaxQuantity] INT NULL,
+                        [QuantitySold] INT NOT NULL DEFAULT 0,
+                        [IsActive] BIT NOT NULL DEFAULT 1,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_MenuItemOffers_MenuItems_MenuItemId] FOREIGN KEY ([MenuItemId]) REFERENCES [dbo].[MenuItems] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE UNIQUE INDEX [IX_MenuItemOffers_MenuItemId] ON [dbo].[MenuItemOffers]([MenuItemId]);
+                END
+
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Orders')
+                BEGIN
+                    CREATE TABLE [dbo].[Orders] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [ServiceId] INT NOT NULL,
+                        [CustomerUserId] NVARCHAR(450) NULL,
+                        [CustomerName] NVARCHAR(150) NOT NULL,
+                        [CustomerPhone] NVARCHAR(50) NOT NULL,
+                        [DeliveryAddress] NVARCHAR(500) NULL,
+                        [Notes] NVARCHAR(1000) NULL,
+                        [TotalAmount] DECIMAL(18,2) NOT NULL DEFAULT 0,
+                        [Status] INT NOT NULL DEFAULT 0,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_Orders_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [dbo].[Services] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE INDEX [IX_Orders_ServiceId] ON [dbo].[Orders]([ServiceId]);
+                    CREATE INDEX [IX_Orders_CustomerUserId] ON [dbo].[Orders]([CustomerUserId]);
+                    CREATE INDEX [IX_Orders_CreatedAt] ON [dbo].[Orders]([CreatedAt]);
+                END
+
+                IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'OrderItems')
+                BEGIN
+                    CREATE TABLE [dbo].[OrderItems] (
+                        [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [OrderId] INT NOT NULL,
+                        [MenuItemId] INT NOT NULL,
+                        [ItemName] NVARCHAR(200) NOT NULL,
+                        [UnitPrice] DECIMAL(18,2) NOT NULL DEFAULT 0,
+                        [Quantity] INT NOT NULL DEFAULT 1,
+                        [SubTotal] DECIMAL(18,2) NOT NULL DEFAULT 0,
+                        [Notes] NVARCHAR(500) NULL,
+                        [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                        [CreatedBy] NVARCHAR(MAX) NULL,
+                        [UpdatedAt] DATETIME2 NULL,
+                        [UpdatedBy] NVARCHAR(MAX) NULL,
+                        [IsDeleted] BIT NOT NULL DEFAULT 0,
+                        [DeletedAt] DATETIME2 NULL,
+                        [DeletedBy] NVARCHAR(MAX) NULL,
+                        CONSTRAINT [FK_OrderItems_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [dbo].[Orders] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE INDEX [IX_OrderItems_OrderId] ON [dbo].[OrderItems]([OrderId]);
+                END
+            ");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not ensure Menu and Order tables via raw SQL.");
+        }
+
+        // Ensure "الفنون والتصميم الإبداعي" (Arts & Creative Design) category exists idempotently
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                DECLARE @MainCatId INT;
+                SELECT @MainCatId = Id FROM [dbo].[MainCategories] WHERE [Name] = N'الفنون والتصميم الإبداعي';
+
+                IF @MainCatId IS NULL
+                BEGIN
+                    DECLARE @MaxOrder INT;
+                    SELECT @MaxOrder = ISNULL(MAX([Order]), 11) FROM [dbo].[MainCategories] WHERE [Order] < 90;
+
+                    INSERT INTO [dbo].[MainCategories] ([Name], [Icon], [ImageUrl], [Color], [Order], [CreatedAt], [IsDeleted])
+                    VALUES (N'الفنون والتصميم الإبداعي', N'fa-solid fa-palette', N'arts-creative-design.webp', N'#8b5cf6', @MaxOrder + 1, SYSUTCDATETIME(), 0);
+
+                    SET @MainCatId = SCOPE_IDENTITY();
+                END
+                ELSE
+                BEGIN
+                    UPDATE [dbo].[MainCategories]
+                    SET [ImageUrl] = N'arts-creative-design.webp',
+                        [Icon] = N'fa-solid fa-palette',
+                        [Color] = N'#8b5cf6',
+                        [UpdatedAt] = SYSUTCDATETIME()
+                    WHERE [Id] = @MainCatId;
+                END
+
+                IF @MainCatId IS NOT NULL
+                BEGIN
+                    DECLARE @CatId INT;
+                    SELECT @CatId = Id FROM [dbo].[Categories] WHERE [MainCategoryId] = @MainCatId AND [Name] = N'التصميمات والأعمال الإبداعية';
+
+                    IF @CatId IS NULL
+                    BEGIN
+                        INSERT INTO [dbo].[Categories] ([MainCategoryId], [Name], [ImageUrl], [DisplayOrder], [CreatedAt], [IsDeleted])
+                        VALUES (@MainCatId, N'التصميمات والأعمال الإبداعية', N'creative-designs-works.webp', 1, SYSUTCDATETIME(), 0);
+                    END
+                    ELSE
+                    BEGIN
+                        UPDATE [dbo].[Categories]
+                        SET [ImageUrl] = N'creative-designs-works.webp',
+                            [UpdatedAt] = SYSUTCDATETIME()
+                        WHERE [Id] = @CatId;
+                    END
+                END
+            ");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not ensure Arts & Creative Design categories via raw SQL.");
+        }
+
+        // Ensure system icons are present in storage
+        try
+        {
+            var imgStorage = services.GetService<Khadamat.Application.Interfaces.IImageStorageService>();
+            var env = services.GetService<IWebHostEnvironment>();
+            if (imgStorage != null && env != null)
+            {
+                var sysIconsFolder = Path.Combine(env.WebRootPath, "images", "system_icons");
+                if (Directory.Exists(sysIconsFolder))
+                {
+                    var mainCatIcon = Path.Combine(sysIconsFolder, "arts-creative-design.webp");
+                    var catIcon = Path.Combine(sysIconsFolder, "creative-designs-works.webp");
+
+                    if (File.Exists(mainCatIcon))
+                    {
+                        var dest1 = Path.Combine(imgStorage.GetFolderPath("maincategories"), "arts-creative-design.webp");
+                        if (!File.Exists(dest1)) File.Copy(mainCatIcon, dest1, true);
+                        var destLocal1 = Path.Combine(env.WebRootPath, "images", "maincategories", "arts-creative-design.webp");
+                        Directory.CreateDirectory(Path.GetDirectoryName(destLocal1)!);
+                        if (!File.Exists(destLocal1)) File.Copy(mainCatIcon, destLocal1, true);
+                    }
+
+                    if (File.Exists(catIcon))
+                    {
+                        var dest2 = Path.Combine(imgStorage.GetFolderPath("categories"), "creative-designs-works.webp");
+                        if (!File.Exists(dest2)) File.Copy(catIcon, dest2, true);
+                        var destLocal2 = Path.Combine(env.WebRootPath, "images", "categories", "creative-designs-works.webp");
+                        Directory.CreateDirectory(Path.GetDirectoryName(destLocal2)!);
+                        if (!File.Exists(destLocal2)) File.Copy(catIcon, destLocal2, true);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not copy system icons to image storage.");
+        }
+
+        // 2. Run migrations
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AspNetUsers') AND name = 'WhatsApp')
+                    ALTER TABLE [dbo].[AspNetUsers] ADD [WhatsApp] nvarchar(max) NULL;
+
+                UPDATE [dbo].[AppSettings]
+                SET [GooglePlayUrl] = N'https://play.google.com/store/apps/details?id=com.nassar84.khadamawy'
+                WHERE [GooglePlayUrl] IS NULL OR [GooglePlayUrl] = '' OR [GooglePlayUrl] NOT LIKE '%play.google.com%';
+
+                UPDATE [dbo].[AppSettings]
+                SET [AppShareUrl] = N'https://play.google.com/store/apps/details?id=com.nassar84.khadamawy'
+                WHERE [AppShareUrl] IS NULL OR [AppShareUrl] = '' OR [AppShareUrl] LIKE '%.apk';
+
+                UPDATE [dbo].[AppSettings]
+                SET [ApkFilename] = N'خدماوي | Khadamawy.apk'
+                WHERE [ApkFilename] IS NULL OR [ApkFilename] = '' OR [ApkFilename] LIKE '%ط®ط¯%';
+
+                -- Ensure all providers have an active subscription
+                INSERT INTO [ProviderSubscriptions] ([ProviderId], [PlanId], [StartDate], [EndDate], [IsActive], [CreatedAt], [IsDeleted])
+                SELECT p.Id, 1, SYSUTCDATETIME(), DATEADD(day, 90, SYSUTCDATETIME()), 1, SYSUTCDATETIME(), 0
+                FROM [ProviderProfiles] p
+                WHERE p.SubscriptionId IS NULL;
+
+                UPDATE p
+                SET p.SubscriptionId = s.Id
+                FROM [ProviderProfiles] p
+                INNER JOIN [ProviderSubscriptions] s ON s.ProviderId = p.Id AND s.IsDeleted = 0
+                WHERE p.SubscriptionId IS NULL;
+
+                -- Ensure government provider (Provider 17 / Government services) has a permanent subscription
+                UPDATE s
+                SET s.EndDate = '2099-12-31 23:59:59', s.IsActive = 1
+                FROM [ProviderSubscriptions] s
+                INNER JOIN [ProviderProfiles] p ON s.ProviderId = p.Id
+                WHERE p.Id = 17 OR p.BusinessName LIKE N'%حكوم%';
+            ");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not ensure default GooglePlayUrl / AppShareUrl in AppSettings.");
         }
 
         // 3. Run seeding
@@ -464,7 +837,14 @@ try
     // Version check endpoint
     app.MapGet("/version", () => Results.Ok(new { version = "v2.0.0-fix", date = "2026-06-26", note = "لو شايف ده يبقى التعديلات وصلت" }));
 
-    // Dedicated APK & Downloads handler to support all variants (khadamat.apk, Khadamawy.apk, خدماوى.apk)
+    // Global Store Redirection for any app download URL
+    const string googlePlayAppUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+    app.MapGet("/download", () => Results.Redirect(googlePlayAppUrl, permanent: false));
+    app.MapGet("/downloads", () => Results.Redirect(googlePlayAppUrl, permanent: false));
+    app.MapGet("/app", () => Results.Redirect(googlePlayAppUrl, permanent: false));
+    app.MapGet("/get-app", () => Results.Redirect(googlePlayAppUrl, permanent: false));
+
+    // Dedicated APK & Downloads handler to support all variants or fallback directly to Google Play Store
     app.MapGet("/downloads/{*fileName}", (string fileName, IWebHostEnvironment env) =>
     {
         var decoded = System.Net.WebUtility.UrlDecode(fileName ?? "").Trim().TrimStart('/', '\\');
@@ -473,7 +853,7 @@ try
 
         if (!Directory.Exists(downloadsDir))
         {
-            return Results.NotFound();
+            return Results.Redirect(googlePlayAppUrl, permanent: false);
         }
 
         string? filePath = null;
@@ -517,7 +897,7 @@ try
             return Results.File(filePath, contentType, downloadName, enableRangeProcessing: true);
         }
 
-        return Results.NotFound();
+        return Results.Redirect(googlePlayAppUrl, permanent: false);
     });
 
     // SPA Fallback with strict no-cache headers

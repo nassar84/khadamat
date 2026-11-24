@@ -44,6 +44,9 @@ public static class DependencyInjection
         // Image & File Storage System
         services.AddSingleton<Khadamat.Application.Interfaces.IImageStorageService, Khadamat.Infrastructure.Services.ImageStorageService>();
 
+        // Facebook Page Auto-Post Integration
+        services.AddHttpClient<Khadamat.Application.Interfaces.IFacebookPostService, Khadamat.Infrastructure.Services.FacebookPostService>();
+
         // Advertisement & Growth System
         services.AddScoped<Khadamat.Application.Interfaces.IAdvertisementService, AdvertisementService>();
         services.AddScoped<Khadamat.Application.Interfaces.IReferralService, ReferralService>();

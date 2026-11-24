@@ -1,0 +1,143 @@
+@page "/my-orders"
+@using Khadamat.BlazorUI.Models
+@using Khadamat.BlazorUI.Services
+@using Khadamat.BlazorUI.State
+@inject OrderApi OrderApi
+@inject CartState Cart
+@inject NavigationManager Navigation
+@inject IFeedbackService Feedback
+
+<div class="container py-4 my-orders-container" style="max-width: 800px;">
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between p-3 mb-4 glass-card rounded-4">
+        <div class="d-flex align-items-center gap-3">
+            <button class="btn btn-light btn-sm rounded-circle" @onclick='() => Navigation.NavigateTo("/")'>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <div>
+                <h4 class="mb-0 fw-bold">طلباتي السابقة 🛍️</h4>
+                <small class="text-muted">سجل وتاريخ جميع طلباتك من المنيو والخدمات</small>
+            </div>
+        </div>
+        <button class="btn btn-sm btn-outline-primary rounded-pill px-3" @onclick="LoadOrders">
+            <i class="fa-solid fa-rotate-right me-1"></i>تحديث
+        </button>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">جاري تحميل طلباتك...</p>
+        </div>
+    }
+    else if (_orders == null || !_orders.Any())
+    {
+        <div class="glass-card text-center p-5 rounded-4 my-4">
+            <div class="display-3 text-muted mb-3">📦</div>
+            <h5 class="fw-bold">لا توجد طلبات سابقة حتى الآن</h5>
+            <p class="text-muted small">عندما تطلب وجبات أو منتجات من قوائم الخدمات ستظهر تفاصيلها هنا لمتابعتها وإعادة طلبها بسهولة.</p>
+            <button class="btn btn-primary rounded-pill px-4 py-2 mt-2" @onclick='() => Navigation.NavigateTo("/services")'>
+                <i class="fa-solid fa-magnifying-glass me-1"></i>استكشف الخدمات والمنيو
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var order in _orders)
+            {
+                <div class="glass-card p-3 rounded-4 shadow-sm border border-light-subtle">
+                    <!-- Order Top Row -->
+                    <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-bold fs-6 text-dark">طلب رقم #@order.Id</span>
+                                <span class="badge rounded-pill @order.StatusBadgeClass d-flex align-items-center gap-1 x-small px-2 py-1">
+                                    <i class="@order.StatusIcon"></i>
+                                    <span>@order.StatusArabic</span>
+                                </span>
+                            </div>
+                            <a href="/service/@order.ServiceId" class="text-primary text-decoration-none small fw-bold">
+                                <i class="fa-solid fa-store me-1"></i>@order.ServiceName
+                            </a>
+                        </div>
+                        <div class="text-end">
+                            <span class="fw-bold text-primary fs-6">@order.TotalAmount.ToString("N0") ج.م</span>
+                            <div class="text-muted xx-small">@order.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd hh:mm tt")</div>
+                        </div>
+                    </div>
+
+                    <!-- Items List -->
+                    <div class="bg-light p-2.5 rounded-3 mb-2">
+                        <div class="fw-bold xx-small text-muted mb-1.5">الأصناف المطلوبة:</div>
+                        <div class="d-flex flex-column gap-1">
+                            @foreach (var item in order.Items)
+                            {
+                                <div class="d-flex justify-content-between align-items-center x-small">
+                                    <span class="text-dark">
+                                        • @item.ItemName <span class="text-muted">× @item.Quantity</span>
+                                        @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                        {
+                                            <span class="text-secondary italic xx-small">(@item.Notes)</span>
+                                        }
+                                    </span>
+                                    <span class="text-muted fw-bold">@item.SubTotal.ToString("N0") ج</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Address & Notes if any -->
+                    @if (!string.IsNullOrWhiteSpace(order.DeliveryAddress) || !string.IsNullOrWhiteSpace(order.Notes))
+                    {
+                        <div class="xx-small text-muted mb-2 px-1">
+                            @if (!string.IsNullOrWhiteSpace(order.DeliveryAddress))
+                            {
+                                <div><i class="fa-solid fa-location-dot me-1 text-danger"></i>عنوان التوصيل: @order.DeliveryAddress</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(order.Notes))
+                            {
+                                <div><i class="fa-solid fa-note-sticky me-1 text-warning"></i>ملاحظات: @order.Notes</div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Actions -->
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                        <a href="/service/@order.ServiceId" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                            <i class="fa-solid fa-eye me-1"></i>زيارة الخدمة
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private bool _loading = true;
+    private List<OrderViewModel> _orders = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        _loading = true;
+        try
+        {
+            _orders = await OrderApi.GetMyOrdersAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading orders: {ex.Message}");
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

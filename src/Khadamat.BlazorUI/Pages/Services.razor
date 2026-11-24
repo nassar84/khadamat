@@ -115,10 +115,27 @@
         {
             @if (!services.Any())
             {
-                <div class="col-12 text-center py-5 opacity-50 bg-light rounded-4 animate-fade-in">
-                    <i class="fa-solid fa-ghost fs-1 mb-3"></i>
-                    <p>لم نجد أي خدمات تطابق بحثك</p>
-                    <button class="btn btn-sm btn-outline-primary" @onclick="ClearAllFilters">إعادة ضبط البحث</button>
+                <div class="col-12 animate-fade-in">
+                    @if (selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedCategoryName) || !string.IsNullOrEmpty(selectedSpecialization))
+                    {
+                        var activeCategoryLabel = !string.IsNullOrEmpty(selectedSpecialization) ? selectedSpecialization : selectedCategoryName;
+                        <Khadamat.BlazorUI.Components.Category.EmptyCategoryState 
+                            CategoryName="@activeCategoryLabel" 
+                            OnNominate="() => OpenNominateModal(activeCategoryLabel)" />
+                        <div class="text-center mt-3">
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" @onclick="ClearAllFilters">
+                                <i class="fa-solid fa-arrow-rotate-right me-1"></i>إعادة ضبط كل الفلاتر
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5 opacity-75 bg-light rounded-4">
+                            <i class="fa-solid fa-ghost fs-1 mb-3 text-muted"></i>
+                            <h5 class="fw-bold mb-2">لم نجد أي خدمات تطابق بحثك</h5>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill px-4 mt-2" @onclick="ClearAllFilters">إعادة ضبط البحث</button>
+                        </div>
+                    }
                 </div>
             }
             else
@@ -212,6 +229,8 @@
         </div>
     </div>
 }
+
+<Khadamat.BlazorUI.Shared.Components.NominateProviderModal @bind-IsOpen="showNominateModal" InitialProfession="@nominateCategoryName" />
 
 <style>
     .btn-filter {
@@ -361,6 +380,14 @@
     private string? selectedCityName;
     private string? selectedSpecialization;
     private List<string> availableSpecializations = new();
+    private bool showNominateModal = false;
+    private string? nominateCategoryName;
+
+    private void OpenNominateModal(string? catName)
+    {
+        nominateCategoryName = catName;
+        showNominateModal = true;
+    }
 
     // فلترة تلقائية بالموقع
     private bool   _autoFilteredByLocation = false;

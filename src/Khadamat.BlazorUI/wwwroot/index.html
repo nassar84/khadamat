@@ -268,10 +268,10 @@
                              window.location.search.indexOf('nativeapp=1') !== -1 || 
                              sessionStorage.getItem('nativeapp') === '1';
 
-            // 1. Native mobile app (MAUI): pass intent with image + text
+            // 1. Native mobile app (MAUI): pass intent with image + text (no duplicated URL)
             if (isNative) {
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || '');
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                if (shareUrl && (!inviteText || !inviteText.includes(shareUrl))) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 if (fallbackImageUrl) shareUri += '&image=' + encodeURIComponent(fallbackImageUrl);
                 window.location.href = shareUri;
                 return 'native';
@@ -341,22 +341,22 @@
             return 'downloaded_and_opened';
         };
 
-        // 4c. Share card directly as image + text to Facebook (Web Share API / Native Intent / Web Sharer with Open Graph)
+        // 4c. Share card directly as image + text to Facebook (Photo Post via Web Share / Native Intent / Web Sharer with OG)
         window.shareServiceCardToFacebook = async (elementId, shareUrl, fileName, inviteText, fallbackImageUrl, fbShareUrl) => {
             const isNative = (navigator.userAgent && navigator.userAgent.indexOf('KhadamatNativeApp') !== -1) ||
                              window.location.search.indexOf('nativeapp=1') !== -1 || 
                              sessionStorage.getItem('nativeapp') === '1';
 
-            // 1. Native mobile app (MAUI): pass intent with image + text
+            // 1. Native mobile app (MAUI): pass intent with image + text (ensures photo post with image on top)
             if (isNative) {
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || '');
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                if (shareUrl && (!inviteText || !inviteText.includes(shareUrl))) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 if (fallbackImageUrl) shareUri += '&image=' + encodeURIComponent(fallbackImageUrl);
                 window.location.href = shareUri;
                 return 'native';
             }
 
-            // 2. ALWAYS copy full invitation text + download link to clipboard FIRST
+            // 2. ALWAYS copy full invitation text + download link to clipboard FIRST so user can paste it anywhere
             if (inviteText && navigator.clipboard && navigator.clipboard.writeText) {
                 try {
                     await navigator.clipboard.writeText(inviteText);
@@ -365,7 +365,36 @@
                 }
             }
 
-            // 3. Pre-upload card image to server in background so Facebook OG crawler has it ready
+            // 3. Try to capture card image and share directly via Web Share API with File
+            // (When shared as a photo to Facebook, Facebook opens a Photo Post where the image is on TOP of the text!)
+            let file = null;
+            try {
+                const canvas = await window._captureElementAsCanvas(elementId, shareUrl);
+                if (canvas) {
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    if (blob) {
+                        file = new File([blob], (fileName || 'khadamat_service') + '.png', { type: 'image/png' });
+                    }
+                }
+            } catch (err) {
+                console.warn('[FacebookShare] Canvas capture failed:', err.message);
+            }
+
+            if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: 'منصة خدماوي',
+                        text: inviteText || ''
+                    });
+                    return 'native';
+                } catch (e) {
+                    if (e.name === 'AbortError') return 'cancelled';
+                    console.warn('[FacebookShare] navigator.share with file failed, falling back:', e.message);
+                }
+            }
+
+            // 4. Pre-upload card image to server in background so Facebook OG crawler has it ready
             try {
                 if (typeof window.uploadShareCardImage === 'function') {
                     const svcId = (fileName || '').replace(/[^0-9]/g, '');
@@ -375,9 +404,7 @@
                 }
             } catch (err) { }
 
-            // 4. Open Facebook Sharer with the canonical OG URL
-            // (Facebook scrapes the URL to display the interactive card image, title & domain)
-            // (The user pastes the invitation text directly into the Facebook post caption)
+            // 5. Open Facebook Sharer with the canonical OG URL
             const targetUrl = fbShareUrl || `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
             const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
             if (isMobile) {
@@ -408,17 +435,23 @@
                              window.location.search.indexOf('nativeapp=1') !== -1 || 
                              sessionStorage.getItem('nativeapp') === '1';
 
+            const alreadyHasUrl = shareText && shareUrl && shareText.includes(shareUrl);
+            const fullText = alreadyHasUrl ? shareText : ((shareText ? shareText + '\n\n' : '') + (shareUrl || ''));
+
             if (isNative) {
-                const fullText = (shareText ? shareText + '\n\n' : '') + (shareUrl || '');
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent(title || 'منصة خدماوي') + '&text=' + encodeURIComponent(fullText);
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                if (shareUrl && !alreadyHasUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 window.location.href = shareUri;
                 return 'native';
             }
 
             if (navigator.share) {
                 try {
-                    await navigator.share({ title: title || 'منصة خدماوي', text: shareText || '', url: shareUrl });
+                    const shareData = { title: title || 'منصة خدماوي', text: fullText };
+                    if (shareUrl && !alreadyHasUrl) {
+                        shareData.url = shareUrl;
+                    }
+                    await navigator.share(shareData);
                     return 'shared';
                 } catch (e) {
                     if (e.name === 'AbortError') return 'cancelled';
@@ -429,7 +462,7 @@
             // Fallback: Copy full post text to clipboard
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(shareText || shareUrl);
+                    await navigator.clipboard.writeText(fullText);
                     return 'copied';
                 }
             } catch (err) {
@@ -445,11 +478,13 @@
                              window.location.search.indexOf('nativeapp=1') !== -1 || 
                              sessionStorage.getItem('nativeapp') === '1';
 
+            const alreadyHasUrl = shareText && shareUrl && shareText.includes(shareUrl);
+            const fullText = alreadyHasUrl ? shareText : ((shareText ? shareText + '\n\n' : '') + (shareUrl || ''));
+
             // In native mobile app: immediately trigger native system share dialog with image
             if (isNative) {
-                const fullText = (shareText ? shareText + '\n\n' : '') + (shareUrl || '');
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(fullText);
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                if (shareUrl && !alreadyHasUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 if (imageUrl) shareUri += '&image=' + encodeURIComponent(imageUrl);
                 window.location.href = shareUri;
                 return 'shared';
@@ -458,7 +493,9 @@
             // On mobile browser: call navigator.share immediately while user gesture is active!
             if (isMobile && navigator.share) {
                 try {
-                    await navigator.share({ title: 'منصة خدماوي', text: shareText || '', url: shareUrl });
+                    const shareData = { title: 'منصة خدماوي', text: fullText };
+                    if (shareUrl && !alreadyHasUrl) shareData.url = shareUrl;
+                    await navigator.share(shareData);
                     return 'shared';
                 } catch (e) {
                     if (e.name === 'AbortError') return 'cancelled';
@@ -998,6 +1035,7 @@
     <script src="js/sounds.js"></script>
     <script src="js/app-dialogs.js?v=2030"></script>
     <script src="js/en-numbers-force.js?v=1"></script>
+    <script src="js/landing-tracker.js?v=1"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script>
         window.initCategoriesSlider = () => {
@@ -1228,6 +1266,85 @@
                 }
             }, { passive: false });
         })();
+    </script>
+    <!-- Native & Web Contact Picker for Nomination -->
+    <script>
+        window._nominateDotNetRef = null;
+        window.pickContactFromDevice = async function (dotNetRef) {
+            window._nominateDotNetRef = dotNetRef;
+
+            // 1. Check if running inside Khadamawy Android MAUI App
+            const ua = (navigator && navigator.userAgent) ? navigator.userAgent : '';
+            const search = (window.location && window.location.search) ? window.location.search : '';
+            const isNative = window.isKhadamawyMobileApp ||
+                             ua.includes('KhadamatNativeApp') ||
+                             ua.includes('KhadamawyMobileApp') ||
+                             ua.includes('Khadamawy') ||
+                             search.includes('nativeapp=1') ||
+                             search.includes('mobileapp=1') ||
+                             (window.sessionStorage && (sessionStorage.getItem('nativeapp') === '1' || sessionStorage.getItem('mobileapp') === '1'));
+
+            const nativeSupportsContacts = window.nativeSupportsContactPicker === true ||
+                                           (window.sessionStorage && sessionStorage.getItem('nativeSupportsContactPicker') === '1');
+
+            if (isNative && nativeSupportsContacts) {
+                // Route through native bridge using a dedicated invisible iframe
+                try {
+                    let iframe = document.getElementById('__khadamat_contact_frame');
+                    if (!iframe) {
+                        iframe = document.createElement('iframe');
+                        iframe.id = '__khadamat_contact_frame';
+                        iframe.style.display = 'none';
+                        document.body.appendChild(iframe);
+                    }
+                    if (iframe.contentWindow) {
+                        iframe.contentWindow.location.replace('khadamat://pick_contact');
+                    } else {
+                        iframe.src = 'khadamat://pick_contact';
+                    }
+                    return { success: false, pendingNative: true };
+                } catch (e) {
+                    console.warn('[ContactPicker] Native iframe trigger failed:', e);
+                }
+            }
+
+            // 2. Check if Web Contact Picker API is supported (Android Chrome / Edge / Samsung Internet)
+            if ('contacts' in navigator && 'ContactsManager' in window) {
+                try {
+                    const props = ['name', 'tel'];
+                    const opts = { multiple: false };
+                    const contacts = await navigator.contacts.select(props, opts);
+                    if (contacts && contacts.length > 0) {
+                        const c = contacts[0];
+                        let name = (c.name && c.name.length > 0) ? c.name[0] : '';
+                        let tel = (c.tel && c.tel.length > 0) ? c.tel[0] : '';
+                        tel = tel.replace(/[\s\-\(\)]/g, '');
+                        return { success: true, name: name, phone: tel };
+                    }
+                    return { success: false, cancelled: true };
+                } catch (err) {
+                    console.warn('Web contact pick error:', err);
+                    return { success: false, error: err.message };
+                }
+            }
+
+            // 3. Fallback for desktop or older APK build
+            const fallbackMsg = isNative
+                ? 'يرجى تحديث تطبيق خدماوي لآخر إصدار من Google Play لتفعيل قراءة جهات الاتصال تلقائياً، أو إدخال البيانات يدوياً.'
+                : 'خاصية اختيار جهات الاتصال متاحة على الهواتف الذكية (عبر تطبيق خدماوي أو متصفح Chrome على الهاتف). يمكنك كتابة الاسم ورقم الهاتف يدوياً.';
+
+            return {
+                success: false,
+                notSupported: true,
+                message: fallbackMsg
+            };
+        };
+
+        window.addEventListener('native_contact_picked', function (e) {
+            if (window._nominateDotNetRef && e.detail) {
+                window._nominateDotNetRef.invokeMethodAsync('OnNativeContactPicked', e.detail.name || '', e.detail.phone || '');
+            }
+        });
     </script>
 </body>
 

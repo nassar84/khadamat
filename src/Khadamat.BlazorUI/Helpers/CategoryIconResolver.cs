@@ -19,6 +19,10 @@ public static class CategoryIconResolver
         { "جمعيات واعمال خيرية", "charities" },
         { "تمويل وبنوك", "finance" },
         { "متجر السلع", "marketplace" },
+        { "الفنون والتصميم الإبداعي", "arts-creative-design" },
+        { "Arts & Creative Design", "arts-creative-design" },
+        { "التصميمات والأعمال الإبداعية", "creative-designs-works" },
+        { "Creative Designs & Works", "creative-designs-works" },
         { "خدمات اخرى", "other_services" },
         
         { "عيادات", "clinics" },
@@ -268,19 +272,19 @@ public static class CategoryIconResolver
         {
             string key = categoryName.Trim();
             if (_slugMap.TryGetValue(key, out string? slug))
-                return $"{slugFolder}/{slug}.webp";
+                return $"{slugFolder}/{slug}.webp?v=2";
 
             // Hierarchical fallback: try parent
             if (!string.IsNullOrEmpty(parentCategoryName))
             {
                 string parentKey = parentCategoryName.Trim();
                 if (_slugMap.TryGetValue(parentKey, out string? parentSlug))
-                    return $"{slugFolder}/{parentSlug}.webp";
+                    return $"{slugFolder}/{parentSlug}.webp?v=2";
             }
         }
 
         // 3. Ultimate fallback
-        return $"{slugFolder}/other_services.webp";
+        return $"{slugFolder}/other_services.webp?v=2";
     }
 
     private static string EnsureWebp(string path)

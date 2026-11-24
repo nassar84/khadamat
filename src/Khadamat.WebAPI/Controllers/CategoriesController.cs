@@ -60,6 +60,7 @@ public class CategoriesController : ControllerBase
                     MainCategoryId = c.MainCategoryId,
                     MainCategoryName = c.MainCategory.Name,
                     ImageUrl = c.ImageUrl,
+                    MainCategoryImageUrl = c.MainCategory != null ? c.MainCategory.ImageUrl : null,
                     DisplayOrder = c.DisplayOrder
                 })
                 .ToListAsync();
@@ -83,6 +84,7 @@ public class CategoriesController : ControllerBase
                 MainCategoryId = c.MainCategoryId,
                 MainCategoryName = c.MainCategory.Name,
                 ImageUrl = c.ImageUrl,
+                MainCategoryImageUrl = c.MainCategory != null ? c.MainCategory.ImageUrl : null,
                 DisplayOrder = c.DisplayOrder
             })
             .FirstOrDefaultAsync();
@@ -107,6 +109,8 @@ public class CategoriesController : ControllerBase
                 MainCategoryId = s.Category.MainCategoryId,
                 MainCategoryName = s.Category.MainCategory.Name,
                 ImageUrl = s.ImageUrl,
+                CategoryImageUrl = s.Category != null ? s.Category.ImageUrl : null,
+                MainCategoryImageUrl = (s.Category != null && s.Category.MainCategory != null) ? s.Category.MainCategory.ImageUrl : null,
                 DisplayOrder = s.DisplayOrder
             })
             .FirstOrDefaultAsync();
@@ -132,6 +136,8 @@ public class CategoriesController : ControllerBase
                 MainCategoryId = s.Category.MainCategoryId,
                 MainCategoryName = s.Category.MainCategory.Name,
                 ImageUrl = s.ImageUrl,
+                CategoryImageUrl = s.Category != null ? s.Category.ImageUrl : null,
+                MainCategoryImageUrl = (s.Category != null && s.Category.MainCategory != null) ? s.Category.MainCategory.ImageUrl : null,
                 DisplayOrder = s.DisplayOrder
             })
             .ToListAsync();

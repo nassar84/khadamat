@@ -3,6 +3,7 @@
 @using Khadamat.Application.DTOs
 @using Khadamat.Application.Common.Models
 @using Khadamat.Domain.Enums
+@using Khadamat.Domain.Common
 @using Khadamat.BlazorUI.Services
 @inject ApiClient Api
 @inject NavigationManager Navigation
@@ -11,14 +12,15 @@
 <div class="px-3 pt-3 pb-5">
 
     <!-- ── رأس الصفحة ── -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-            <h3 class="fw-bold mb-0">خدماتي</h3>
-            <p class="text-muted small">إدارة خدماتك ومتابعة طلبات العملاء</p>
+            <h3 class="fw-bold mb-1">خدماتي</h3>
+            <p class="text-muted small mb-0">إدارة خدماتك ومتابعة طلبات العملاء</p>
         </div>
-        <button class="btn btn-primary-premium rounded-pill px-4"
+        <button class="btn btn-primary rounded-pill px-3 py-2 small fw-bold d-inline-flex align-items-center gap-1.5 shadow-sm my-services-header-btn"
                 @onclick='() => Navigation.NavigateTo("/provider/create-service")'>
-            <i class="fa-solid fa-plus me-2"></i>خدمة جديدة
+            <i class="fa-solid fa-plus"></i>
+            <span>خدمة جديدة</span>
         </button>
     </div>
 
@@ -86,26 +88,26 @@
                             </div>
 
                             <!-- تفاصيل الخدمة -->
-                            <div class="flex-grow-1 min-w-0">
-                                <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
-                                    <h6 class="fw-bold mb-0 text-truncate">@s.Title</h6>
+                            <div class="flex-grow-1 min-w-0" style="min-width: 0;">
+                                <div class="d-flex align-items-start justify-content-between gap-2 mb-1" style="min-width: 0;">
+                                    <h6 class="fw-bold mb-0 text-truncate" style="min-width: 0; flex: 1 1 auto;" title="@s.Title">@s.Title</h6>
                                     <span class="badge @(s.IsApproved ? "bg-success" : "bg-warning text-dark") rounded-pill flex-shrink-0">
                                         @(s.IsApproved ? "مقبول" : "مراجعة")
                                     </span>
                                 </div>
-                                <div class="x-small text-muted mb-2">
+                                <div class="x-small text-muted mb-2 text-truncate" style="min-width: 0;">
                                     <i class="fa-solid fa-layer-group me-1"></i>@s.SubCategoryName
                                     <span class="mx-1">•</span>
                                     <i class="fa-solid fa-location-dot me-1"></i>@(s.CityName ?? s.Location ?? "غير محدد")
                                 </div>
-                                <div class="d-flex align-items-center justify-content-between">
-                                    <span class="fw-bold text-primary">
+                                <div class="d-flex align-items-center justify-content-between gap-2" style="min-width: 0;">
+                                    <span class="fw-bold text-primary flex-shrink-0">
                                         @s.Price?.ToString("N0") <small class="x-small">ج.م</small>
                                     </span>
                                     <!-- عداد الطلبات -->
                                     @if (sRequests.Count > 0)
                                     {
-                                        <button class="btn-requests-count @(pendingReqs > 0 ? "has-pending" : "")"
+                                        <button class="btn-requests-count @(pendingReqs > 0 ? "has-pending" : "") flex-shrink-0"
                                                 @onclick="() => ToggleServiceRequests(s.Id)">
                                             <i class="fa-solid fa-inbox me-1"></i>
                                             @sRequests.Count طلب
@@ -121,63 +123,216 @@
                         </div>
 
                         <!-- أزرار الإجراءات -->
-                        <div class="d-flex gap-2 px-3 pb-3">
-                            <button class="btn btn-outline-primary btn-sm flex-grow-1 rounded-pill"
-                                    @onclick='() => Navigation.NavigateTo($"/provider/edit-service/{s.Id}")'>
-                                <i class="fa-solid fa-pen-to-square me-1"></i>تعديل
-                            </button>
-                            <button class="btn btn-light btn-sm rounded-circle"
-                                    @onclick='() => Navigation.NavigateTo($"/service/{s.Id}")'
-                                    title="عرض">
-                                <i class="fa-solid fa-eye"></i>
-                            </button>
-                            <button class="btn btn-light btn-sm rounded-circle text-danger"
-                                    @onclick="() => ConfirmDelete(s)"
-                                    title="حذف">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
+                        <div class="px-3 pb-3">
+                            <div class="d-flex flex-column gap-2">
+                                <!-- صف الإجراءات الرئيسية -->
+                                <div class="row g-2">
+                                    <div class="col-4">
+                                        <button class="btn btn-outline-primary btn-sm w-100 rounded-pill py-2 px-1 small fw-bold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                @onclick='() => Navigation.NavigateTo($"/provider/edit-service/{s.Id}")'
+                                                title="تعديل بيانات الخدمة">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                            <span>تعديل</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4">
+                                        <button class="btn btn-outline-warning btn-sm w-100 rounded-pill py-2 px-1 small fw-bold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{s.Id}")'
+                                                title="إدارة قائمة المنتجات والأسعار (المنيو)">
+                                            <i class="fa-solid fa-utensils"></i>
+                                            <span>المنيو</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4">
+                                        <button class="btn btn-outline-info btn-sm w-100 rounded-pill py-2 px-1 small fw-bold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                @onclick='() => Navigation.NavigateTo($"/provider/services/{s.Id}/orders")'
+                                                title="الطلبات الواردة للمنيو والمنتجات">
+                                            <i class="fa-solid fa-receipt"></i>
+                                            <span>الطلبات</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- صف التسويق والمعاينة والحذف -->
+                                <div class="row g-2 align-items-center">
+                                    @if (s.IsApproved)
+                                    {
+                                        <div class="col-6">
+                                            <a href="@GetWhatsAppShareLink(s)" target="_blank"
+                                               class="btn btn-outline-success btn-sm w-100 rounded-pill py-2 px-2 small fw-bold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                               title="مشاركة وتسويق خدمتك على واتساب">
+                                                <i class="fa-brands fa-whatsapp fs-6"></i>
+                                                <span>تسويق بالواتس</span>
+                                            </a>
+                                        </div>
+                                        <div class="col-3">
+                                            <button class="btn btn-light border btn-sm w-100 rounded-pill py-2 px-1 small text-secondary fw-semibold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                    @onclick='() => Navigation.NavigateTo($"/service/{s.Id}")'
+                                                    title="معاينة الخدمة للجمهور">
+                                                <i class="fa-solid fa-eye"></i>
+                                                <span>معاينة</span>
+                                            </button>
+                                        </div>
+                                        <div class="col-3">
+                                            <button class="btn btn-light border border-danger-subtle text-danger btn-sm w-100 rounded-pill py-2 px-1 small fw-semibold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                    @onclick="() => ConfirmDelete(s)"
+                                                    title="حذف الخدمة">
+                                                <i class="fa-solid fa-trash"></i>
+                                                <span>حذف</span>
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="col-6">
+                                            <button class="btn btn-light border btn-sm w-100 rounded-pill py-2 px-2 small text-secondary fw-semibold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                    @onclick='() => Navigation.NavigateTo($"/service/{s.Id}")'
+                                                    title="معاينة الخدمة للجمهور">
+                                                <i class="fa-solid fa-eye"></i>
+                                                <span>معاينة الخدمة</span>
+                                            </button>
+                                        </div>
+                                        <div class="col-6">
+                                            <button class="btn btn-light border border-danger-subtle text-danger btn-sm w-100 rounded-pill py-2 px-2 small fw-semibold d-inline-flex align-items-center justify-content-center gap-1 text-truncate"
+                                                    @onclick="() => ConfirmDelete(s)"
+                                                    title="حذف الخدمة">
+                                                <i class="fa-solid fa-trash"></i>
+                                                <span>حذف الخدمة</span>
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
                         </div>
 
                         <!-- ── طلبات هذه الخدمة (قابلة للطي) ── -->
                         @if (expandedServiceId == s.Id && sRequests.Count > 0)
                         {
                             <div class="service-requests-panel">
-                                <div class="requests-header">
-                                    <i class="fa-solid fa-inbox me-2"></i>
-                                    طلبات خدمة "@s.Title"
-                                    <span class="ms-auto badge bg-primary rounded-pill">@sRequests.Count</span>
+                                <div class="requests-header d-flex justify-content-between align-items-center">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="fa-solid fa-inbox text-primary"></i>
+                                        <span>طلبات خدمة "@s.Title"</span>
+                                    </div>
+                                    <span class="badge bg-primary rounded-pill">@sRequests.Count</span>
                                 </div>
 
-                                <div class="d-flex flex-column gap-2 p-3">
+                                <div class="d-flex flex-column gap-2.5 p-3">
                                     @foreach (var r in sRequests.OrderByDescending(r => r.Status == RequestStatus.Pending)
                                                                  .ThenByDescending(r => r.RequestedAt))
                                     {
-                                        <div class="request-card">
-                                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                                <div>
-                                                    <span class="badge @GetStatusBadge(r.Status) rounded-pill mb-1">
-                                                        @GetStatusLabel(r.Status)
-                                                    </span>
-                                                    <div class="x-small text-muted">
-                                                        <i class="fa-solid fa-calendar me-1"></i>
-                                                        @r.RequestedAt.ToString("dd/MM/yyyy • hh:mm tt")
-                                                    </div>
+                                        <div class="request-card p-3 rounded-3 bg-white border shadow-sm">
+                                            <!-- رأس الطلب: الحالة والتوقيت -->
+                                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                                <span class="badge @GetStatusBadge(r.Status) rounded-pill px-2.5 py-1">
+                                                    @GetStatusLabel(r.Status)
+                                                </span>
+                                                <div class="x-small text-muted">
+                                                    <i class="fa-regular fa-clock me-1"></i>
+                                                    @r.RequestedAt.ToString("dd/MM/yyyy • hh:mm tt")
                                                 </div>
                                             </div>
 
-                                            @if (!string.IsNullOrEmpty(r.Notes))
+                                            <!-- صاحب الطلب (العميل) وطرق التواصل -->
+                                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 rounded-3 bg-light border mb-2">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="@(string.IsNullOrEmpty(r.CustomerPhoto) ? "/img/default-avatar.png" : Api.GetAbsoluteUrl(r.CustomerPhoto))"
+                                                         class="rounded-circle border"
+                                                         style="width: 38px; height: 38px; object-fit: cover;"
+                                                         alt="@r.CustomerName"
+                                                         onerror="this.onerror=null;this.src='/img/default-avatar.png';" />
+                                                    <div>
+                                                        <div class="fw-bold small text-dark">
+                                                            <i class="fa-solid fa-user text-muted me-1"></i>@(string.IsNullOrEmpty(r.CustomerName) ? "عميل منصة خدماوي" : r.CustomerName)
+                                                        </div>
+                                                        @if (!string.IsNullOrEmpty(r.CustomerPhone))
+                                                        {
+                                                            <div class="x-small text-muted dir-ltr text-end">
+                                                                <i class="fa-solid fa-phone me-1 text-primary"></i>@r.CustomerPhone
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                </div>
+
+                                                <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                                                    <button class="btn btn-outline-info btn-sm rounded-pill px-2 py-0.5 x-small"
+                                                            @onclick="() => ViewCustomerProfile(r)" title="عرض بيانات العميل">
+                                                        <i class="fa-solid fa-id-card me-1"></i>البيانات
+                                                    </button>
+                                                    @if (!string.IsNullOrEmpty(r.UserId))
+                                                    {
+                                                        <button class="btn btn-outline-primary btn-sm rounded-pill px-2 py-0.5 x-small"
+                                                                @onclick="() => OpenChat(r.UserId, r.CustomerName)" title="مراسلة العميل في التطبيق">
+                                                            <i class="fa-solid fa-comments me-1"></i>مراسلة
+                                                        </button>
+                                                    }
+                                                    @if (!string.IsNullOrEmpty(r.CustomerPhone))
+                                                    {
+                                                        <a href="@PhoneNumberHelper.GetTelUrl(r.CustomerPhone)"
+                                                           class="btn btn-light border btn-sm rounded-pill px-2 py-0.5 x-small text-dark" title="اتصال هاتفي">
+                                                            <i class="fa-solid fa-phone text-success"></i>
+                                                        </a>
+                                                        <a href="@PhoneNumberHelper.GetWhatsAppUrl(r.CustomerPhone)"
+                                                           target="_blank"
+                                                           class="btn btn-success btn-sm rounded-pill px-2 py-0.5 x-small text-white" title="محادثة واتساب">
+                                                            <i class="fa-brands fa-whatsapp"></i>
+                                                        </a>
+                                                    }
+                                                </div>
+                                            </div>
+
+                                            <!-- نبذة وتفاصيل وملاحظات الطلب -->
+                                            <div class="p-2 rounded-3 bg-light-subtle border mb-2">
+                                                <div class="x-small fw-bold text-secondary mb-1 d-flex align-items-center gap-1">
+                                                    <i class="fa-solid fa-file-lines text-primary"></i>
+                                                    <span>تفاصيل ونبذة الطلب:</span>
+                                                </div>
+                                                @if (!string.IsNullOrEmpty(r.Notes))
+                                                {
+                                                    <div class="small text-dark" style="white-space: pre-line;">@r.Notes</div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="x-small text-muted fst-italic">طلب خدمة مباشر (لم يرفق العميل ملاحظات إضافية).</div>
+                                                }
+                                            </div>
+
+                                            <!-- الموعد المفضل للتنفيذ -->
+                                            @if (r.PreferredDate.HasValue)
                                             {
-                                                <div class="request-notes mb-2">
-                                                    <i class="fa-solid fa-comment-dots me-1 text-muted"></i>
-                                                    <span class="small">@r.Notes</span>
+                                                <div class="x-small text-muted mb-2 d-flex align-items-center gap-1">
+                                                    <i class="fa-solid fa-calendar-check text-success"></i>
+                                                    <span>الموعد المفضل:</span>
+                                                    <strong class="text-dark">@r.PreferredDate.Value.ToString("dd/MM/yyyy")</strong>
                                                 </div>
                                             }
 
-                                            @if (r.PreferredDate.HasValue)
+                                            <!-- ملاحظاتك السابقة -->
+                                            @if (!string.IsNullOrEmpty(r.ProviderNotes))
                                             {
-                                                <div class="x-small text-muted mb-2">
-                                                    <i class="fa-solid fa-calendar-check me-1 text-success"></i>
-                                                    التاريخ المفضل: @r.PreferredDate.Value.ToString("dd/MM/yyyy")
+                                                <div class="alert alert-secondary py-1 px-2 mb-2 x-small">
+                                                    <strong><i class="fa-solid fa-comment me-1"></i> ملاحظاتك:</strong>
+                                                    <p class="mb-0 mt-0.5">@r.ProviderNotes</p>
+                                                </div>
+                                            }
+
+                                            <!-- تقييم العميل لتجربته إن وُجد -->
+                                            @if (r.HasRated && r.RatingStars.HasValue)
+                                            {
+                                                <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 p-2 mb-2 x-small">
+                                                    <div class="d-flex align-items-center gap-1 mb-1">
+                                                        <strong class="text-dark"><i class="fa-solid fa-star text-warning me-1"></i>تقييم العميل:</strong>
+                                                        <div class="text-warning">
+                                                            @for (int st = 1; st <= 5; st++)
+                                                            {
+                                                                <i class="@(st <= r.RatingStars.Value ? "fa-solid" : "fa-regular") fa-star"></i>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                    @if (!string.IsNullOrWhiteSpace(r.RatingComment))
+                                                    {
+                                                        <div class="text-muted fst-italic">"@r.RatingComment"</div>
+                                                    }
                                                 </div>
                                             }
 
@@ -269,58 +424,159 @@
                 @foreach (var r in FilteredRequests)
                 {
                     <div class="glass-card p-3 animate-up">
-                        <div class="d-flex gap-3 mb-3">
-                            <div class="req-service-icon">
-                                <i class="fa-solid @r.ServiceIcon"></i>
-                            </div>
-                            <div class="flex-grow-1">
-                                <h6 class="fw-bold mb-1">@r.ServiceTitle</h6>
-                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <span class="badge @GetStatusBadge(r.Status) rounded-pill">
-                                        @GetStatusLabel(r.Status)
-                                    </span>
-                                    <span class="x-small text-muted">
-                                        <i class="fa-solid fa-calendar me-1"></i>
-                                        @r.RequestedAt.ToString("dd/MM/yyyy")
-                                    </span>
+                        <!-- رأس كارت الطلب: الخدمة والحالة -->
+                        <div class="d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-2.5">
+                                <div class="req-service-icon">
+                                    <i class="fa-solid @r.ServiceIcon"></i>
                                 </div>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-primary">@r.ServiceTitle</h6>
+                                    <div class="x-small text-muted">
+                                        <i class="fa-regular fa-clock me-1"></i>@r.RequestedAt.ToString("dd/MM/yyyy • hh:mm tt")
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="badge @GetStatusBadge(r.Status) rounded-pill px-3 py-1.5">
+                                @GetStatusLabel(r.Status)
+                            </span>
+                        </div>
+
+                        <!-- بيانات صاحب الطلب (العميل) وطرق التواصل -->
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2.5 rounded-3 bg-light border mb-3">
+                            <div class="d-flex align-items-center gap-2.5">
+                                <img src="@(string.IsNullOrEmpty(r.CustomerPhoto) ? "/img/default-avatar.png" : Api.GetAbsoluteUrl(r.CustomerPhoto))"
+                                     class="rounded-circle border shadow-sm"
+                                     style="width: 44px; height: 44px; object-fit: cover;"
+                                     alt="@r.CustomerName"
+                                     onerror="this.onerror=null;this.src='/img/default-avatar.png';" />
+                                <div>
+                                    <div class="small fw-bold text-dark mb-0.5">
+                                        <i class="fa-solid fa-user text-muted me-1"></i>@(string.IsNullOrEmpty(r.CustomerName) ? "عميل منصة خدماوي" : r.CustomerName)
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(r.CustomerPhone))
+                                    {
+                                        <div class="x-small text-muted dir-ltr text-end">
+                                            <i class="fa-solid fa-phone me-1 text-primary"></i>@r.CustomerPhone
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                                <button class="btn btn-sm btn-outline-info rounded-pill px-2.5 py-1 x-small fw-semibold"
+                                        @onclick="() => ViewCustomerProfile(r)">
+                                    <i class="fa-solid fa-id-card me-1"></i>بيانات العميل
+                                </button>
+                                @if (!string.IsNullOrEmpty(r.UserId))
+                                {
+                                    <button class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 x-small fw-semibold"
+                                            @onclick="() => OpenChat(r.UserId, r.CustomerName)">
+                                        <i class="fa-solid fa-comments me-1"></i>مراسلة
+                                    </button>
+                                }
+                                @if (!string.IsNullOrEmpty(r.CustomerPhone))
+                                {
+                                    <a href="@PhoneNumberHelper.GetTelUrl(r.CustomerPhone)"
+                                       class="btn btn-sm btn-light border rounded-pill px-2.5 py-1 x-small text-dark fw-semibold"
+                                       title="اتصال هاتفي">
+                                        <i class="fa-solid fa-phone text-success me-1"></i>اتصال
+                                    </a>
+                                    <a href="@PhoneNumberHelper.GetWhatsAppUrl(r.CustomerPhone)"
+                                       target="_blank"
+                                       class="btn btn-sm btn-success rounded-pill px-2.5 py-1 x-small text-white fw-semibold"
+                                       title="محادثة واتساب">
+                                        <i class="fa-brands fa-whatsapp me-1"></i>واتساب
+                                    </a>
+                                }
                             </div>
                         </div>
 
-                        @if (!string.IsNullOrEmpty(r.Notes))
+                        <!-- نبذة وتفاصيل وملاحظات الطلب -->
+                        <div class="p-3 rounded-3 bg-light-subtle border mb-3">
+                            <div class="small fw-bold text-secondary mb-1 d-flex align-items-center gap-1.5">
+                                <i class="fa-solid fa-note-sticky text-primary"></i>
+                                <span>نبذة وتفاصيل الطلب:</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(r.Notes))
+                            {
+                                <p class="mb-0 small text-dark mt-1" style="white-space: pre-line;">@r.Notes</p>
+                            }
+                            else
+                            {
+                                <p class="mb-0 x-small text-muted fst-italic">طلب خدمة مباشر (لم يرفق العميل ملاحظات إضافية).</p>
+                            }
+                        </div>
+
+                        <!-- معلومات الموعد المفضل إن وجد -->
+                        @if (r.PreferredDate.HasValue)
                         {
-                            <div class="alert alert-info py-2 small mb-3">
-                                <i class="fa-solid fa-note-sticky me-1"></i>@r.Notes
+                            <div class="alert alert-success bg-success bg-opacity-10 border-success border-opacity-25 py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-calendar-check text-success fs-5"></i>
+                                <div>
+                                    <span class="text-muted x-small d-block">الموعد المفضل للتنفيذ:</span>
+                                    <strong class="text-dark">@r.PreferredDate.Value.ToString("dd/MM/yyyy")</strong>
+                                </div>
                             </div>
                         }
 
-                        <div class="d-flex gap-2 flex-wrap">
+                        <!-- ملاحظات مقدم الخدمة السابقة إن وُجدت -->
+                        @if (!string.IsNullOrEmpty(r.ProviderNotes))
+                        {
+                            <div class="alert alert-secondary py-2 px-3 small mb-3">
+                                <strong><i class="fa-solid fa-comment me-1"></i> ملاحظاتك المسجلة:</strong>
+                                <p class="mb-0 mt-1">@r.ProviderNotes</p>
+                            </div>
+                        }
+
+                        <!-- تقييم العميل لتجربته إن وُجد -->
+                        @if (r.HasRated && r.RatingStars.HasValue)
+                        {
+                            <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 py-2 px-3 mb-3 small">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <strong class="text-dark"><i class="fa-solid fa-star text-warning me-1"></i> تقييم العميل للخدمة:</strong>
+                                    <div class="text-warning">
+                                        @for (int sIdx = 1; sIdx <= 5; sIdx++)
+                                        {
+                                            <i class="@(sIdx <= r.RatingStars.Value ? "fa-solid" : "fa-regular") fa-star"></i>
+                                        }
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(r.RatingComment))
+                                {
+                                    <p class="mb-0 text-muted fst-italic">"@r.RatingComment"</p>
+                                }
+                            </div>
+                        }
+
+                        <!-- أزرار الإجراءات للطلب -->
+                        <div class="d-flex gap-2 flex-wrap pt-1">
                             @if (r.Status == RequestStatus.Pending)
                             {
-                                <button class="btn btn-success btn-sm rounded-pill"
+                                <button class="btn btn-success btn-sm rounded-pill px-3"
                                         @onclick="() => UpdateStatus(r.Id, RequestStatus.Accepted)">
-                                    <i class="fa-solid fa-check me-1"></i>قبول
+                                    <i class="fa-solid fa-check me-1"></i>قبول الطلب
                                 </button>
-                                <button class="btn btn-danger btn-sm rounded-pill"
+                                <button class="btn btn-danger btn-sm rounded-pill px-3"
                                         @onclick="() => UpdateStatus(r.Id, RequestStatus.Rejected)">
-                                    <i class="fa-solid fa-times me-1"></i>رفض
+                                    <i class="fa-solid fa-times me-1"></i>رفض الطلب
                                 </button>
                             }
                             else if (r.Status == RequestStatus.Accepted)
                             {
-                                <button class="btn btn-primary btn-sm rounded-pill"
+                                <button class="btn btn-primary btn-sm rounded-pill px-3"
                                         @onclick="() => UpdateStatus(r.Id, RequestStatus.InProgress)">
                                     <i class="fa-solid fa-play me-1"></i>بدء التنفيذ
                                 </button>
                             }
                             else if (r.Status == RequestStatus.InProgress)
                             {
-                                <button class="btn btn-success btn-sm rounded-pill"
+                                <button class="btn btn-success btn-sm rounded-pill px-3"
                                         @onclick="() => UpdateStatus(r.Id, RequestStatus.Completed)">
-                                    <i class="fa-solid fa-check-double me-1"></i>إكمال
+                                    <i class="fa-solid fa-check-double me-1"></i>إكمال الطلب
                                 </button>
                             }
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill"
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3"
                                     @onclick='() => Navigation.NavigateTo($"/service/{r.ServiceId}")'>
                                 <i class="fa-solid fa-eye me-1"></i>عرض الخدمة
                             </button>
@@ -331,6 +587,106 @@
         }
     }
 </div>
+
+<!-- ── نافذة بيانات العميل المنبثقة ── -->
+@if (selectedCustomerRequest != null)
+{
+    <div class="modal fade show d-block" style="background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(6px); z-index: 1055;" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" dir="rtl" style="font-family: Tajawal, Arial, sans-serif;">
+                <!-- Header with Modern Gradient -->
+                <div class="p-4 text-white text-center position-relative" style="background: linear-gradient(135deg, #1d6070 0%, #2a7f8f 60%, #f47c30 100%);">
+                    <button type="button" class="btn-close btn-close-white position-absolute top-0 start-0 m-3" @onclick="CloseCustomerProfile"></button>
+                    
+                    <div class="mb-3 d-inline-block position-relative">
+                        <img src="@(string.IsNullOrEmpty(selectedCustomerRequest.CustomerPhoto) ? "/img/default-avatar.png" : Api.GetAbsoluteUrl(selectedCustomerRequest.CustomerPhoto))" 
+                             class="rounded-circle shadow border border-3 border-white object-fit-cover" 
+                             style="width: 86px; height: 86px; background: #ffffff;" 
+                             alt="@selectedCustomerRequest.CustomerName"
+                             onerror="this.onerror=null;this.src='/img/default-avatar.png';" />
+                        <span class="position-absolute bottom-0 end-0 bg-success p-1 rounded-circle border border-2 border-white" style="width: 14px; height: 14px;"></span>
+                    </div>
+                    
+                    <h5 class="fw-bold mb-1">@(string.IsNullOrEmpty(selectedCustomerRequest.CustomerName) ? "عميل منصة خدماوي" : selectedCustomerRequest.CustomerName)</h5>
+                    <div class="badge bg-white text-dark rounded-pill px-3 py-1 fw-bold shadow-sm">عميل معتمد بالمنصة 🌟</div>
+                </div>
+                
+                <!-- Body with Client Information -->
+                <div class="modal-body p-4 bg-light">
+                    <div class="d-flex flex-column gap-3">
+                        <!-- Service & Order Details Card -->
+                        <div class="p-3 bg-white rounded-3 border shadow-sm">
+                            <div class="fw-bold text-dark mb-2 pb-2 border-bottom d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-file-invoice text-primary"></i>
+                                <span>تفاصيل طلب الخدمة</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">الخدمة المطلوبة:</span>
+                                <span class="fw-bold text-primary">@selectedCustomerRequest.ServiceTitle</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small">تاريخ ووقت الطلب:</span>
+                                <span class="small fw-semibold text-secondary">@selectedCustomerRequest.RequestedAt.ToString("dd/MM/yyyy - hh:mm tt")</span>
+                            </div>
+                            @if (selectedCustomerRequest.PreferredDate.HasValue)
+                            {
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-muted small">الموعد المفضل للعميل:</span>
+                                    <span class="badge bg-success-subtle text-success fw-bold">@selectedCustomerRequest.PreferredDate.Value.ToString("dd/MM/yyyy")</span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Customer Notes if any -->
+                        @if (!string.IsNullOrEmpty(selectedCustomerRequest.Notes))
+                        {
+                            <div class="p-3 bg-white rounded-3 border shadow-sm">
+                                <div class="small fw-bold text-info mb-1 d-flex align-items-center gap-2">
+                                    <i class="fa-solid fa-comment-dots"></i>
+                                    <span>ملاحظات خاصة من العميل:</span>
+                                </div>
+                                <p class="mb-0 small text-dark mt-1" style="white-space: pre-line;">@selectedCustomerRequest.Notes</p>
+                            </div>
+                        }
+
+                        <!-- Contact Actions -->
+                        <div class="p-3 bg-white rounded-3 border shadow-sm">
+                            <div class="fw-bold text-dark mb-2 pb-2 border-bottom d-flex align-items-center gap-2">
+                                <i class="fa-solid fa-address-book text-success"></i>
+                                <span>طرق التواصل المباشر مع العميل</span>
+                            </div>
+                            
+                            <div class="d-flex flex-column gap-2">
+                                @if (!string.IsNullOrEmpty(selectedCustomerRequest.CustomerPhone))
+                                {
+                                    <div class="d-flex gap-2">
+                                        <a href="@PhoneNumberHelper.GetTelUrl(selectedCustomerRequest.CustomerPhone)" class="btn btn-outline-primary rounded-pill flex-grow-1 fw-bold py-2">
+                                            <i class="fa-solid fa-phone me-1"></i> اتصال: @selectedCustomerRequest.CustomerPhone
+                                        </a>
+                                        <a href="@PhoneNumberHelper.GetWhatsAppUrl(selectedCustomerRequest.CustomerPhone)" target="_blank" class="btn btn-success rounded-pill px-3 fw-bold py-2" title="محادثة واتساب">
+                                            <i class="fa-brands fa-whatsapp fs-5"></i>
+                                        </a>
+                                    </div>
+                                }
+                                
+                                @if (!string.IsNullOrEmpty(selectedCustomerRequest.UserId))
+                                {
+                                    <button class="btn btn-primary rounded-pill fw-bold py-2 shadow-sm" @onclick='() => { CloseCustomerProfile(); OpenChat(selectedCustomerRequest.UserId, selectedCustomerRequest.CustomerName); }'>
+                                        <i class="fa-solid fa-comments me-2"></i> بدء محادثة فورية في التطبيق
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer bg-white p-2 border-0 justify-content-center">
+                    <button class="btn btn-secondary rounded-pill px-5 fw-bold" @onclick="CloseCustomerProfile">إغلاق</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 <style>
     /* ── تبويبات ── */
@@ -364,12 +720,28 @@
     }
 
     /* ── بطاقة الخدمة ── */
-    .service-item { border-radius: 16px; overflow: hidden; }
+    .min-w-0 {
+        min-width: 0 !important;
+    }
+    .service-item.glass-card {
+        padding: 0 !important;
+        border-radius: 18px !important;
+        overflow: hidden !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
     .service-thumb {
         width: 72px; height: 72px; border-radius: 12px;
         overflow: hidden; background: #f1f5f9; flex-shrink: 0;
     }
     .service-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    .my-services-header-btn {
+        padding: 8px 18px !important;
+        font-size: 0.85rem !important;
+        white-space: nowrap !important;
+    }
 
     /* ── زر عدد الطلبات ── */
     .btn-requests-count {
@@ -544,4 +916,34 @@
         RequestStatus.Cancelled  => "ملغي",
         _                        => "غير معروف"
     };
+
+    private string GetWhatsAppShareLink(ServiceDto s)
+    {
+        var baseUrl = Navigation.BaseUri.TrimEnd('/');
+        var serviceUrl = $"{baseUrl}/service/{s.Id}";
+        var shareCardUrl = $"{baseUrl}/share/service/{s.Id}/og-image";
+        var appDownloadUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+
+        var text = $"🌟 أهلاً بكم! يسعدني تقديم خدمتي «{s.Title}» عبر منصة وتطبيق خدماوي:\n\n" +
+                   $"🔗 لتفاصيل الخدمة والتواصل والحجز مباشرة:\n{serviceUrl}\n\n" +
+                   $"🖼️ كارت الخدمة:\n{shareCardUrl}\n\n" +
+                   $"📲 حمّل تطبيق خدماوي الآن مجاناً:\n{appDownloadUrl}";
+
+        return $"https://wa.me/?text={Uri.EscapeDataString(text)}";
+    }
+
+    private ServiceRequestDto? selectedCustomerRequest;
+    private void ViewCustomerProfile(ServiceRequestDto request)
+    {
+        selectedCustomerRequest = request;
+    }
+    private void CloseCustomerProfile()
+    {
+        selectedCustomerRequest = null;
+    }
+    private void OpenChat(string userId, string? customerName)
+    {
+        var nameParam = !string.IsNullOrEmpty(customerName) ? $"?name={Uri.EscapeDataString(customerName)}" : "";
+        Navigation.NavigateTo($"/user/messages/{userId}{nameParam}");
+    }
 }

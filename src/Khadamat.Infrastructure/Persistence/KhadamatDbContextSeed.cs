@@ -36,6 +36,48 @@ public static class KhadamatDbContextSeed
                         ALTER TABLE AppSettings ADD ShowContactNumbers BIT NOT NULL CONSTRAINT DF_AppSettings_ShowContactNumbers DEFAULT 0;
                     IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'RequireLoginToViewContactNumbers')
                         ALTER TABLE AppSettings ADD RequireLoginToViewContactNumbers BIT NOT NULL CONSTRAINT DF_AppSettings_RequireLoginToViewContactNumbers DEFAULT 1;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'MaxServiceImages')
+                        ALTER TABLE AppSettings ADD MaxServiceImages INT NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'MinSupportedMobileVersion')
+                        ALTER TABLE AppSettings ADD MinSupportedMobileVersion NVARCHAR(50) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'MinSupportedMobileBuild')
+                        ALTER TABLE AppSettings ADD MinSupportedMobileBuild INT NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'LatestMobileVersion')
+                        ALTER TABLE AppSettings ADD LatestMobileVersion NVARCHAR(50) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'LatestMobileBuild')
+                        ALTER TABLE AppSettings ADD LatestMobileBuild INT NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'IsForceUpdateEnabled')
+                        ALTER TABLE AppSettings ADD IsForceUpdateEnabled BIT NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'ForceUpdateMessage')
+                        ALTER TABLE AppSettings ADD ForceUpdateMessage NVARCHAR(MAX) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookAutoPostEnabled')
+                        ALTER TABLE AppSettings ADD FacebookAutoPostEnabled BIT NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookPageId')
+                        ALTER TABLE AppSettings ADD FacebookPageId NVARCHAR(100) NULL;
+                    IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookPageAccessToken')
+                        ALTER TABLE AppSettings ADD FacebookPageAccessToken NVARCHAR(MAX) NULL;
+
+                    UPDATE AppSettings SET FacebookAutoPostEnabled = 1 WHERE FacebookAutoPostEnabled IS NULL;
+                    UPDATE AppSettings SET FacebookPageId = N'1449319534921261' WHERE FacebookPageId IS NULL OR FacebookPageId = N'';
+                    UPDATE AppSettings SET FacebookPageAccessToken = N'EAAPaWUb7EW8BTPGeZCIRqqoEtszxqR1lwiiFTCgMHD7ApreQZBZBe4yvqBFX0S9RxqPqAlbAw9LXZAhMNY9Ug0SgXBwbYjfHCdXxZAiD6ZCqpiKtM00NPEL3iQsZBSYf95n3EafKsZBja5tC5q7FP0YJ601jZCU31q470IYD7XFjyl9wOGEeZAAjY3Nl6R21K4bKLGp5bJY2DJ5eldtsP8WeSoSkSiz9lf4j6vMMLT' WHERE FacebookPageAccessToken IS NULL OR FacebookPageAccessToken = N'';
+
+                    UPDATE AppSettings SET MaxServiceImages = 3 WHERE MaxServiceImages IS NULL;
+                    UPDATE AppSettings SET MaxServicesPerProvider = 10 WHERE MaxServicesPerProvider IS NULL;
+                    UPDATE AppSettings SET MarketplaceDefaultListingDays = 30 WHERE MarketplaceDefaultListingDays IS NULL;
+                    UPDATE AppSettings SET MarketplaceMaxListingsPerUser = 10 WHERE MarketplaceMaxListingsPerUser IS NULL;
+                    UPDATE AppSettings SET MarketplaceRequireApproval = 1 WHERE MarketplaceRequireApproval IS NULL;
+                    UPDATE AppSettings SET MarketplaceAutoExpire = 1 WHERE MarketplaceAutoExpire IS NULL;
+                    UPDATE AppSettings SET AllowUserRegistration = 1 WHERE AllowUserRegistration IS NULL;
+                    UPDATE AppSettings SET RequireEmailVerification = 0 WHERE RequireEmailVerification IS NULL;
+                    UPDATE AppSettings SET EnableReviewAutoApproval = 1 WHERE EnableReviewAutoApproval IS NULL;
+                    UPDATE AppSettings SET EnableAppSounds = 1 WHERE EnableAppSounds IS NULL;
+                    UPDATE AppSettings SET IsMaintenanceMode = 0 WHERE IsMaintenanceMode IS NULL;
+                    UPDATE AppSettings SET EnableTesterTracking = 0 WHERE EnableTesterTracking IS NULL;
+                    UPDATE AppSettings SET ShowContactNumbers = 0 WHERE ShowContactNumbers IS NULL;
+                    UPDATE AppSettings SET RequireLoginToViewContactNumbers = 1 WHERE RequireLoginToViewContactNumbers IS NULL;
+                    UPDATE AppSettings SET IsForceUpdateEnabled = 0 WHERE IsForceUpdateEnabled IS NULL;
+                    UPDATE AppSettings SET MinSupportedMobileBuild = 1 WHERE MinSupportedMobileBuild IS NULL;
+                    UPDATE AppSettings SET LatestMobileBuild = 30 WHERE LatestMobileBuild IS NULL;
 
                     IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'ServiceImages')
                     BEGIN
@@ -203,49 +245,23 @@ public static class KhadamatDbContextSeed
                     END
                 ");
 
-                // Seed / renew the default Google Play tester campaign
-                var existingTesterCampaign = await context.ReminderCampaigns
-                    .FirstOrDefaultAsync(r => !r.IsDeleted &&
-                        r.Title == "تذكير المختبرين بالاستخدام اليومي");
+                // Testing phase concluded: Ensure all tester campaigns remain cancelled and deactivated
+                var existingTesterCampaigns = await context.ReminderCampaigns
+                    .Where(r => r.TargetAudience == ReminderTargetAudience.Testers || 
+                                r.Title.Contains("مختبر") || 
+                                (r.InternalDescription != null && r.InternalDescription.Contains("الاختبار المغلق")))
+                    .ToListAsync();
 
-                if (existingTesterCampaign == null)
+                foreach (var tc in existingTesterCampaigns)
                 {
-                    // First time seed
-                    var defaultTesterReminder = new ReminderCampaign
-                    {
-                        Title = "تذكير المختبرين بالاستخدام اليومي",
-                        InternalDescription = "دعم الاختبار المغلق لتطبيق خدماوى على Google Play",
-                        Message = "مرحبًا بك في اختبار خدماوى! افتح التطبيق اليوم، وجرّب إحدى وظائفه، وساعدنا في اكتشاف أي مشكلة أو اقتراح تحسين قبل الإطلاق الرسمي. شكرًا لمشاركتك.",
-                        Language = "ar",
-                        Status = ReminderStatus.Active,
-                        StartDate = DateTime.UtcNow,
-                        EndDate = null, // No hard end date - admin controls via Status
-                        RecurrenceType = ReminderRecurrenceType.Daily,
-                        ScheduledTime = new TimeSpan(20, 0, 0),
-                        IntervalValue = 1,
-                        DurationDays = null, // Indefinite
-                        TimeZoneId = "Local",
-                        Priority = ReminderPriority.Normal,
-                        TargetAudience = ReminderTargetAudience.Testers,
-                        DisplayType = ReminderDisplayType.NotificationBar,
-                        ActionRoute = "/",
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                        CreatedBy = "System"
-                    };
-                    await context.ReminderCampaigns.AddAsync(defaultTesterReminder);
-                    await context.SaveChangesAsync();
+                    tc.IsActive = false;
+                    tc.Status = ReminderStatus.Expired;
+                    tc.IsDeleted = true;
+                    tc.UpdatedAt = DateTime.UtcNow;
+                    tc.UpdatedBy = "System";
                 }
-                else if (existingTesterCampaign.Status == ReminderStatus.Active &&
-                         existingTesterCampaign.EndDate.HasValue &&
-                         existingTesterCampaign.EndDate.Value < DateTime.UtcNow)
+                if (existingTesterCampaigns.Any())
                 {
-                    // Campaign is still marked Active but EndDate has passed — auto-renew it
-                    existingTesterCampaign.StartDate = DateTime.UtcNow;
-                    existingTesterCampaign.EndDate = null; // Remove expiry to keep it running
-                    existingTesterCampaign.DurationDays = null;
-                    existingTesterCampaign.UpdatedAt = DateTime.UtcNow;
-                    existingTesterCampaign.UpdatedBy = "System";
                     await context.SaveChangesAsync();
                 }
 
@@ -856,7 +872,7 @@ public static class KhadamatDbContextSeed
 
     private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)
     {
-        string[] roles = { "SuperAdmin", "SystemAdmin", "User" };
+        string[] roles = { "SuperAdmin", "SystemAdmin", "User", "Provider" };
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))

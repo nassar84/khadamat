@@ -129,7 +129,15 @@
                     <div class="no-results-card text-center py-5 animate-up">
                         <div class="no-results-icon mb-3">🔍</div>
                         <h5 class="fw-bold">لا توجد نتائج</h5>
-                        <p class="text-muted small mb-4">لم نجد خدمات مطابقة لـ "@searchedQuery"</p>
+                        <p class="text-muted small mb-3">لم نجد خدمات مطابقة لـ "@searchedQuery"</p>
+                        
+                        <div class="mb-4 p-3 rounded-4 bg-light border border-dashed d-inline-block text-center" style="max-width: 420px;">
+                            <p class="small text-muted mb-2">تعرف حد شاطر بيقدم خدمة في هذا المجال؟</p>
+                            <button class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" @onclick="() => showNominateModal = true">
+                                <i class="fa-solid fa-user-plus me-1"></i> رشح صاحب خدمة الآن
+                            </button>
+                        </div>
+
                         <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
                             @foreach (var s in trendingSearches.Take(3))
                             {
@@ -162,6 +170,7 @@
             </div>
         }
     </div>
+    <Khadamat.BlazorUI.Shared.Components.NominateProviderModal @bind-IsOpen="showNominateModal" />
 </div>
 
 <style>
@@ -455,6 +464,7 @@
 @inject Khadamat.BlazorUI.Services.SoundService SoundService
 
 @code {
+    private bool showNominateModal = false;
     private string? currentQuery;
     private string? searchedQuery;
     private List<ServiceDto>? results;
