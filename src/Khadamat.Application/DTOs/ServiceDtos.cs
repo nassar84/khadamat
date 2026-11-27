@@ -30,6 +30,8 @@ public class ServiceDto
     
     // Media
     public List<string> Images { get; set; } = new List<string>();
+    public List<string> MenuImages { get; set; } = new List<string>();
+    public List<ServiceImageDto> ServiceImages { get; set; } = new();
     public string? YouTubeUrl { get; set; }
     
     // Status & Metadata
@@ -96,7 +98,17 @@ public class ServiceCreateDto
     public int? SpecializationId { get; set; }
     public string Location { get; set; } = string.Empty;
     public List<string> Images { get; set; } = new List<string>();
+    public List<string> MenuImages { get; set; } = new List<string>();
     public string? YouTubeUrl { get; set; }
+}
+
+public class ServiceImageDto
+{
+    public int Id { get; set; }
+    public string ImageUrl { get; set; } = string.Empty;
+    public int DisplayOrder { get; set; }
+    public bool IsMain { get; set; }
+    public bool IsMenu { get; set; }
 }
 
 public class ReviewDto

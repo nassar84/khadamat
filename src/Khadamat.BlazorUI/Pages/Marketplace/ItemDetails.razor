@@ -254,6 +254,12 @@
                                     <button class="btn btn-primary btn-lg rounded-pill shadow-sm" @onclick="CallSeller">
                                         <i class="fa-solid fa-phone me-2"></i>اتصل بالبائع
                                     </button>
+                                    @if (!string.IsNullOrEmpty(item.ContactPhone))
+                                    {
+                                        <a href="https://wa.me/2@(item.ContactPhone.TrimStart('0'))?text=@Uri.EscapeDataString($"مرحباً، بخصوص إعلانك على خدماوي: {item.Title}")" target="_blank" class="btn btn-success btn-lg rounded-pill shadow-sm text-white d-flex align-items-center justify-content-center">
+                                            <i class="fa-brands fa-whatsapp me-2 fs-5"></i>تواصل عبر واتساب
+                                        </a>
+                                    }
                                     <button class="btn btn-outline-dark rounded-pill" @onclick="ChatWithSeller">
                                         <i class="fa-solid fa-comment-dots me-2"></i>مراسلة
                                     </button>
@@ -268,33 +274,30 @@
                         </div>
 
                         <!-- Seller Card -->
-                        @if (!string.IsNullOrEmpty(item.SellerName))
-                        {
-                            <div class="seller-card-glass p-4">
-                                <h6 class="fw-bold mb-3">
-                                    <i class="fa-solid fa-user me-2 text-primary opacity-50"></i>البائع
-                                </h6>
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="seller-avatar">
-                                        @(item.SellerName?.Length > 0 ? item.SellerName[0].ToString() : "؟")
+                        <div class="seller-card-glass p-4">
+                            <h6 class="fw-bold mb-3">
+                                <i class="fa-solid fa-user me-2 text-primary opacity-50"></i>البائع
+                            </h6>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="seller-avatar">
+                                    @(!string.IsNullOrWhiteSpace(item.SellerName) ? item.SellerName[0].ToString() : "ص")
+                                </div>
+                                <div>
+                                    <div class="fw-bold">@(!string.IsNullOrWhiteSpace(item.SellerName) ? item.SellerName : "صاحب الإعلان")</div>
+                                    <div class="text-muted small">
+                                        <i class="fa-solid fa-shield-check text-success me-1"></i>عضو موثق
                                     </div>
-                                    <div>
-                                        <div class="fw-bold">@item.SellerName</div>
-                                        <div class="text-muted small">
-                                            <i class="fa-solid fa-shield-check text-success me-1"></i>عضو موثق
+                                    @if (!string.IsNullOrEmpty(item.ContactPhone) && !isOwner)
+                                    {
+                                        <div class="mt-1">
+                                            <a class="text-muted small text-decoration-none" href="@PhoneNumberHelper.GetTelUrl(item.ContactPhone)">
+                                                <i class="fa-solid fa-phone me-1"></i>@item.ContactPhone
+                                            </a>
                                         </div>
-                                        @if (!string.IsNullOrEmpty(item.ContactPhone) && !isOwner)
-                                        {
-                                            <div class="mt-1">
-                                                <a class="text-muted small text-decoration-none" href="@PhoneNumberHelper.GetTelUrl(item.ContactPhone)">
-                                                    <i class="fa-solid fa-phone me-1"></i>@item.ContactPhone
-                                                </a>
-                                            </div>
-                                        }
-                                    </div>
+                                    }
                                 </div>
                             </div>
-                        }
+                        </div>
 
                         <!-- Safety Tips -->
                         <div class="safety-card p-3 mt-4">

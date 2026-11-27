@@ -24,34 +24,52 @@ public class FavoritesController : ControllerBase
     [Authorize]
     public async Task<ActionResult<ApiResponse<List<ServiceDto>>>> GetMyFavorites()
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
+                     ?? User.FindFirst("nameid")?.Value;
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
-        var favorites = await _context.Favorites
-            .Include(f => f.Service)
-                .ThenInclude(s => s.SubCategory)
-            .Include(f => f.Service.City)
-            .Include(f => f.Service.Ratings)
-            .Where(f => f.UserId == userId && f.ServiceId != null)
-            .Select(f => f.Service)
-            .ToListAsync();
-
-        // Convert to ServiceDto
-        var dtos = favorites.Select(s => new ServiceDto
+        try
         {
-            Id = s.Id,
-            Title = s.Name,
-            Description = s.Description,
-            Price = s.Price,
-            Images = string.IsNullOrEmpty(s.ImageUrl) ? new List<string>() : new List<string> { s.ImageUrl },
-            SubCategoryName = s.SubCategory?.Name ?? "",
-            CityName = s.City?.City_Name_AR ?? "",
-            IsApproved = s.Approved,
-            Rating = s.Ratings.Any() ? (double)s.Ratings.Average(r => r.Stars) : 0,
-            IsFavorite = true
-        }).ToList();
+            var favorites = await _context.Favorites
+                .AsNoTracking()
+                .Include(f => f.Service)
+                    .ThenInclude(s => s!.SubCategory)
+                .Include(f => f.Service)
+                    .ThenInclude(s => s!.Category)
+                .Include(f => f.Service)
+                    .ThenInclude(s => s!.City)
+                .Include(f => f.Service)
+                    .ThenInclude(s => s!.Ratings)
+                .Where(f => f.UserId == userId && f.ServiceId != null && f.Service != null)
+                .Select(f => f.Service!)
+                .ToListAsync();
 
-        return Ok(ApiResponse<List<ServiceDto>>.Succeed(dtos));
+            // Convert to ServiceDto
+            var dtos = favorites
+                .Where(s => s != null)
+                .Select(s => new ServiceDto
+                {
+                    Id = s.Id,
+                    Title = s.Name ?? "",
+                    Description = s.Description ?? "",
+                    Price = s.Price,
+                    Images = string.IsNullOrEmpty(s.ImageUrl) ? new List<string>() : new List<string> { s.ImageUrl },
+                    SubCategoryName = s.SubCategory?.Name ?? "",
+                    CategoryName = s.Category?.Name ?? "",
+                    CityName = s.City?.City_Name_AR ?? "",
+                    IsApproved = s.Approved,
+                    Rating = s.Ratings != null && s.Ratings.Any() ? (double)s.Ratings.Average(r => r.Stars) : 0,
+                    IsFavorite = true
+                }).ToList();
+
+            return Ok(ApiResponse<List<ServiceDto>>.Succeed(dtos));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Favorites] GetMyFavorites error: {ex.Message}");
+            return Ok(ApiResponse<List<ServiceDto>>.Succeed(new List<ServiceDto>()));
+        }
     }
 
     [HttpPost("toggle/{serviceId}")]

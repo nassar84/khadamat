@@ -71,22 +71,44 @@
     <div class="filters-card mb-3">
         <div class="row g-2 g-md-3 align-items-end">
             <!-- Search -->
-            <div class="col-12 col-md-6 col-lg-4">
-                <label>بحث سريع</label>
+            <div class="col-12 col-md-6 col-lg-3">
+                <label class="form-label small fw-bold text-secondary mb-1">
+                    <i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>بحث شامل وسريع
+                </label>
                 <div class="position-relative">
                     <i class="fa-solid fa-magnifying-glass position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
                     <input type="text"
-                           class="form-control rounded-pill ps-5 pe-3 bg-light border-0 py-2 small"
-                           placeholder="الاسم، الهاتف، التصنيف، المدينة..."
+                           class="form-control rounded-pill ps-5 pe-4 bg-light border-0 py-2 small"
+                           placeholder="الاسم، الفئة، الهاتف، المدينة..."
                            @bind="searchQuery"
                            @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(searchQuery))
+                    {
+                        <button type="button" class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y me-2 text-muted p-0" @onclick="() => searchQuery = string.Empty">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </button>
+                    }
                 </div>
             </div>
 
             @if (activeTab == "services")
             {
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>فئة الخدمة</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-layer-group me-1 text-primary"></i>الفئة الرئيسية
+                    </label>
+                    <select class="form-select rounded-pill small" @bind="filterMainCategory">
+                        <option value="">كل الفئات الرئيسية</option>
+                        @foreach (var mc in MainCategoryOptions)
+                        {
+                            <option value="@mc">@mc</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-tags me-1 text-primary"></i>فئة الخدمة
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterCategory">
                         <option value="">كل الفئات</option>
                         @foreach (var c in CategoryOptions)
@@ -96,7 +118,21 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>صاحب الخدمة</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-tag me-1 text-primary"></i>الفئة الفرعية
+                    </label>
+                    <select class="form-select rounded-pill small" @bind="filterSubCategory">
+                        <option value="">كل الفئات الفرعية</option>
+                        @foreach (var sc in SubCategoryOptions)
+                        {
+                            <option value="@sc">@sc</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-user-tie me-1 text-primary"></i>صاحب الخدمة
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterProvider">
                         <option value="">الكل</option>
                         @foreach (var p in ServiceProviderOptions)
@@ -106,12 +142,26 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>المدينة</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-location-dot me-1 text-danger"></i>المدينة
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterCity">
-                        <option value="">الكل</option>
+                        <option value="">كل المدن</option>
                         @foreach (var c in ServiceCityOptions)
                         {
                             <option value="@c">@c</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-map me-1 text-danger"></i>المحافظة
+                    </label>
+                    <select class="form-select rounded-pill small" @bind="filterGovernorate">
+                        <option value="">كل المحافظات</option>
+                        @foreach (var g in ServiceGovernorateOptions)
+                        {
+                            <option value="@g">@g</option>
                         }
                     </select>
                 </div>
@@ -119,9 +169,11 @@
             else if (activeTab == "providers")
             {
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>المدينة / المنطقة</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-location-dot me-1 text-danger"></i>المدينة / المنطقة
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterCity">
-                        <option value="">الكل</option>
+                        <option value="">كل المدن</option>
                         @foreach (var c in ProviderCityOptions)
                         {
                             <option value="@c">@c</option>
@@ -129,7 +181,9 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>صاحب الخدمة</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-user-tie me-1 text-primary"></i>صاحب الخدمة
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterProvider">
                         <option value="">الكل</option>
                         @foreach (var p in ProviderNameOptions)
@@ -138,11 +192,37 @@
                         }
                     </select>
                 </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-briefcase me-1 text-primary"></i>التخصص / النشاط
+                    </label>
+                    <select class="form-select rounded-pill small" @bind="filterExpertise">
+                        <option value="">كل التخصصات</option>
+                        @foreach (var exp in ProviderExpertiseOptions)
+                        {
+                            <option value="@exp">@exp</option>
+                        }
+                    </select>
+                </div>
             }
             else
             {
                 <div class="col-6 col-md-3 col-lg-2">
-                    <label>مقدم الطلب</label>
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-briefcase me-1 text-primary"></i>الخدمة
+                    </label>
+                    <select class="form-select rounded-pill small" @bind="filterEditService">
+                        <option value="">كل الخدمات</option>
+                        @foreach (var s in EditServiceOptions)
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label class="form-label small fw-bold text-secondary mb-1">
+                        <i class="fa-solid fa-user me-1 text-primary"></i>مقدم الطلب
+                    </label>
                     <select class="form-select rounded-pill small" @bind="filterProvider">
                         <option value="">الكل</option>
                         @foreach (var p in RequesterOptions)
@@ -155,21 +235,23 @@
 
             <!-- Date range -->
             <div class="col-6 col-md-3 col-lg-2">
-                <label>من تاريخ</label>
+                <label class="form-label small fw-bold text-secondary mb-1">من تاريخ</label>
                 <input type="date" class="form-control rounded-pill small" @bind="dateFrom" />
             </div>
             <div class="col-6 col-md-3 col-lg-2">
-                <label>إلى تاريخ</label>
+                <label class="form-label small fw-bold text-secondary mb-1">إلى تاريخ</label>
                 <input type="date" class="form-control rounded-pill small" @bind="dateTo" />
             </div>
 
             <!-- Sort -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <label>الترتيب</label>
+            <div class="col-12 col-md-6 col-lg-2">
+                <label class="form-label small fw-bold text-secondary mb-1">الترتيب</label>
                 <select class="form-select rounded-pill small" @bind="sortMode">
                     <option value="default">الفئة ثم التاريخ ثم صاحب الخدمة</option>
                     <option value="date_desc">التاريخ (الأحدث أولاً)</option>
                     <option value="date_asc">التاريخ (الأقدم أولاً)</option>
+                    <option value="title_asc">اسم الخدمة أبجدياً (أ - ي)</option>
+                    <option value="provider_asc">صاحب الخدمة أبجدياً (أ - ي)</option>
                 </select>
             </div>
 
@@ -247,7 +329,7 @@
                                     <div class="flex-grow-1 min-w-0">
                                         <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
                                             <h6 class="fw-bold mb-0 text-dark text-truncate">@provider.Name</h6>
-                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 x-small">
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 x-small flex-shrink-0">
                                                 طلب انضمام جديد
                                             </span>
                                         </div>
@@ -415,13 +497,19 @@
                             <div class="approval-card glass-card p-0 rounded-4 overflow-hidden shadow-sm h-100 d-flex flex-column border">
                                 <!-- Top Bar -->
                                 <div class="p-3 bg-light border-bottom d-flex align-items-center justify-content-between gap-2">
-                                    <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-bold">
+                                    <div class="d-flex align-items-center gap-1.5 flex-wrap min-w-0">
+                                        @if (!string.IsNullOrEmpty(service.MainCategoryName))
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2.5 py-1 x-small fw-bold" title="الفئة الرئيسية">
+                                                <i class="fa-solid fa-layer-group me-1 text-primary"></i>@service.MainCategoryName
+                                            </span>
+                                        }
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 x-small fw-bold" title="فئة الخدمة">
                                             @service.CategoryName
                                         </span>
                                         @if (!string.IsNullOrEmpty(service.SubCategoryName))
                                         {
-                                            <span class="badge bg-light text-muted border rounded-pill px-2 py-1 x-small">
+                                            <span class="badge bg-light text-muted border rounded-pill px-2 py-1 x-small" title="الفئة الفرعية">
                                                 @service.SubCategoryName
                                             </span>
                                         }
@@ -497,11 +585,11 @@
                                     }
 
                                     <!-- Provider Info Bar -->
-                                    <div class="p-2 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2 mt-auto">
-                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <div class="p-2 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2 mt-auto flex-wrap">
+                                        <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1" style="min-width: 0;">
                                             <img src="@Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.DefaultImages.GetUserAvatar(service.ProviderName, null, service.ProviderPhoto))"
-                                                 class="rounded-circle border" width="34" height="34" alt="@service.ProviderName" />
-                                            <div class="min-w-0">
+                                                 class="rounded-circle border flex-shrink-0" width="34" height="34" alt="@service.ProviderName" />
+                                            <div class="min-w-0 flex-grow-1" style="min-width: 0;">
                                                 <div class="fw-bold small text-dark text-truncate">@service.ProviderName</div>
                                                 <div class="x-small text-muted">صاحب الخدمة</div>
                                             </div>
@@ -509,7 +597,7 @@
 
                                         @if (!string.IsNullOrEmpty(service.Phone1) || !string.IsNullOrEmpty(service.WhatsApp))
                                         {
-                                            <div class="d-flex gap-1">
+                                            <div class="d-flex gap-1 flex-shrink-0">
                                                 @if (!string.IsNullOrEmpty(service.Phone1))
                                                 {
                                                     <a href="@PhoneNumberHelper.GetTelUrl(service.Phone1)" class="btn btn-xs btn-outline-primary rounded-circle" title="اتصال">
@@ -895,13 +983,18 @@
     private List<ServiceEditRequestDto> pendingEdits = new();
 
     // ── Filters ──
+    private string? filterMainCategory;
     private string? filterCategory;
+    private string? filterSubCategory;
     private string? filterProvider;
     private string? filterCity;
+    private string? filterGovernorate;
+    private string? filterExpertise;
+    private string? filterEditService;
     private DateTime? dateFrom;
     private DateTime? dateTo;
 
-    /// <summary>default = فئة الخدمة ← التاريخ ← صاحب الخدمة ← أبجدى، أو الترتيب بالتاريخ فقط.</summary>
+    /// <summary>default = الفئة (رئيسية/فرعية) ← التاريخ ← صاحب الخدمة ← أبجدى، أو الترتيب بالتاريخ فقط.</summary>
     private string sortMode = "default";
 
     // Modal state
@@ -917,9 +1010,14 @@
 
     private bool HasActiveFilters =>
         !string.IsNullOrWhiteSpace(searchQuery) ||
+        !string.IsNullOrWhiteSpace(filterMainCategory) ||
         !string.IsNullOrWhiteSpace(filterCategory) ||
+        !string.IsNullOrWhiteSpace(filterSubCategory) ||
         !string.IsNullOrWhiteSpace(filterProvider) ||
         !string.IsNullOrWhiteSpace(filterCity) ||
+        !string.IsNullOrWhiteSpace(filterGovernorate) ||
+        !string.IsNullOrWhiteSpace(filterExpertise) ||
+        !string.IsNullOrWhiteSpace(filterEditService) ||
         dateFrom.HasValue || dateTo.HasValue;
 
     protected override async Task OnInitializedAsync()
@@ -946,9 +1044,14 @@
         if (activeTab == tab) return;
         activeTab = tab;
         // مسح الفلاتر الخاصة بالنوع السابق حتى لا تُفلتر القائمة الجديدة بشكل غير مقصود
+        filterMainCategory = null;
         filterCategory = null;
+        filterSubCategory = null;
         filterProvider = null;
         filterCity = null;
+        filterGovernorate = null;
+        filterExpertise = null;
+        filterEditService = null;
         dateFrom = null;
         dateTo = null;
     }
@@ -956,9 +1059,14 @@
     private void ClearFilters()
     {
         searchQuery = "";
+        filterMainCategory = null;
         filterCategory = null;
+        filterSubCategory = null;
         filterProvider = null;
         filterCity = null;
+        filterGovernorate = null;
+        filterExpertise = null;
+        filterEditService = null;
         dateFrom = null;
         dateTo = null;
     }
@@ -1000,8 +1108,25 @@
     }
 
     // ── قوائم الفلترة (من البيانات المتاحة فعلياً) ──
+    private IEnumerable<string> MainCategoryOptions =>
+        pendingServices.Select(s => s.MainCategoryName)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct()
+            .OrderBy(v => v, StringComparer.CurrentCulture);
+
     private IEnumerable<string> CategoryOptions =>
-        pendingServices.Select(s => s.CategoryName)
+        pendingServices
+            .Where(s => string.IsNullOrWhiteSpace(filterMainCategory) || s.MainCategoryName == filterMainCategory)
+            .Select(s => s.CategoryName)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct()
+            .OrderBy(v => v, StringComparer.CurrentCulture);
+
+    private IEnumerable<string> SubCategoryOptions =>
+        pendingServices
+            .Where(s => (string.IsNullOrWhiteSpace(filterMainCategory) || s.MainCategoryName == filterMainCategory) &&
+                        (string.IsNullOrWhiteSpace(filterCategory) || s.CategoryName == filterCategory))
+            .Select(s => s.SubCategoryName)
             .Where(v => !string.IsNullOrWhiteSpace(v))
             .Distinct()
             .OrderBy(v => v, StringComparer.CurrentCulture);
@@ -1019,6 +1144,13 @@
             .Distinct()
             .OrderBy(v => v, StringComparer.CurrentCulture);
 
+    private IEnumerable<string> ServiceGovernorateOptions =>
+        pendingServices.Select(s => s.GovernorateName)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v!)
+            .Distinct()
+            .OrderBy(v => v, StringComparer.CurrentCulture);
+
     private IEnumerable<string> ProviderCityOptions =>
         pendingProviders.Select(p => p.City)
             .Where(v => !string.IsNullOrWhiteSpace(v))
@@ -1027,6 +1159,18 @@
 
     private IEnumerable<string> ProviderNameOptions =>
         pendingProviders.Select(DisplayProviderName)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct()
+            .OrderBy(v => v, StringComparer.CurrentCulture);
+
+    private IEnumerable<string> ProviderExpertiseOptions =>
+        pendingProviders.Select(p => p.Expertise)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct()
+            .OrderBy(v => v, StringComparer.CurrentCulture);
+
+    private IEnumerable<string> EditServiceOptions =>
+        pendingEdits.Select(e => e.ServiceName)
             .Where(v => !string.IsNullOrWhiteSpace(v))
             .Distinct()
             .OrderBy(v => v, StringComparer.CurrentCulture);
@@ -1040,8 +1184,34 @@
     private static string DisplayProviderName(PendingProviderDto p) =>
         string.IsNullOrWhiteSpace(p.BusinessName) ? (p.Name ?? "") : p.BusinessName;
 
-    private static bool Has(string? haystack, string needle) =>
-        !string.IsNullOrEmpty(haystack) && haystack.ToLowerInvariant().Contains(needle);
+    private static string NormalizeForSearch(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+        return input.Trim().ToLowerInvariant()
+            .Replace("أ", "ا").Replace("إ", "ا").Replace("آ", "ا")
+            .Replace("ة", "ه").Replace("ى", "ي");
+    }
+
+    private static bool HasNormalized(string? haystack, string needleNormalized)
+    {
+        if (string.IsNullOrEmpty(haystack) || string.IsNullOrEmpty(needleNormalized)) return false;
+        return NormalizeForSearch(haystack).Contains(needleNormalized);
+    }
+
+    private static bool MatchPhone(string? phone, string query)
+    {
+        if (string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(query)) return false;
+        var cleanPhone = new string(phone.Where(char.IsDigit).ToArray());
+        var cleanQuery = new string(query.Where(char.IsDigit).ToArray());
+        if (string.IsNullOrEmpty(cleanQuery)) return false;
+
+        if (cleanPhone.StartsWith("20") && cleanPhone.Length > 2) cleanPhone = cleanPhone.Substring(2);
+        if (cleanQuery.StartsWith("20") && cleanQuery.Length > 2) cleanQuery = cleanQuery.Substring(2);
+        if (cleanPhone.StartsWith("0")) cleanPhone = cleanPhone.TrimStart('0');
+        if (cleanQuery.StartsWith("0")) cleanQuery = cleanQuery.TrimStart('0');
+
+        return cleanPhone.Contains(cleanQuery) || cleanQuery.Contains(cleanPhone);
+    }
 
     private bool InDateRange(DateTime dt)
     {
@@ -1051,7 +1221,6 @@
     }
 
     // ── القوائم المفلترة والمرتبة ──
-    // الترتيب المطلوب: فئة الخدمة ثم التاريخ ثم صاحب الخدمة ثم أبجدي
     private List<PendingProviderDto> FilteredProviders
     {
         get
@@ -1060,19 +1229,28 @@
 
             if (!string.IsNullOrWhiteSpace(searchQuery))
             {
-                var t = searchQuery.Trim().ToLowerInvariant();
+                var t = NormalizeForSearch(searchQuery);
                 q = q.Where(p =>
-                    Has(p.Name, t) || Has(p.BusinessName, t) || Has(p.Phone, t) ||
-                    Has(p.City, t) || Has(p.Expertise, t) || Has(p.Email, t));
+                    HasNormalized(p.Name, t) ||
+                    HasNormalized(p.BusinessName, t) ||
+                    HasNormalized(p.Phone, t) ||
+                    HasNormalized(p.City, t) ||
+                    HasNormalized(p.Expertise, t) ||
+                    HasNormalized(p.Email, t) ||
+                    HasNormalized(p.Id.ToString(), t) ||
+                    MatchPhone(p.Phone, searchQuery));
             }
             if (!string.IsNullOrWhiteSpace(filterCity)) q = q.Where(p => p.City == filterCity);
             if (!string.IsNullOrWhiteSpace(filterProvider)) q = q.Where(p => DisplayProviderName(p) == filterProvider);
+            if (!string.IsNullOrWhiteSpace(filterExpertise)) q = q.Where(p => p.Expertise == filterExpertise);
             q = q.Where(p => InDateRange(p.JoinedAt));
 
             return (sortMode switch
             {
                 "date_asc" => q.OrderBy(p => p.JoinedAt),
                 "date_desc" => q.OrderByDescending(p => p.JoinedAt),
+                "title_asc" => q.OrderBy(p => DisplayProviderName(p), StringComparer.CurrentCulture),
+                "provider_asc" => q.OrderBy(p => p.Name, StringComparer.CurrentCulture),
                 _ => q.OrderBy(p => p.City, StringComparer.CurrentCulture)
                       .ThenByDescending(p => p.JoinedAt)
                       .ThenBy(p => DisplayProviderName(p), StringComparer.CurrentCulture)
@@ -1089,21 +1267,40 @@
 
             if (!string.IsNullOrWhiteSpace(searchQuery))
             {
-                var t = searchQuery.Trim().ToLowerInvariant();
+                var t = NormalizeForSearch(searchQuery);
                 q = q.Where(s =>
-                    Has(s.Title, t) || Has(s.CategoryName, t) || Has(s.SubCategoryName, t) ||
-                    Has(s.ProviderName, t) || Has(s.Phone1, t) || Has(s.Phone2, t) || Has(s.CityName, t));
+                    HasNormalized(s.Title, t) ||
+                    HasNormalized(s.MainCategoryName, t) ||
+                    HasNormalized(s.CategoryName, t) ||
+                    HasNormalized(s.SubCategoryName, t) ||
+                    HasNormalized(s.ProviderName, t) ||
+                    HasNormalized(s.CityName, t) ||
+                    HasNormalized(s.GovernorateName, t) ||
+                    HasNormalized(s.Address, t) ||
+                    HasNormalized(s.Description, t) ||
+                    HasNormalized(s.Specialization, t) ||
+                    HasNormalized(s.Id.ToString(), t) ||
+                    MatchPhone(s.Phone1, searchQuery) ||
+                    MatchPhone(s.Phone2, searchQuery) ||
+                    MatchPhone(s.WhatsApp, searchQuery));
             }
+            if (!string.IsNullOrWhiteSpace(filterMainCategory)) q = q.Where(s => s.MainCategoryName == filterMainCategory);
             if (!string.IsNullOrWhiteSpace(filterCategory)) q = q.Where(s => s.CategoryName == filterCategory);
+            if (!string.IsNullOrWhiteSpace(filterSubCategory)) q = q.Where(s => s.SubCategoryName == filterSubCategory);
             if (!string.IsNullOrWhiteSpace(filterProvider)) q = q.Where(s => s.ProviderName == filterProvider);
             if (!string.IsNullOrWhiteSpace(filterCity)) q = q.Where(s => s.CityName == filterCity);
+            if (!string.IsNullOrWhiteSpace(filterGovernorate)) q = q.Where(s => s.GovernorateName == filterGovernorate);
             q = q.Where(s => InDateRange(s.CreatedAt));
 
             return (sortMode switch
             {
                 "date_asc" => q.OrderBy(s => s.CreatedAt),
                 "date_desc" => q.OrderByDescending(s => s.CreatedAt),
-                _ => q.OrderBy(s => s.CategoryName, StringComparer.CurrentCulture)
+                "title_asc" => q.OrderBy(s => s.Title, StringComparer.CurrentCulture),
+                "provider_asc" => q.OrderBy(s => s.ProviderName, StringComparer.CurrentCulture),
+                _ => q.OrderBy(s => s.MainCategoryName, StringComparer.CurrentCulture)
+                      .ThenBy(s => s.CategoryName, StringComparer.CurrentCulture)
+                      .ThenBy(s => s.SubCategoryName, StringComparer.CurrentCulture)
                       .ThenByDescending(s => s.CreatedAt)
                       .ThenBy(s => s.ProviderName, StringComparer.CurrentCulture)
                       .ThenBy(s => s.Title, StringComparer.CurrentCulture)
@@ -1119,11 +1316,21 @@
 
             if (!string.IsNullOrWhiteSpace(searchQuery))
             {
-                var t = searchQuery.Trim().ToLowerInvariant();
+                var t = NormalizeForSearch(searchQuery);
                 q = q.Where(e =>
-                    Has(e.ServiceName, t) || Has(e.RequesterName, t) ||
-                    Has(e.ProposedName, t) || Has(e.ProposedPhone1, t) || Has(e.ProposedAddress, t));
+                    HasNormalized(e.ServiceName, t) ||
+                    HasNormalized(e.RequesterName, t) ||
+                    HasNormalized(e.ProposedName, t) ||
+                    HasNormalized(e.CurrentName, t) ||
+                    HasNormalized(e.ProposedAddress, t) ||
+                    HasNormalized(e.CurrentAddress, t) ||
+                    HasNormalized(e.Reason, t) ||
+                    HasNormalized(e.Id.ToString(), t) ||
+                    MatchPhone(e.ProposedPhone1, searchQuery) ||
+                    MatchPhone(e.CurrentPhone1, searchQuery) ||
+                    MatchPhone(e.ProposedWhatsApp, searchQuery));
             }
+            if (!string.IsNullOrWhiteSpace(filterEditService)) q = q.Where(e => e.ServiceName == filterEditService);
             if (!string.IsNullOrWhiteSpace(filterProvider)) q = q.Where(e => e.RequesterName == filterProvider);
             q = q.Where(e => InDateRange(e.CreatedAt));
 
@@ -1131,6 +1338,8 @@
             {
                 "date_asc" => q.OrderBy(e => e.CreatedAt),
                 "date_desc" => q.OrderByDescending(e => e.CreatedAt),
+                "title_asc" => q.OrderBy(e => e.ServiceName, StringComparer.CurrentCulture),
+                "provider_asc" => q.OrderBy(e => e.RequesterName, StringComparer.CurrentCulture),
                 _ => q.OrderByDescending(e => e.CreatedAt)
                       .ThenBy(e => e.RequesterName, StringComparer.CurrentCulture)
                       .ThenBy(e => e.ServiceName, StringComparer.CurrentCulture)

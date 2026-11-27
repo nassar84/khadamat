@@ -61,6 +61,7 @@ public static class ImagePathResolver
     public const string Ads            = "images/ads";
     public const string Marketplace    = "images/marketplace";
     public const string Users          = "images/users";
+    public const string Orders         = "images/orders";
     public const string Placeholders   = "images/placeholders";
     public const string Defaults       = "images/defaults";
 
@@ -90,7 +91,7 @@ public static class ImagePathResolver
     public static string Resolve(string? imageName, string folder, string defaultImage = DefaultImage)
     {
         if (string.IsNullOrWhiteSpace(imageName))
-            return AppendCacheBuster($"{folder}/{defaultImage}");
+            return AppendCacheBuster($"/{folder.TrimStart('/')}/{defaultImage}");
 
         var name = imageName.Replace("\\", "/").Trim();
 
@@ -102,14 +103,14 @@ public static class ImagePathResolver
 
         // مسار مكتمل بالفعل
         if (name.StartsWith("images/", StringComparison.OrdinalIgnoreCase))
+            return AppendCacheBuster("/" + name);
+
+        // يبدأ بـ / → نضمن بقاء الـ slash الأول
+        if (name.StartsWith("/"))
             return AppendCacheBuster(name);
 
-        // يبدأ بـ / → نزيل الـ slash الأول
-        if (name.StartsWith("/"))
-            return AppendCacheBuster(name.TrimStart('/'));
-
         // اسم ملف فقط (الحالة الطبيعية من قاعدة البيانات)
-        return AppendCacheBuster($"{folder}/{name}");
+        return AppendCacheBuster($"/{folder.TrimStart('/')}/{name}");
     }
 
     private static string AppendCacheBuster(string path)
@@ -160,6 +161,9 @@ public static class ImagePathResolver
 
     /// <summary>صور المستخدمين → images/users/{name}</summary>
     public static string User(string? name) => Resolve(name, Users, DefaultUser);
+
+    /// <summary>صور وروشتات الطلبات → images/orders/{name}</summary>
+    public static string Order(string? name) => Resolve(name, Orders, DefaultImage);
 
     /// <summary>صور placeholder → images/placeholders/{name}</summary>
     public static string Placeholder(string? name) => Resolve(name, Placeholders, NoImage);

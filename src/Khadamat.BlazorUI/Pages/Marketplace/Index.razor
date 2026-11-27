@@ -133,6 +133,17 @@
                         </select>
                     </div>
 
+                    <div class="col-md-2">
+                        <label class="small text-muted mb-1" style="font-size: 0.75rem;">الترتيب حسب</label>
+                        <select class="form-select border-0 bg-light-glass rounded-3" @bind="selectedSortBy">
+                            <option value="date_desc">الأحدث أولاً</option>
+                            <option value="date_asc">الأقدم أولاً</option>
+                            <option value="price_asc">السعر: الأقل</option>
+                            <option value="price_desc">السعر: الأعلى</option>
+                            <option value="views_desc">الأكثر مشاهدة</option>
+                        </select>
+                    </div>
+
                     <div class="col-md-4">
                         <label class="small text-muted mb-1" style="font-size: 0.75rem;">نطاق السعر (ج.م)</label>
                         <Khadamat.BlazorUI.Components.Common.PriceRangeSlider 
@@ -374,6 +385,7 @@
     private string? selectedCondition;
     private decimal? minPrice;
     private decimal? maxPrice;
+    private string selectedSortBy = "date_desc";
     
     private bool isFetchingSubCategories = false;
     private bool isFetchingCities = false;
@@ -453,6 +465,7 @@
         selectedGovernorateId = null;
         selectedCityId = null;
         selectedCondition = null;
+        selectedSortBy = "date_desc";
         minPrice = null;
         maxPrice = null;
         subcategories.Clear();
@@ -478,6 +491,7 @@
             selectedCondition, 
             minPrice, 
             maxPrice, 
+            selectedSortBy,
             currentPage, 12);
 
         if (append)

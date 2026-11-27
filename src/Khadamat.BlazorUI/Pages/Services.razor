@@ -35,19 +35,20 @@
         <div class="mb-4 p-2 rounded-4 bg-light border border-light-subtle animate-fade-in">
             <div class="d-flex align-items-center justify-content-between px-2 mb-2">
                 <span class="small fw-bold text-dark">
-                    <i class="fa-solid fa-graduation-cap text-primary me-1"></i> تصفية حسب المادة الدراسية:
+                    <i class="fa-solid @(selectedCategoryName != null && selectedCategoryName.Contains("تعليم") ? "fa-graduation-cap" : "fa-tag") text-primary me-1"></i>
+                    @(selectedCategoryName != null && selectedCategoryName.Contains("تعليم") ? "تصفية حسب المادة الدراسية:" : "تصفية حسب التخصص:")
                 </span>
                 @if (!string.IsNullOrEmpty(selectedSpecialization))
                 {
                     <button class="btn btn-link btn-sm text-muted p-0 text-decoration-none" @onclick='() => SelectSpecialization(null)'>
-                        <i class="fa-solid fa-xmark me-1"></i>إلغاء تصفية المادة
+                        <i class="fa-solid fa-xmark me-1"></i>إلغاء التصفية
                     </button>
                 }
             </div>
             <div class="d-flex gap-2 overflow-auto py-1 no-scrollbar">
                 <button class="btn btn-filter @(string.IsNullOrEmpty(selectedSpecialization) ? "active" : "")" 
                         @onclick='() => SelectSpecialization(null)'>
-                    <i class="fa-solid fa-layer-group me-1 small"></i>كل المواد
+                    <i class="fa-solid fa-layer-group me-1 small"></i>الكل
                 </button>
                 @foreach (var spec in availableSpecializations)
                 {
@@ -170,12 +171,12 @@
             </div>
 
             <div class="mb-4">
-                <label class="form-label fw-bold">التصنيف</label>
-                <select class="form-select custom-select" @onchange="OnCategoryChanged">
-                    <option value="">كل التصنيفات</option>
-                    @if (categories != null)
+                <label class="form-label fw-bold">التصنيف الرئيسي</label>
+                <select class="form-select custom-select" @onchange="OnMainCategoryChanged">
+                    <option value="">كل التصنيفات الرئيسية</option>
+                    @if (mainCategories != null)
                     {
-                        @foreach (var cat in categories)
+                        @foreach (var cat in mainCategories)
                         {
                             <option value="@cat.Id" selected="@(selectedCategoryId == cat.Id)">@cat.Name</option>
                         }
@@ -278,7 +279,7 @@
         bottom: 0;
         background: rgba(0, 0, 0, 0.4);
         backdrop-filter: blur(4px);
-        z-index: 1050;
+        z-index: 1200;
         display: flex;
         justify-content: flex-end;
     }
@@ -291,6 +292,8 @@
         display: flex;
         flex-direction: column;
         box-shadow: -10px 0 30px rgba(0,0,0,0.1);
+        overflow-y: auto;
+        padding-bottom: 100px;
     }
     .custom-select {
         border-radius: 12px;
@@ -364,6 +367,7 @@
     private List<ServiceDto>? services;
     private List<GovernorateDto>? governorates;
     private List<CityDto>? cities;
+    private List<MainCategoryDto>? mainCategories;
     private List<CategoryDto>? categories;
 
     private string? currentSearch;
@@ -471,8 +475,7 @@
             var mainCats = await Api.GetMainCategoriesAsync();
             if (mainCats != null && mainCats.Any())
             {
-                var firstMain = mainCats.First();
-                categories = await Api.GetCategoriesByMainIdAsync(firstMain.Id);
+                mainCategories = mainCats;
             }
             
             if (categories == null || !categories.Any())
@@ -655,12 +658,12 @@
         }
     }
 
-    private void OnCategoryChanged(ChangeEventArgs e)
+    private void OnMainCategoryChanged(ChangeEventArgs e)
     {
         if (int.TryParse(e.Value?.ToString(), out int id))
         {
             selectedCategoryId = id;
-            selectedCategoryName = categories?.FirstOrDefault(c => c.Id == id)?.Name;
+            selectedCategoryName = mainCategories?.FirstOrDefault(c => c.Id == id)?.Name;
         }
         else
         {

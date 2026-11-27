@@ -35,9 +35,24 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
     {
         var page = request.Page > 0 ? request.Page : 1;
         var pageSize = request.PageSize > 0 ? request.PageSize : 10;
-        var search = request.Search?.ToLower();
+        var search = request.Search?.Trim().ToLower();
         var isSearching = !string.IsNullOrWhiteSpace(search);
         var isFilteringCategory = request.CategoryId.HasValue || request.SubCategoryId.HasValue;
+
+        // تطبيع البحث باللغة العربية (همزات، تاء مربوطة، ياء وألف مقصورة)
+        string? searchVariant1 = null;
+        string? searchVariant2 = null;
+        if (isSearching)
+        {
+            searchVariant1 = search!
+                .Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا')
+                .Replace('ة', 'ه').Replace('ى', 'ي');
+            searchVariant2 = search!
+                .Replace('ا', 'أ')
+                .Replace('ه', 'ة').Replace('ي', 'ى');
+            if (searchVariant1 == search) searchVariant1 = null;
+            if (searchVariant2 == search) searchVariant2 = null;
+        }
 
         // User requirement:
         // الخدمات الحكومية . اجعلها لا تظهر فى الخدمات المقترحة او القريبة او المميزة . هى لا تظهر الا اذا بحث عنها المستخدم
@@ -45,7 +60,13 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
 
         Expression<Func<Service, bool>> filter = s => 
             (!request.IsApproved.HasValue || s.Approved == request.IsApproved.Value) &&
-            (string.IsNullOrEmpty(search) || s.Name.ToLower().Contains(search) || s.Description.ToLower().Contains(search) || (s.Specialization != null && s.Specialization.ToLower().Contains(search))) &&
+            (string.IsNullOrEmpty(search) || 
+             s.Name.ToLower().Contains(search) || 
+             s.Description.ToLower().Contains(search) || 
+             (s.Specialization != null && s.Specialization.ToLower().Contains(search)) ||
+             (searchVariant1 != null && (s.Name.ToLower().Contains(searchVariant1) || s.Description.ToLower().Contains(searchVariant1) || (s.Specialization != null && s.Specialization.ToLower().Contains(searchVariant1)))) ||
+             (searchVariant2 != null && (s.Name.ToLower().Contains(searchVariant2) || s.Description.ToLower().Contains(searchVariant2) || (s.Specialization != null && s.Specialization.ToLower().Contains(searchVariant2))))
+            ) &&
             // Fix: If categoryId is provided, also check services through their sub-categories
             (!request.CategoryId.HasValue || s.CategoryId == request.CategoryId || (s.SubCategory != null && s.SubCategory.CategoryId == request.CategoryId)) &&
             (!request.SubCategoryId.HasValue || s.SubCategoryId == request.SubCategoryId) &&

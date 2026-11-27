@@ -1302,8 +1302,16 @@ public class ApiClient
     // Favorites
     public async Task<List<ServiceDto>> GetMyFavoritesAsync()
     {
-        var response = await _http.GetFromJsonAsync<ApiResponse<List<ServiceDto>>>("v1/favorites");
-        return response?.Data ?? new List<ServiceDto>();
+        try
+        {
+            var response = await _http.GetFromJsonAsync<ApiResponse<List<ServiceDto>>>("v1/favorites");
+            return response?.Data ?? new List<ServiceDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ApiClient] GetMyFavoritesAsync error: {ex.Message}");
+            return new List<ServiceDto>();
+        }
     }
 
     public async Task<ApiResponse<FavoriteResultDto>> ToggleFavoriteAsync(int serviceId)
@@ -1924,7 +1932,7 @@ public class ApiClient
         catch { return new List<MarketplaceItemDto>(); }
     }
 
-    public async Task<List<MarketplaceItemDto>> SearchMarketplaceItemsAsync(string? q = null, int? categoryId = null, int? subCategoryId = null, int? governorateId = null, int? cityId = null, string? condition = null, decimal? minPrice = null, decimal? maxPrice = null, int page = 1, int pageSize = 12)
+    public async Task<List<MarketplaceItemDto>> SearchMarketplaceItemsAsync(string? q = null, int? categoryId = null, int? subCategoryId = null, int? governorateId = null, int? cityId = null, string? condition = null, decimal? minPrice = null, decimal? maxPrice = null, string? sortBy = "date_desc", int page = 1, int pageSize = 12)
     {
         try
         {
@@ -1937,9 +1945,20 @@ public class ApiClient
             if (!string.IsNullOrEmpty(condition)) url += $"&condition={condition}";
             if (minPrice.HasValue && minPrice > 0) url += $"&minPrice={minPrice}";
             if (maxPrice.HasValue && maxPrice > 0) url += $"&maxPrice={maxPrice}";
+            if (!string.IsNullOrEmpty(sortBy)) url += $"&sortBy={sortBy}";
 
-            var result = await _http.GetFromJsonAsync<PaginatedResult<MarketplaceItemDto>>(url);
-            return result?.Items ?? new List<MarketplaceItemDto>();
+            try
+            {
+                var list = await _http.GetFromJsonAsync<List<MarketplaceItemDto>>(url);
+                if (list != null) return list;
+            }
+            catch
+            {
+                var paged = await _http.GetFromJsonAsync<PaginatedResult<MarketplaceItemDto>>(url);
+                if (paged?.Items != null) return paged.Items;
+            }
+
+            return new List<MarketplaceItemDto>();
         }
         catch (Exception ex)
         {
@@ -2093,8 +2112,18 @@ public class ApiClient
     {
         try
         {
-            var response = await _http.GetFromJsonAsync<PaginatedResult<MarketplaceItemDto>>("v1/Marketplace/my-items");
-            return response?.Items ?? new List<MarketplaceItemDto>();
+            try
+            {
+                var list = await _http.GetFromJsonAsync<List<MarketplaceItemDto>>("v1/Marketplace/my-items");
+                if (list != null) return list;
+            }
+            catch
+            {
+                var paged = await _http.GetFromJsonAsync<PaginatedResult<MarketplaceItemDto>>("v1/Marketplace/my-items");
+                if (paged?.Items != null) return paged.Items;
+            }
+
+            return new List<MarketplaceItemDto>();
         }
         catch (Exception ex)
         {
@@ -2493,6 +2522,12 @@ public class ImageUploadResponse
     public string? Url { get; set; }
     /// <summary>Legacy alias kept for backward compatibility</summary>
     public string? ImageUrl { get => Url; set => Url = value; }
+    private string? _filename;
+    public string? Filename
+    {
+        get => !string.IsNullOrEmpty(_filename) ? _filename : (!string.IsNullOrEmpty(Url) ? System.IO.Path.GetFileName(Url) : null);
+        set => _filename = value;
+    }
 }
 
 public class ProviderProfileDto

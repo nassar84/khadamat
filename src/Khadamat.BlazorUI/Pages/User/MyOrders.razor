@@ -1,7 +1,9 @@
 @page "/my-orders"
+@page "/user/my-orders"
 @using Khadamat.BlazorUI.Models
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.State
+@using Khadamat.BlazorUI.Helpers
 @inject OrderApi OrderApi
 @inject CartState Cart
 @inject NavigationManager Navigation
@@ -100,6 +102,25 @@
                             {
                                 <div><i class="fa-solid fa-note-sticky me-1 text-warning"></i>ملاحظات: @order.Notes</div>
                             }
+                        </div>
+                    }
+
+                    <!-- Prescription / Attachment -->
+                    @if (!string.IsNullOrWhiteSpace(order.AttachmentUrl))
+                    {
+                        <div class="xx-small mb-2 p-2 bg-white rounded border d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="@ImagePathResolver.Order(order.AttachmentUrl)" target="_blank">
+                                    <img src="@ImagePathResolver.Order(order.AttachmentUrl)" alt="Prescription" class="rounded border object-fit-cover" style="width: 40px; height: 40px;" />
+                                </a>
+                                <div>
+                                    <span class="fw-bold text-dark d-block"><i class="fa-solid fa-file-prescription text-primary me-1"></i>روشتة / صورة مرفقة:</span>
+                                    <span class="text-muted">صيغة WebP خفيفة</span>
+                                </div>
+                            </div>
+                            <a href="@ImagePathResolver.Order(order.AttachmentUrl)" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-0.5 xx-small">
+                                عرض الروشتة
+                            </a>
                         </div>
                     }
 

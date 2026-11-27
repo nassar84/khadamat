@@ -33,7 +33,19 @@
         <!-- وصف العنصر -->
         @if (!string.IsNullOrEmpty(Item.Description))
         {
-            <p class="item-desc">@Item.Description</p>
+            <div class="item-desc-wrapper">
+                <p class="item-desc @(_isExpanded ? "expanded" : "collapsed")"
+                   title="@Item.Description"
+                   @onclick="ToggleExpand">
+                    @Item.Description
+                </p>
+                @if (Item.Description.Length > 65)
+                {
+                    <button type="button" class="btn-toggle-desc" @onclick="ToggleExpand">
+                        @(_isExpanded ? "عرض أقل ▴" : "المزيد... ▾")
+                    </button>
+                }
+            </div>
         }
 
         <!-- عرض محدود المدة -->
@@ -90,6 +102,13 @@
     [Parameter, EditorRequired] public MenuItemViewModel Item { get; set; } = null!;
     [Parameter] public EventCallback<MenuItemViewModel> OnAddToCart { get; set; }
 
+    private bool _isExpanded = false;
+
+    private void ToggleExpand()
+    {
+        _isExpanded = !_isExpanded;
+    }
+
     private async Task AddToCart()
     {
         await OnAddToCart.InvokeAsync(Item);
@@ -107,6 +126,8 @@
         transition: all 0.2s ease;
         position: relative;
         overflow: hidden;
+        min-width: 0;
+        width: 100%;
     }
     .menu-item-card:hover {
         transform: translateY(-2px);
@@ -118,8 +139,8 @@
         background: #f8fafc;
     }
     .item-image {
-        width: 85px;
-        height: 85px;
+        width: 80px;
+        height: 80px;
         border-radius: 12px;
         overflow: hidden;
         flex-shrink: 0;
@@ -133,9 +154,15 @@
     .item-info {
         flex-grow: 1;
         min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
+    }
+    .item-header {
+        min-width: 0;
+        overflow: hidden;
     }
     .item-name {
         font-size: 0.95rem;
@@ -143,16 +170,48 @@
         color: #0f172a;
         margin: 0;
         line-height: 1.3;
+        word-break: break-word;
+        overflow-wrap: break-word;
+    }
+    .item-desc-wrapper {
+        margin: 3px 0 6px;
     }
     .item-desc {
         font-size: 0.78rem;
         color: #64748b;
-        margin: 4px 0 6px;
+        margin: 0;
         line-height: 1.35;
+        word-break: break-word;
+        overflow-wrap: break-word;
+        cursor: pointer;
+    }
+    .item-desc.collapsed {
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
+    }
+    .item-desc.expanded {
+        display: block;
+        max-height: none;
+    }
+    .btn-toggle-desc {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--theme-primary, #2563eb);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        margin-top: 2px;
+        transition: color 0.15s ease;
+    }
+    .btn-toggle-desc:hover {
+        text-decoration: underline;
+        color: #1d4ed8;
     }
     .item-tags {
         display: flex;

@@ -35,6 +35,9 @@ public class Order : BaseEntity
     [MaxLength(1000)]
     public string? Notes { get; set; }
 
+    [MaxLength(500)]
+    public string? AttachmentUrl { get; set; }
+
     public decimal TotalAmount { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.Pending;

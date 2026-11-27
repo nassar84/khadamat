@@ -22,8 +22,8 @@
 
         @if (_menu != null)
         {
-            <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => Navigation.NavigateTo($"/service/{ServiceId}")'>
+            <div class="d-flex align-items-center gap-2 flex-wrap mt-2 mt-sm-0">
+                <button class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => Navigation.NavigateTo($"/services/{ServiceId}")'>
                     <i class="fa-solid fa-eye me-1"></i>معاينة
                 </button>
                 <button class="btn btn-sm btn-primary rounded-pill px-3" @onclick="OpenAddCategoryModal">
@@ -86,7 +86,7 @@
                                 <span class="badge bg-secondary rounded-pill ms-2">@cat.Items.Count صنف</span>
                             </div>
 
-                            <div class="d-flex align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-1.5 flex-wrap">
                                 <button class="btn btn-sm btn-outline-success rounded-pill" @onclick="() => OpenAddItemModal(cat.Id)">
                                     <i class="fa-solid fa-plus me-1"></i>إضافة صنف
                                 </button>
@@ -112,31 +112,43 @@
                                 @foreach (var item in cat.Items.OrderBy(i => i.SortOrder))
                                 {
                                     <div class="col-12 col-md-6">
-                                        <div class="item-manage-card p-3 rounded-3 border @(!item.IsAvailable ? "item-disabled" : "")">
-                                            <div class="d-flex gap-3">
+                                        <div class="item-manage-card p-3 rounded-3 border @(!item.IsAvailable ? "item-disabled" : "")" style="overflow: hidden; min-width: 0; width: 100%;">
+                                            <div class="d-flex gap-3 align-items-start" style="min-width: 0; width: 100%; overflow: hidden;">
                                                 <!-- Image upload / preview -->
                                                 <div class="item-img-box flex-shrink-0 position-relative">
                                                     @if (!string.IsNullOrEmpty(item.ImageUrl))
                                                     {
                                                         <img src="@Api.GetAbsoluteUrl(item.ImageUrl)" alt="@item.Name" />
+                                                        <button type="button" class="btn btn-danger btn-xs position-absolute top-0 end-0 rounded-circle m-1 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                                                                style="width: 20px; height: 20px; z-index: 5;"
+                                                                @onclick="() => HandleRemoveImage(cat.Id, item.Id)"
+                                                                title="حذف الصورة">
+                                                            <i class="fa-solid fa-xmark" style="font-size: 10px;"></i>
+                                                        </button>
                                                     }
                                                     else
                                                     {
                                                         <div class="no-img-placeholder">
-                                                            <i class="fa-solid fa-image text-muted"></i>
+                                                             <i class="fa-solid fa-image text-muted"></i>
                                                         </div>
                                                     }
-                                                    <label class="img-upload-badge" title="تغيير الصورة">
+                                                    <label class="img-upload-badge" title="رفع / تغيير الصورة (صيغة WebP خفيفة)">
                                                         <i class="fa-solid fa-camera"></i>
                                                         <InputFile OnChange="e => HandleImageUpload(e, cat.Id, item.Id)" accept="image/*" class="d-none" />
                                                     </label>
+                                                    @if (_uploadingItemId == item.Id)
+                                                    {
+                                                        <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center bg-dark bg-opacity-50 rounded" style="z-index: 10;">
+                                                            <div class="spinner-border spinner-border-sm text-light" role="status"></div>
+                                                        </div>
+                                                    }
                                                 </div>
 
                                                 <!-- Item Details -->
-                                                <div class="flex-grow-1 min-w-0">
-                                                    <div class="d-flex align-items-start justify-content-between gap-1 mb-1">
-                                                        <h6 class="fw-bold mb-0 text-truncate">@item.Name</h6>
-                                                        <div class="d-flex align-items-center gap-1">
+                                                <div class="flex-grow-1" style="min-width: 0; max-width: 100%; overflow: hidden;">
+                                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-1" style="min-width: 0;">
+                                                        <h6 class="fw-bold mb-0 text-truncate" style="min-width: 0; flex-shrink: 1;" title="@item.Name">@item.Name</h6>
+                                                        <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-auto">
                                                             <button class="btn btn-xs btn-light rounded-circle" @onclick="() => OpenEditItemModal(cat.Id, item)" title="تعديل">
                                                                 <i class="fa-solid fa-pen text-muted"></i>
                                                             </button>
@@ -148,7 +160,7 @@
 
                                                     @if (!string.IsNullOrEmpty(item.Description))
                                                     {
-                                                        <p class="x-small text-muted mb-1 text-truncate-2">@item.Description</p>
+                                                        <p class="x-small text-muted mb-1 text-truncate-2" style="word-break: break-word; overflow-wrap: break-word;">@item.Description</p>
                                                     }
 
                                                     <!-- Pricing & Discounts -->
@@ -204,7 +216,7 @@
                                                     }
 
                                                     <!-- Action controls -->
-                                                    <div class="d-flex align-items-center justify-content-between pt-1 border-top">
+                                                    <div class="d-flex align-items-center justify-content-between pt-1 border-top flex-wrap gap-1">
                                                         <div class="form-check form-switch mb-0">
                                                             <input class="form-check-input" type="checkbox" id="avail-@item.Id"
                                                                    checked="@item.IsAvailable"
@@ -235,8 +247,8 @@
 <!-- ── Category Modal ──────────────────────────────────────────────────────── -->
 @if (_showCategoryModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5); z-index: 2100 !important;">
+        <div class="modal-dialog modal-dialog-centered" style="margin-bottom: 70px;">
             <div class="modal-content rounded-4 border-0 shadow">
                 <div class="modal-header border-0 pb-0">
                     <h5 class="modal-title fw-bold">@(_isEditingCategory ? "تعديل المجموعة" : "إضافة مجموعة جديدة")</h5>
@@ -278,8 +290,8 @@
 <!-- ── Item Modal ──────────────────────────────────────────────────────────── -->
 @if (_showItemModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5); z-index: 2100 !important;">
+        <div class="modal-dialog modal-dialog-centered modal-lg" style="margin-bottom: 70px;">
             <div class="modal-content rounded-4 border-0 shadow">
                 <div class="modal-header border-0 pb-0">
                     <h5 class="modal-title fw-bold">@(_isEditingItem ? "تعديل الصنف" : "إضافة صنف جديد")</h5>
@@ -354,8 +366,8 @@
 <!-- ── Offer Modal ─────────────────────────────────────────────────────────── -->
 @if (_showOfferModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5); z-index: 2100 !important;">
+        <div class="modal-dialog modal-dialog-centered" style="margin-bottom: 70px;">
             <div class="modal-content rounded-4 border-0 shadow">
                 <div class="modal-header border-0 pb-0">
                     <h5 class="modal-title fw-bold">🎉 عرض خاص ومحدود</h5>
@@ -401,6 +413,9 @@
     .item-manage-card {
         background: #ffffff;
         transition: box-shadow 0.2s ease;
+        overflow: hidden;
+        min-width: 0;
+        width: 100%;
     }
     .item-manage-card:hover {
         box-shadow: 0 4px 12px rgba(0,0,0,0.06);
@@ -410,14 +425,15 @@
         background: #f8fafc;
     }
     .item-img-box {
-        width: 80px;
-        height: 80px;
+        width: 75px;
+        height: 75px;
         border-radius: 12px;
         overflow: hidden;
         background: #f1f5f9;
         display: flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
     }
     .item-img-box img {
         width: 100%;
@@ -652,6 +668,8 @@
         }
     }
 
+    private int? _uploadingItemId;
+
     private async Task HandleImageUpload(InputFileChangeEventArgs e, int catId, int itemId)
     {
         try
@@ -659,17 +677,67 @@
             var file = e.File;
             if (file == null) return;
 
-            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            var url = await MenuApi.UploadItemImageAsync(ServiceId, catId, itemId, stream, file.Name);
+            _uploadingItemId = itemId;
+            StateHasChanged();
+
+            // تحسين الحجم من جهة المتصفح قبل الرفع لتوفير باقة الهاتف والسرعة القصوى
+            IBrowserFile uploadFile = file;
+            try
+            {
+                uploadFile = await file.RequestImageFileAsync("image/webp", 800, 800);
+            }
+            catch
+            {
+                try
+                {
+                    uploadFile = await file.RequestImageFileAsync("image/jpeg", 800, 800);
+                }
+                catch
+                {
+                    uploadFile = file;
+                }
+            }
+
+            using var stream = uploadFile.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var url = await MenuApi.UploadItemImageAsync(ServiceId, catId, itemId, stream, uploadFile.Name);
             if (!string.IsNullOrEmpty(url))
             {
-                Feedback.ShowSuccess("تم رفع صورة الصنف بنجاح.");
+                Feedback.ShowSuccess("تم رفع صورة الصنف وضغطها بصيغة WebP فائقة الخفة بنجاح.");
                 await LoadMenu();
+            }
+            else
+            {
+                Feedback.ShowError("فشل رفع ومعالجة الصورة.");
             }
         }
         catch (Exception ex)
         {
             Feedback.ShowError("فشل رفع الصورة: " + ex.Message);
+        }
+        finally
+        {
+            _uploadingItemId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleRemoveImage(int catId, int itemId)
+    {
+        var confirmed = await Feedback.ConfirmAsync("هل أنت متأكد من حذف صورة هذا الصنف؟");
+        if (!confirmed) return;
+
+        var ok = await MenuApi.DeleteItemImageAsync(ServiceId, catId, itemId);
+        if (ok)
+        {
+            var cat = _menu?.Categories.FirstOrDefault(c => c.Id == catId);
+            var item = cat?.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item != null) item.ImageUrl = null;
+            Feedback.ShowSuccess("تم حذف صورة الصنف بنجاح.");
+            StateHasChanged();
+        }
+        else
+        {
+            Feedback.ShowError("فشل حذف الصورة.");
         }
     }
 

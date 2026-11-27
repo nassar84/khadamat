@@ -81,14 +81,14 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         service.UpdateLocation(request.CityId);
         
         // Update images
-        if (request.Images != null)
+        if (request.Images != null || request.MenuImages != null)
         {
-            if (request.Images.Any())
+            if (request.Images != null && request.Images.Any())
             {
                 var mainImg = CleanImageName(request.Images.First());
                 service.SetImage(mainImg);
             }
-            else
+            else if (request.Images != null && !request.Images.Any())
             {
                 service.SetImage(null);
             }
@@ -102,14 +102,31 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
                     await _imageRepository.DeleteAsync(img);
                 }
 
-                int order = 0;
-                foreach (var imgUrl in request.Images.Distinct())
+                if (request.Images != null)
                 {
-                    if (!string.IsNullOrWhiteSpace(imgUrl))
+                    int order = 0;
+                    foreach (var imgUrl in request.Images.Distinct())
                     {
-                        var cleanUrl = CleanImageName(imgUrl);
-                        await _imageRepository.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0));
-                        order++;
+                        if (!string.IsNullOrWhiteSpace(imgUrl))
+                        {
+                            var cleanUrl = CleanImageName(imgUrl);
+                            await _imageRepository.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0, isMenu: false));
+                            order++;
+                        }
+                    }
+                }
+
+                if (request.MenuImages != null)
+                {
+                    int menuOrder = 0;
+                    foreach (var imgUrl in request.MenuImages.Distinct())
+                    {
+                        if (!string.IsNullOrWhiteSpace(imgUrl))
+                        {
+                            var cleanUrl = CleanImageName(imgUrl);
+                            await _imageRepository.AddAsync(new ServiceImage(service.Id, cleanUrl, menuOrder, isMain: false, isMenu: true));
+                            menuOrder++;
+                        }
                     }
                 }
             }

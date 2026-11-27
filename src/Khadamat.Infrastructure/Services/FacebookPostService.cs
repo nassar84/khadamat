@@ -92,7 +92,7 @@ public class FacebookPostService : IFacebookPostService
             var caption = BuildWelcomePostCaption(service, serviceUrl, appStoreUrl);
 
             // 5. Ensure service card image exists on disk or generate it
-            var cardBytes = await EnsureServiceCardImageBytesAsync(service);
+            var cardBytes = await EnsureServiceCardImageBytesAsync(service, serviceUrl);
 
             // 6. Post to Facebook Meta Graph API
             return await PublishPhotoToPageAsync(pageId, accessToken, caption, cardBytes, $"card_{service.Id}.png", cancellationToken);
@@ -184,65 +184,18 @@ public class FacebookPostService : IFacebookPostService
 
     private string BuildWelcomePostCaption(Service service, string serviceUrl, string appStoreUrl)
     {
-        var providerName = !string.IsNullOrWhiteSpace(service.ProviderProfile?.BusinessName)
-            ? service.ProviderProfile.BusinessName
-            : "مزود خدمة معتمد";
-
         var categoryName = service.SubCategory?.Name ?? service.Category?.Name ?? "خدمات عامة";
-        var governorate = service.City?.Governorate?.Governorate_Name_AR ?? "";
-        var city = service.City?.City_Name_AR ?? "";
-        var locationStr = !string.IsNullOrWhiteSpace(governorate) && !string.IsNullOrWhiteSpace(city)
-            ? $"{governorate} - {city}"
-            : (city ?? governorate);
-
-        if (!string.IsNullOrWhiteSpace(service.Address))
-        {
-            locationStr += $" ({service.Address})";
-        }
 
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("🎉 نرحب بانضمام خدمة جديدة إلى عائلة منصة وتطبيق خدماوي! ✨");
+        sb.AppendLine("🎉 عيلة «مجتمع خدماوي» بتكبر بيكم ومعاكم كل يوم! 🚀✨");
+        sb.AppendLine("يا أهلاً وسهلاً.. رحبوا معانا بأحدث خدمة انضمت للمنصة والتطبيق: 👏🌟");
         sb.AppendLine();
-        sb.AppendLine($"🌟 الخدمة: {service.Name}");
-        sb.AppendLine($"👤 مقدم الخدمة: {providerName}");
-        sb.AppendLine($"🗂️ التصنيف: {categoryName}");
-
-        if (!string.IsNullOrWhiteSpace(locationStr))
-        {
-            sb.AppendLine($"📍 المنطقة: {locationStr}");
-        }
-
-        if (service.Price.HasValue && service.Price.Value > 0)
-        {
-            sb.AppendLine($"💰 السعر: {service.Price.Value:N0} ج.م");
-        }
-
-        if (!string.IsNullOrWhiteSpace(service.Work_Days) || !string.IsNullOrWhiteSpace(service.Work_Houers))
-        {
-            var schedule = string.Join(" - ", new[] { service.Work_Days, service.Work_Houers }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            sb.AppendLine($"⏰ مواعيد العمل: {schedule}");
-        }
-
-        // Contact info
-        var contacts = new System.Collections.Generic.List<string>();
-        if (!string.IsNullOrWhiteSpace(service.Phone1)) contacts.Add($"📞 {service.Phone1}");
-        if (!string.IsNullOrWhiteSpace(service.Phone2)) contacts.Add($"📞 {service.Phone2}");
-        if (!string.IsNullOrWhiteSpace(service.WhatsApp)) contacts.Add($"💬 واتساب {service.WhatsApp}");
-        if (contacts.Any())
-        {
-            sb.AppendLine($"☎️ للتواصل المباشر: {string.Join(" | ", contacts)}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(service.Description))
-        {
-            var shortDesc = service.Description.Trim();
-            if (shortDesc.Length > 200) shortDesc = shortDesc.Substring(0, 197) + "...";
-            sb.AppendLine();
-            sb.AppendLine($"📝 نبذة: {shortDesc}");
-        }
-
+        sb.AppendLine($"⭐ اسم الخدمة: {service.Name}");
+        sb.AppendLine($"🗂️ نوع الخدمة / التصنيف: {categoryName}");
         sb.AppendLine();
-        sb.AppendLine("🔗 لتفاصيل الخدمة والتواصل المباشر عبر الموقع:");
+        sb.AppendLine("📌 كل تفاصيل الخدمة وأرقام التواصل ومواعيد العمل والأسعار موضحة بكارت الخدمة المرفق بالمنشور! 👆🎨");
+        sb.AppendLine();
+        sb.AppendLine("🔗 رابط تفاصيل الخدمة والاتصال المباشر على المنصة:");
         sb.AppendLine(serviceUrl);
         sb.AppendLine();
         sb.AppendLine("📲 حمّل تطبيق خدماوي الآن مجاناً من Google Play:");
@@ -250,14 +203,15 @@ public class FacebookPostService : IFacebookPostService
         sb.AppendLine();
 
         // Hashtags
+        var city = service.City?.City_Name_AR ?? "";
         var cityTag = !string.IsNullOrWhiteSpace(city) ? $"#{city.Replace(" ", "_")}" : "";
         var catTag = !string.IsNullOrWhiteSpace(categoryName) ? $"#{categoryName.Replace(" ", "_").Replace("-", "_")}" : "";
-        sb.AppendLine($"#خدماوي #سوق_الخدمات #دليل_الأعمال {cityTag} {catTag}".Trim());
+        sb.AppendLine($"#مجتمع_خدماوي #خدماوي #سوق_الخدمات {cityTag} {catTag}".Trim());
 
         return sb.ToString();
     }
 
-    private async Task<byte[]> EnsureServiceCardImageBytesAsync(Service service)
+    private async Task<byte[]> EnsureServiceCardImageBytesAsync(Service service, string serviceUrl)
     {
         var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
 
@@ -274,14 +228,7 @@ public class FacebookPostService : IFacebookPostService
             return await File.ReadAllBytesAsync(fallbackCardPath);
         }
 
-        // 2. Check if cached OG image exists
-        var cachedOgPath = _imageStorage.GetFilePath("share_cards", $"og_contained_{service.Id}.jpg");
-        if (File.Exists(cachedOgPath))
-        {
-            return await File.ReadAllBytesAsync(cachedOgPath);
-        }
-
-        // 3. Find source image to compose the card
+        // 2. Find best source image for the service
         string? sourceFile = null;
         var firstImg = service.ImageUrl ?? service.Images?.FirstOrDefault()?.ImageUrl;
         if (!string.IsNullOrEmpty(firstImg) && !firstImg.Contains("/gen/") && !firstImg.Contains("/placeholders/"))
@@ -320,95 +267,56 @@ public class FacebookPostService : IFacebookPostService
             }
         }
 
-        if (sourceFile == null)
+        var logoCandidate = Path.Combine(webRoot, "images", "logo.png");
+        if (sourceFile == null && File.Exists(logoCandidate))
         {
-            var logoCandidate = Path.Combine(webRoot, "images", "logo.png");
-            if (File.Exists(logoCandidate)) sourceFile = logoCandidate;
+            sourceFile = logoCandidate;
         }
 
-        // 4. Generate 1200x630 branded card using ImageSharp
-        const int targetW = 1200;
-        const int targetH = 630;
-
-        using var canvas = new Image<Rgba32>(targetW, targetH, new Rgba32(15, 23, 42, 255));
-
-        if (sourceFile != null && File.Exists(sourceFile))
-        {
-            try
-            {
-                using var srcImg = await Image.LoadAsync(sourceFile);
-
-                // A) Background blurred & darkened
-                using (var bgImg = srcImg.Clone(ctx =>
-                {
-                    ctx.Resize(new ResizeOptions
-                    {
-                        Size = new Size(targetW, targetH),
-                        Mode = ResizeMode.Crop
-                    });
-                    ctx.GaussianBlur(25f);
-                    ctx.Brightness(0.40f);
-                }))
-                {
-                    canvas.Mutate(ctx => ctx.DrawImage(bgImg, new Point(0, 0), 0.75f));
-                }
-
-                // B) Foreground contained service photo
-                using (var fgImg = srcImg.Clone(ctx =>
-                {
-                    ctx.Resize(new ResizeOptions
-                    {
-                        Size = new Size(targetW - 120, targetH - 120),
-                        Mode = ResizeMode.Max
-                    });
-                }))
-                {
-                    int posX = (targetW - fgImg.Width) / 2;
-                    int posY = (targetH - fgImg.Height) / 2;
-                    canvas.Mutate(ctx => ctx.DrawImage(fgImg, new Point(posX, posY), 1f));
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning("[FacebookPost] Error drawing source image onto canvas: {Message}", ex.Message);
-            }
-        }
-
-        // C) Overlay branded logo at top-right
-        var logoPath = Path.Combine(webRoot, "images", "logo.png");
-        if (File.Exists(logoPath))
-        {
-            try
-            {
-                using var logoImg = await Image.LoadAsync(logoPath);
-                logoImg.Mutate(ctx => ctx.Resize(new ResizeOptions
-                {
-                    Size = new Size(160, 80),
-                    Mode = ResizeMode.Max
-                }));
-                canvas.Mutate(ctx => ctx.DrawImage(logoImg, new Point(targetW - logoImg.Width - 30, 25), 0.95f));
-            }
-            catch { }
-        }
-
-        // Save generated card so it can be reused by OG crawler and subsequent requests
+        // 3. Generate high-quality branded 1200x630 service card with Arabic typography & QR Code
+        byte[] cardPngBytes;
         try
         {
-            var dir = Path.GetDirectoryName(cardPath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-            await canvas.SaveAsPngAsync(cardPath);
+            cardPngBytes = await ServiceCardDrawer.GenerateCardPngBytesAsync(
+                service,
+                serviceUrl,
+                sourceFile,
+                File.Exists(logoCandidate) ? logoCandidate : null
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning("[FacebookPost] Could not save card image to disk: {Message}", ex.Message);
+            _logger.LogError(ex, "[FacebookPost] Error drawing service card via ServiceCardDrawer: {Message}", ex.Message);
+            // Fallback: If drawing fails for any reason, return logo bytes or empty
+            cardPngBytes = File.Exists(logoCandidate) ? await File.ReadAllBytesAsync(logoCandidate) : Array.Empty<byte>();
         }
 
-        using var memoryStream = new MemoryStream();
-        await canvas.SaveAsPngAsync(memoryStream);
-        return memoryStream.ToArray();
+        // 4. Save generated card to disk so it is cached for OG crawlers and future sharing
+        if (cardPngBytes.Length > 0)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(cardPath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                await File.WriteAllBytesAsync(cardPath, cardPngBytes);
+
+                var fallbackDir = Path.GetDirectoryName(fallbackCardPath);
+                if (!string.IsNullOrEmpty(fallbackDir) && !Directory.Exists(fallbackDir))
+                {
+                    Directory.CreateDirectory(fallbackDir);
+                }
+                await File.WriteAllBytesAsync(fallbackCardPath, cardPngBytes);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("[FacebookPost] Could not save generated card image to disk: {Message}", ex.Message);
+            }
+        }
+
+        return cardPngBytes;
     }
 
     private async Task<FacebookPostResult> PublishPhotoToPageAsync(

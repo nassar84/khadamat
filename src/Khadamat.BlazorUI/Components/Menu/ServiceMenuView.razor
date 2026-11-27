@@ -84,23 +84,45 @@
     private ServiceMenuViewModel? _menu;
     private bool _loading = true;
     private int _activeCategory;
+    private int _lastLoadedServiceId;
     private ElementReference _navRef;
     private Dictionary<int, ElementReference> _catRefs = new();
 
     protected override async Task OnParametersSetAsync()
     {
-        _loading = true;
-        _menu = await MenuService.GetMenuAsync(ServiceId);
-
-        if (_menu?.Categories.Any() == true)
+        if (_menu != null && _lastLoadedServiceId == ServiceId)
         {
-            foreach (var cat in _menu.Categories)
-                _catRefs[cat.Id] = new ElementReference();
-
-            _activeCategory = _menu.Categories.First().Id;
+            return;
         }
 
-        _loading = false;
+        _lastLoadedServiceId = ServiceId;
+        _loading = true;
+        try
+        {
+            _menu = await MenuService.GetMenuAsync(ServiceId);
+
+            if (_menu?.Categories.Any() == true)
+            {
+                foreach (var cat in _menu.Categories)
+                    _catRefs[cat.Id] = new ElementReference();
+
+                _activeCategory = _menu.Categories.First().Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading service menu: {ex.Message}");
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public async Task RefreshAsync()
+    {
+        _lastLoadedServiceId = 0;
+        await OnParametersSetAsync();
     }
 
     private async Task ScrollToCategory(int categoryId)

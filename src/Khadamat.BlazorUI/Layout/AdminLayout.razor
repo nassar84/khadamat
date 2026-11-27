@@ -36,7 +36,7 @@
             <div class="sidebar-header d-flex justify-content-between align-items-center">
                 <div class="logo-box d-flex align-items-center gap-2 overflow-hidden">
                     <img src="@State.LogoUrl" alt="Logo" style="height: 25px; width: auto; min-width: 25px;" onerror="this.onerror=null;this.src='/logo.png';" />
-                    <h3 class="brand-name mb-0 text-nowrap">@State.AppName <span class="badge">Admin</span></h3>
+                    <h3 class="brand-name mb-0 text-nowrap">@State.AppName <span class="admin-brand-badge">Admin</span></h3>
                 </div>
                 
                 <!-- Desktop Collapse Button -->
@@ -253,6 +253,7 @@
 
     .admin-sidebar {
         width: 280px;
+        flex-shrink: 0;
         margin: 20px;
         padding: 20px;
         display: flex;
@@ -412,20 +413,23 @@
     }
 
     .admin-content {
-        flex: 1;
+        flex: 1 1 0%;
+        min-width: 0;
+        width: auto;
         padding: 20px;
         display: flex;
         flex-direction: column;
         gap: 20px;
-        width: calc(100% - 320px); 
         max-width: 100%;
         overflow-x: hidden;
         transition: all 0.4s ease;
         box-sizing: border-box;
     }
 
-    .collapsed + .admin-content {
-        width: calc(100% - 125px);
+    .collapsed + .admin-content,
+    .admin-sidebar.collapsed + .admin-content,
+    .admin-layout.collapsed .admin-content {
+        width: auto;
     }
 
     .admin-header {
@@ -448,6 +452,17 @@
         box-sizing: border-box;
     }
     
+    .admin-brand-badge {
+        font-size: 0.68rem;
+        background: rgba(14, 165, 233, 0.15) !important;
+        color: #0284c7 !important;
+        border: 1px solid rgba(14, 165, 233, 0.35) !important;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-weight: 700;
+        margin-right: 6px;
+    }
+
     .badge {
         font-size: 0.65rem;
         background: var(--theme-secondary);
@@ -548,7 +563,7 @@
             await Task.WhenAll(pTask, sTask, eTask);
 
             var pCount = pTask.Result?.Count ?? 0;
-            var sCount = sTask.Result?.Items?.Count ?? 0;
+            var sCount = sTask.Result?.TotalCount ?? sTask.Result?.Items?.Count ?? 0;
             var eCount = eTask.Result?.Count ?? 0;
 
             State.PendingApprovalsCount = pCount + sCount + eCount;

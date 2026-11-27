@@ -5,6 +5,7 @@
 @using Khadamat.Domain.Common
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.Services.Auth
+@using Microsoft.AspNetCore.Components.Authorization
 @using System.Threading
 @implements IDisposable
 @inject ApiClient Api
@@ -12,13 +13,14 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject Khadamat.BlazorUI.State.AppState AppState
+@inject AuthenticationStateProvider AuthStateProvider
 
 <div class="request-page pb-5">
     <div class="header-banner text-white py-5 text-center mb-0" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6);">
         <div class="container animate-fade-in">
             <i class="fa-solid fa-paper-plane fs-1 mb-3 floating"></i>
-            <h1 class="fw-bold h2">إضافة نشاط تجاري</h1>
-            <p class="opacity-75">ساعدنا في إثراء منصة خدماوي عبر تزويدنا بالبيانات الصحيحة، فريقنا سيقوم بمراجعة الطلب</p>
+            <h1 class="fw-bold h2 text-white">إضافة نشاط تجاري</h1>
+            <p class="text-white opacity-90">ساعدنا في إثراء منصة خدماوي عبر تزويدنا بالبيانات الصحيحة، فريقنا سيقوم بمراجعة الطلب</p>
         </div>
     </div>
 
@@ -503,10 +505,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // Enforce profile completeness
-        if (!AppState.IsProfileComplete)
+        // Enforce authentication safely with AuthStateProvider check
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState?.User?.Identity?.IsAuthenticated != true && !AppState.IsAuthenticated)
         {
-            Navigation.NavigateTo("/settings?returnUrl=/provider/create-request");
+            Navigation.NavigateTo("/login?returnUrl=/provider/create-request");
             return;
         }
 

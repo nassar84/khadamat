@@ -110,7 +110,7 @@ public class MenuApi
     {
         using var content = new MultipartFormDataContent();
         var fileContent = new StreamContent(imageStream);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/webp");
         content.Add(fileContent, "file", fileName);
 
         var resp = await _http.PostAsync(
@@ -119,6 +119,13 @@ public class MenuApi
         if (!resp.IsSuccessStatusCode) return null;
         var result = await resp.Content.ReadFromJsonAsync<ImageUploadResult>();
         return result?.ImageUrl;
+    }
+
+    public async Task<bool> DeleteItemImageAsync(int serviceId, int categoryId, int itemId)
+    {
+        var resp = await _http.DeleteAsync(
+            $"{Base(serviceId)}/categories/{categoryId}/items/{itemId}/image");
+        return resp.IsSuccessStatusCode;
     }
 
     private record IdResult(int Id);

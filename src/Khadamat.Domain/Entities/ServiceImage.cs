@@ -8,6 +8,7 @@ public class ServiceImage : BaseEntity
     public string ImageUrl { get; private set; } = string.Empty;
     public int DisplayOrder { get; private set; }
     public bool IsMain { get; private set; }
+    public bool IsMenu { get; private set; }
 
     // Navigation Property
     public virtual Service Service { get; private set; } = null!;
@@ -15,7 +16,7 @@ public class ServiceImage : BaseEntity
     // Constructor for EF Core
     protected ServiceImage() { }
 
-    public ServiceImage(int serviceId, string imageUrl, int displayOrder = 0, bool isMain = false)
+    public ServiceImage(int serviceId, string imageUrl, int displayOrder = 0, bool isMain = false, bool isMenu = false)
     {
         if (string.IsNullOrWhiteSpace(imageUrl))
             throw new ArgumentException("Image URL is required.", nameof(imageUrl));
@@ -24,11 +25,18 @@ public class ServiceImage : BaseEntity
         ImageUrl = imageUrl.Trim();
         DisplayOrder = displayOrder;
         IsMain = isMain;
+        IsMenu = isMenu;
     }
 
     public void SetAsMain(bool isMain)
     {
         IsMain = isMain;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void SetAsMenu(bool isMenu)
+    {
+        IsMenu = isMenu;
         UpdatedAt = DateTime.UtcNow;
     }
 

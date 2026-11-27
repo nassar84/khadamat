@@ -74,33 +74,67 @@
             }
             <!-- App Top Navigation Bar (Inspired by Reference) -->
             <div class="ref-top-header d-flex justify-content-between align-items-center mb-3">
-                <button class="btn ref-circle-btn" @onclick="GoBack" title="رجوع">
+                <button class="btn ref-circle-btn flex-shrink-0" @onclick="GoBack" title="رجوع">
                     <i class="fa-solid fa-chevron-right"></i>
                 </button>
-                <div class="ref-header-logo d-flex align-items-center gap-2 pointer" @onclick='() => Navigation.NavigateTo("/")' style="cursor: pointer;" title="الرئيسية">
+                <div class="ref-header-logo d-flex align-items-center gap-2 pointer flex-shrink-0" @onclick='() => Navigation.NavigateTo("/")' style="cursor: pointer; white-space: nowrap;" title="الرئيسية">
                     <img src="@State.LogoUrl" alt="Logo" style="height: 28px; width: auto; object-fit: contain;" onerror="this.onerror=null;this.src='/logo.png';" />
-                    <span class="fw-bold fs-5 text-primary">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "خدماوي" : State.AppName) : State.AppNameAr)</span>
+                    <span class="fw-bold fs-5 text-primary text-nowrap">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "خدماوي" : State.AppName) : State.AppNameAr)</span>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
                     <button class="btn ref-circle-btn" @onclick="OpenShareModal" title="مشاركة">
                         <i class="fa-solid fa-share-nodes"></i>
                     </button>
                     @if (CanEdit)
                     {
-                        <button class="btn owner-header-btn" @onclick='() => OpenEdit("main")' title="تعديل بيانات الخدمة">
-                            <i class="fa-solid fa-pen-to-square text-primary"></i>
-                            <span class="d-none d-md-inline ms-1.5 fw-bold">تعديل</span>
-                        </button>
-                        <button class="btn owner-header-btn" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")' title="إدارة المنيو والأسعار">
-                            <i class="fa-solid fa-utensils text-warning"></i>
-                            <span class="d-none d-md-inline ms-1.5 fw-bold">المنيو</span>
-                        </button>
-                        @if (State.IsAdmin || IsAdmin)
-                        {
-                            <button class="btn owner-header-btn text-danger" @onclick="ConfirmDeleteService" title="حذف الخدمة">
-                                <i class="fa-solid fa-trash-can"></i>
+                        <!-- Mobile dropdown to prevent crowding the header and cutting off the app name -->
+                        <div class="dropdown d-inline-block d-sm-none">
+                            <button class="btn ref-circle-btn" type="button" id="ownerQuickActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false" title="إجراءات الخدمة">
+                                <i class="fa-solid fa-ellipsis-vertical text-secondary"></i>
                             </button>
-                        }
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm rounded-4 border-0 p-2" aria-labelledby="ownerQuickActionsDropdown" style="min-width: 170px;">
+                                <li>
+                                    <button class="dropdown-item rounded-3 py-2 px-3 d-flex align-items-center gap-2 small fw-semibold" @onclick='() => OpenEdit("main")'>
+                                        <i class="fa-solid fa-pen-to-square text-primary"></i>
+                                        <span>تعديل الخدمة</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button class="dropdown-item rounded-3 py-2 px-3 d-flex align-items-center gap-2 small fw-semibold" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'>
+                                        <i class="fa-solid fa-utensils text-warning"></i>
+                                        <span>إدارة المنيو</span>
+                                    </button>
+                                </li>
+                                @if (State.IsAdmin || IsAdmin)
+                                {
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                        <button class="dropdown-item rounded-3 py-2 px-3 d-flex align-items-center gap-2 small fw-semibold text-danger" @onclick="ConfirmDeleteService">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                            <span>حذف الخدمة</span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+
+                        <!-- Tablet / Desktop view with direct buttons -->
+                        <div class="d-none d-sm-inline-flex align-items-center gap-1.5">
+                            <button class="btn owner-header-btn" @onclick='() => OpenEdit("main")' title="تعديل بيانات الخدمة">
+                                <i class="fa-solid fa-pen-to-square text-primary"></i>
+                                <span class="d-none d-md-inline ms-1.5 fw-bold">تعديل</span>
+                            </button>
+                            <button class="btn owner-header-btn" @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")' title="إدارة المنيو والأسعار">
+                                <i class="fa-solid fa-utensils text-warning"></i>
+                                <span class="d-none d-md-inline ms-1.5 fw-bold">المنيو</span>
+                            </button>
+                            @if (State.IsAdmin || IsAdmin)
+                            {
+                                <button class="btn owner-header-btn text-danger" @onclick="ConfirmDeleteService" title="حذف الخدمة">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            }
+                        </div>
                     }
                     else if (IsAuthenticated && !service.IsGovernment)
                     {
@@ -273,11 +307,13 @@
                         
                         <img src="@activeCarouselImageUrl" 
                              class="w-100 h-100 position-absolute top-0 start-0 carousel-bg-blur" 
+                             onerror="this.onerror=null;this.src='/images/logo.png';"
                              alt="@service.Title" />
                         
                         <img src="@activeCarouselImageUrl" 
                              class="w-100 h-100 position-relative z-2" 
                              style="object-fit: contain; min-height: 280px; max-height: 380px; cursor: zoom-in;" 
+                             onerror="this.onerror=null;this.src='/images/logo.png';"
                              alt="@service.Title" 
                              @onclick="() => selectedImage = activeCarouselImageUrl"
                              title="انقر للتكبير" />
@@ -285,11 +321,17 @@
                         <!-- Photo Counter Badge (e.g. 1/5) -->
                         @if (service.Images != null && service.Images.Count > 1)
                         {
-                            <div class="position-absolute bottom-0 start-0 m-3 z-3">
+                            <div class="position-absolute bottom-0 start-0 m-3 z-3 d-flex align-items-center gap-1.5 flex-wrap">
                                 <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-3 py-1 small shadow-sm d-flex align-items-center gap-1">
                                     <i class="fa-regular fa-image"></i>
-                                    <span>@(currentCarouselIndex + 1) / @service.Images.Count</span>
+                                    <span dir="ltr">@(currentCarouselIndex + 1) / @service.Images.Count</span>
                                 </span>
+                                @if (service.MenuImages != null && currentCarouselIndex < service.Images.Count && service.MenuImages.Contains(service.Images[currentCarouselIndex]))
+                                {
+                                    <span class="badge bg-warning text-dark rounded-pill px-2.5 py-1 small shadow-sm fw-bold">
+                                        <i class="fa-solid fa-utensils me-1"></i>صورة منيو
+                                    </span>
+                                }
                             </div>
 
                             <!-- Carousel Nav Buttons -->
@@ -351,69 +393,85 @@
                             <span class="fw-semibold text-dark">@service.ViewsCount</span>
                             <span>مشاهدة</span>
                         </div>
+                        @if (service.MenuImages != null && service.MenuImages.Any())
+                        {
+                            <span class="text-muted opacity-50">•</span>
+                            <button type="button" class="btn btn-sm btn-warning rounded-pill px-2.5 py-0.5 fw-bold x-small shadow-xs d-inline-flex align-items-center gap-1"
+                                    @onclick='() => selectedDetailsTab = "menu"' title="تصفح قائمة الطعام المصورة">
+                                <i class="fa-solid fa-utensils"></i>
+                                <span>المنيو المصور (@service.MenuImages.Count)</span>
+                            </button>
+                        }
                     </div>
                 </div>
 
-                <!-- 3. Triple Features Bar (المعلومات الثلاثية: موثقة | السعر/الخبرة | الموقع) -->
-                <div class="ref-triple-bar bg-light rounded-4 p-2 mb-3 border d-flex justify-content-around align-items-center text-center">
+                <!-- 3. Triple Features Grid (المعلومات الثلاثية: التوثيق | مواعيد العمل/السعر | الموقع) -->
+                <div class="ref-triple-grid mb-3">
                     <!-- 1. Verification status -->
-                    <div class="ref-bar-item flex-fill">
-                        @if (service.IsGovernment)
-                        {
-                            <div class="d-flex align-items-center justify-content-center gap-1 text-primary fw-bold small">
+                    <div class="ref-triple-tile @(service.IsGovernment ? "tile-gov" : (service.IsProviderVerified ? "tile-verified" : "tile-unverified"))">
+                        <div class="tile-icon-badge @(service.IsGovernment ? "icon-gov" : (service.IsProviderVerified ? "icon-verified" : "icon-unverified"))">
+                            @if (service.IsGovernment)
+                            {
                                 <i class="fa-solid fa-landmark"></i>
-                                <span>جهة رسمية</span>
-                            </div>
-                            <span class="x-small text-muted d-block mt-1">خدمة حكومية</span>
-                        }
-                        else if (service.IsProviderVerified)
-                        {
-                            <div class="d-flex align-items-center justify-content-center gap-1 text-success fw-bold small">
+                            }
+                            else if (service.IsProviderVerified)
+                            {
                                 <i class="fa-solid fa-shield-halved"></i>
-                                <span>موثق</span>
-                            </div>
-                            <span class="x-small text-muted d-block mt-1">حساب معتمد</span>
-                        }
-                        else
-                        {
-                            <div class="d-flex align-items-center justify-content-center gap-1 text-secondary fw-semibold small">
+                            }
+                            else
+                            {
                                 <i class="fa-solid fa-shield"></i>
-                                <span>غير موثق</span>
-                            </div>
-                            <span class="x-small text-muted d-block mt-1">حساب غير معتمد</span>
-                        }
-                    </div>
-
-                    <div class="ref-bar-sep"></div>
-
-                    <!-- 2. Price or Experience -->
-                    <div class="ref-bar-item flex-fill">
-                        <div class="d-flex align-items-center justify-content-center gap-1 text-primary fw-bold small">
-                            <i class="fa-solid fa-briefcase"></i>
-                            <span>@(service.Price.HasValue ? $"{service.Price:N0} ج.م" : "مواعيد العمل")</span>
+                            }
                         </div>
-                        <span class="x-small text-muted d-block mt-1">@(string.IsNullOrEmpty(service.WorkDays) ? "طوال الأسبوع" : service.WorkDays)</span>
+                        <div class="tile-title">
+                            @(service.IsGovernment ? "جهة رسمية" : (service.IsProviderVerified ? "موثق" : "غير موثق"))
+                        </div>
+                        <span class="tile-subtitle text-muted">
+                            @(service.IsGovernment ? "خدمة عامة" : (service.IsProviderVerified ? "حساب معتمد" : "حساب عادي"))
+                        </span>
                     </div>
 
-                    <div class="ref-bar-sep"></div>
+                    <!-- 2. Price or Work Hours -->
+                    <div class="ref-triple-tile tile-schedule">
+                        <div class="tile-icon-badge icon-schedule">
+                            @if (service.Price.HasValue)
+                            {
+                                <i class="fa-solid fa-tag"></i>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-clock"></i>
+                            }
+                        </div>
+                        <div class="tile-title">
+                            @(service.Price.HasValue ? $"{service.Price:N0} ج.م" : "مواعيد العمل")
+                        </div>
+                        <span class="tile-subtitle text-muted" title="@(string.IsNullOrEmpty(service.WorkDays) ? "طوال الأسبوع" : service.WorkDays)">
+                            @GetFormattedShortSchedule(service.WorkDays, service.WorkHours)
+                        </span>
+                    </div>
 
                     <!-- 3. Location -->
-                    <div class="ref-bar-item flex-fill">
-                        <div class="d-flex align-items-center justify-content-center gap-1 text-danger fw-bold small">
+                    <div class="ref-triple-tile tile-location">
+                        <div class="tile-icon-badge icon-location">
                             <i class="fa-solid fa-location-dot"></i>
-                            <span>@(string.IsNullOrEmpty(service.GovernorateName) ? "مصر" : service.GovernorateName)</span>
                         </div>
-                        <span class="x-small text-muted d-block mt-1">@(string.IsNullOrEmpty(service.CityName) ? "كافة المناطق" : service.CityName)</span>
+                        <div class="tile-title" title="@(string.IsNullOrEmpty(service.GovernorateName) ? "مصر" : service.GovernorateName)">
+                            @(string.IsNullOrEmpty(service.GovernorateName) ? "مصر" : service.GovernorateName)
+                        </div>
+                        <span class="tile-subtitle text-muted" title="@(string.IsNullOrEmpty(service.CityName) ? "كافة المناطق" : service.CityName)">
+                            @(string.IsNullOrEmpty(service.CityName) ? "كافة المناطق" : service.CityName)
+                        </span>
                     </div>
                 </div>
 
                 <!-- 4. Quick Action Call & Share Buttons -->
-                <div class="d-flex gap-2 mb-4">
-                    <button class="btn btn-primary-ref flex-grow-1 py-3 rounded-pill shadow-sm d-flex align-items-center justify-content-center gap-2"
+                <div class="d-flex gap-1.5 gap-sm-2 mb-4">
+                    <button class="btn btn-primary-ref flex-grow-1 py-2.5 px-2 rounded-pill shadow-sm d-flex align-items-center justify-content-center gap-1.5"
                             @onclick="CallProvider" 
                             disabled="@(string.IsNullOrEmpty(service.Phone1) && string.IsNullOrEmpty(service.Phone2))">
-                        <i class="fa-solid fa-phone-volume fs-5"></i>
-                        <span class="fw-bold fs-6">@(service.IsGovernment ? "الاتصال بالجهة الرسمية" : "تواصل مع مقدم الخدمة")</span>
+                        <i class="fa-solid fa-phone-volume fs-6"></i>
+                        <span class="fw-bold fs-6 text-nowrap">@(service.IsGovernment ? "اتصال بالجهة" : "اتصال بالخدمة")</span>
                     </button>
 
                     @if (!service.IsGovernment && !string.IsNullOrEmpty(service.WhatsApp))
@@ -428,6 +486,14 @@
                             @onclick="OpenShareModal" title="مشاركة الخدمة">
                         <i class="fa-solid fa-share-nodes fs-5 text-primary"></i>
                     </button>
+
+                    @if (!service.IsGovernment)
+                    {
+                        <button class="btn btn-report-ref px-3 rounded-pill shadow-sm d-flex align-items-center justify-content-center"
+                                @onclick="() => showReportModal = true" title="إبلاغ عن الخدمة">
+                            <i class="fa-regular fa-flag fs-5 text-secondary"></i>
+                        </button>
+                    }
                 </div>
 
                 <!-- Optional Phone Numbers (Controlled by System Settings) -->
@@ -456,41 +522,119 @@
                 }
 
                 <!-- ── Tabs: معلومات الخدمة / المنيو والمنتجات ────────────────── -->
-                @if (!service.IsGovernment && (hasMenu || CanEdit))
+                @if (!service.IsGovernment && (hasMenu || (service.MenuImages != null && service.MenuImages.Any()) || CanEdit))
                 {
-                    <div class="service-nav-tabs d-flex align-items-center gap-2 p-1.5 bg-white rounded-4 border mb-3 shadow-sm">
-                        <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold small text-center transition-all @(selectedDetailsTab == "details" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
-                                @onclick='() => selectedDetailsTab = "details"'>
-                            <i class="fa-solid fa-circle-info me-1.5"></i>معلومات الخدمة
-                        </button>
-                        <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold small text-center transition-all position-relative @(selectedDetailsTab == "menu" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
-                                @onclick='() => selectedDetailsTab = "menu"'>
-                            <i class="fa-solid fa-utensils me-1.5"></i>المنيو والمنتجات
-                            @if (menuItemsCount > 0)
+                    <div class="service-nav-wrapper mb-3">
+                        <div class="row g-2 align-items-center">
+                            <div class="@(CanEdit ? "col-12 col-md-8" : "col-12")">
+                                <div class="service-nav-tabs d-flex align-items-center p-1 bg-white rounded-4 border shadow-sm">
+                                    <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold text-center transition-all @(selectedDetailsTab == "details" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
+                                            @onclick='() => selectedDetailsTab = "details"'>
+                                        <i class="fa-solid fa-circle-info me-1.5"></i><span>معلومات الخدمة</span>
+                                    </button>
+                                    <button type="button" class="tab-btn flex-fill py-2 px-3 border-0 rounded-pill fw-bold text-center transition-all position-relative @(selectedDetailsTab == "menu" ? "bg-primary text-white shadow-sm" : "bg-transparent text-muted")"
+                                            @onclick='() => selectedDetailsTab = "menu"'>
+                                        <i class="fa-solid fa-utensils me-1.5"></i><span>المنيو والأسعار</span>
+                                        @if (menuItemsCount > 0)
+                                        {
+                                            <span class="badge @(selectedDetailsTab == "menu" ? "bg-light text-primary" : "bg-primary text-white") rounded-pill ms-1.5 x-small">
+                                                @menuItemsCount
+                                            </span>
+                                        }
+                                        @if (service.MenuImages != null && service.MenuImages.Any())
+                                        {
+                                            <span class="badge @(selectedDetailsTab == "menu" ? "bg-light text-warning-emphasis" : "bg-warning text-dark") rounded-pill ms-1.5 x-small">
+                                                📷 @service.MenuImages.Count
+                                            </span>
+                                        }
+                                        @if (hasActiveOffers)
+                                        {
+                                            <span class="badge bg-danger text-white rounded-pill ms-1.5 x-small animate-pulse">🔥 عروض</span>
+                                        }
+                                    </button>
+                                </div>
+                            </div>
+                            @if (CanEdit)
                             {
-                                <span class="badge @(selectedDetailsTab == "menu" ? "bg-light text-primary" : "bg-primary text-white") rounded-pill ms-1.5 x-small">
-                                    @menuItemsCount
-                                </span>
+                                <div class="col-12 col-md-4">
+                                    <button type="button" class="btn btn-manage-menu-pill w-100 border rounded-4 py-2 px-3 d-flex align-items-center justify-content-center gap-2 text-primary fw-bold shadow-sm"
+                                            @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'
+                                            title="إدارة قائمة المنتجات والأسعار">
+                                        <i class="fa-solid fa-sliders text-warning"></i>
+                                        <span>إدارة المنيو</span>
+                                    </button>
+                                </div>
                             }
-                            @if (hasActiveOffers)
-                            {
-                                <span class="badge bg-danger text-white rounded-pill ms-1 x-small animate-pulse">🔥 عروض</span>
-                            }
-                        </button>
-                        @if (CanEdit)
+                        </div>
+
+                        @if (CanEdit && !hasMenu && (service.MenuImages == null || !service.MenuImages.Any()) && selectedDetailsTab == "details")
                         {
-                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 d-flex align-items-center gap-1.5 flex-shrink-0 shadow-xs text-primary fw-bold"
-                                    @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'
-                                    title="إدارة قائمة المنتجات والأسعار">
-                                <i class="fa-solid fa-sliders text-warning"></i>
-                                <span class="x-small">إدارة المنيو</span>
-                            </button>
+                            <!-- شريط إرشادي أنيق ومباشر لصاحب الخدمة/المدير عند عدم وجود منيو بعد -->
+                            <div class="alert alert-primary bg-primary-subtle border-primary-subtle rounded-3 py-2 px-3 mt-2 mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2 small text-primary fw-semibold">
+                                    <i class="fa-solid fa-utensils"></i>
+                                    <span>لم تضف منيو أو قائمة أسعار بعد.</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold x-small shadow-xs text-nowrap ms-auto"
+                                        @onclick='() => Navigation.NavigateTo($"/provider/manage-menu/{service.Id}")'>
+                                    <i class="fa-solid fa-plus me-1"></i>إضافة منيو
+                                </button>
+                            </div>
                         }
                     </div>
                 }
 
                 @if (selectedDetailsTab == "menu")
                 {
+                    @if (service.MenuImages != null && service.MenuImages.Any())
+                    {
+                        <!-- معرض صور المنيو وقائمة الطعام المصورة -->
+                        <div class="ref-card bg-white rounded-4 p-4 mb-4 border shadow-sm animate-fade-in" style="background: linear-gradient(180deg, #fffdf8 0%, #ffffff 100%);">
+                            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2 flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fs-4">📋</span>
+                                    <div>
+                                        <h5 class="fw-bold text-dark mb-0 fs-6">قائمة الطعام المصورة (المنيو)</h5>
+                                        <small class="text-muted">انقر على أي صفحة لتكبيرها وتصفح الأسعار والوجبات بدقة عالية</small>
+                                    </div>
+                                </div>
+                                <span class="badge bg-warning text-dark border border-warning-subtle rounded-pill px-3 py-1.5 fw-bold shadow-xs">
+                                    <i class="fa-solid fa-images me-1"></i> @service.MenuImages.Count صفحات منيو
+                                </span>
+                            </div>
+
+                            <div class="row g-3">
+                                @for (int mi = 0; mi < service.MenuImages.Count; mi++)
+                                {
+                                    var menuImgUrl = service.MenuImages[mi];
+                                    var fullImgUrl = Api.GetAbsoluteUrl(ImagePathResolver.Service(menuImgUrl));
+                                    var pageNum = mi + 1;
+                                    <div class="col-6 col-md-4 col-lg-3">
+                                        <div class="menu-image-card position-relative rounded-4 overflow-hidden shadow-sm border bg-light h-100 transition-all"
+                                             style="cursor: zoom-in;"
+                                             @onclick="() => selectedImage = fullImgUrl"
+                                             title="انقر لتكبير صورة المنيو">
+                                            <img src="@fullImgUrl" 
+                                                 class="w-100 object-fit-cover" 
+                                                 style="height: 190px;" 
+                                                 alt="صورة منيو @pageNum" 
+                                                 onerror="this.onerror=null;this.src='/images/logo.png';" />
+                                            <div class="position-absolute top-0 start-0 m-2">
+                                                <span class="badge bg-warning text-dark rounded-pill shadow-xs x-small px-2 py-1 fw-bold">
+                                                    <i class="fa-solid fa-utensils me-1"></i>منيو صفحة @pageNum
+                                                </span>
+                                            </div>
+                                            <div class="position-absolute bottom-0 start-0 end-0 p-2 bg-dark bg-opacity-75 text-white d-flex align-items-center justify-content-between">
+                                                <span class="xx-small"><i class="fa-solid fa-magnifying-glass-plus me-1 text-warning"></i>تكبير</span>
+                                                <span class="xx-small opacity-75">@(pageNum) من @(service.MenuImages.Count)</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+
                     <div class="ref-card bg-white rounded-4 p-3 mb-4 border shadow-sm">
                         <ServiceMenuView ServiceId="service.Id" CanManage="CanEdit" OnAddToCart="HandleAddToCart" />
                     </div>
@@ -504,19 +648,9 @@
                         <h5 class="fw-bold text-dark mb-0 fs-6">نبذة عن الخدمة</h5>
                     </div>
 
-                    <div class="ref-description-box text-muted leading-relaxed @(isDescriptionExpanded ? "expanded" : "collapsed")">
+                    <div class="ref-description-box text-muted leading-relaxed">
                         @service.Description
                     </div>
-
-                    @if (!string.IsNullOrEmpty(service.Description) && service.Description.Length > 140)
-                    {
-                        <div class="text-center mt-2">
-                            <button class="btn btn-link text-primary text-decoration-none fw-semibold small p-0" 
-                                    @onclick="() => isDescriptionExpanded = !isDescriptionExpanded">
-                                @(isDescriptionExpanded ? "عرض أقل ∧" : "عرض المزيد ∨")
-                            </button>
-                        </div>
-                    }
 
                     @if (!string.IsNullOrEmpty(service.Address))
                     {
@@ -715,21 +849,19 @@
 <div class="share-modal-overlay @(showShareModal ? "active" : "")" @onclick="() => showShareModal = false">
     @if (service != null)
     {
-        <div class="glass-card p-4 rounded-4 animate-pop share-modal-container" @onclick:stopPropagation="true">
+        <div class="glass-card p-4 rounded-4 animate-pop share-modal-container" style="background: #ffffff !important; box-shadow: 0 25px 60px rgba(0,0,0,0.35) !important;" @onclick:stopPropagation="true">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-share-nodes text-primary me-2"></i>مشاركة الخدمة</h5>
-                <button class="btn-close shadow-none border-0 bg-transparent text-muted" @onclick="() => showShareModal = false">
-                    <i class="fa-solid fa-xmark fs-5"></i>
-                </button>
+                <button type="button" class="btn-close shadow-none" @onclick="() => showShareModal = false" aria-label="إغلاق"></button>
             </div>
 
             <!-- Share Preview Card (landscape format for social media) -->
             <div class="share-preview-wrapper mb-3 border rounded-4 overflow-hidden shadow-sm" style="padding: 0; display: flex; justify-content: center; align-items: center; background: #f1f5f9;">
                 <div class="share-preview-scaler">
-                    <div id="service-share-card" class="share-capture-card" style="width: 600px; min-width: 600px; max-width: 600px; height: 315px; min-height: 315px; max-height: 315px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; border-radius: 0; font-family: Tajawal, Arial, sans-serif; box-sizing: border-box; position: relative;">
+                    <div id="service-share-card" class="share-capture-card" dir="rtl" style="width: 600px; min-width: 600px; max-width: 600px; height: 315px; min-height: 315px; max-height: 315px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; border-radius: 0; font-family: 'Tajawal', Arial, sans-serif; box-sizing: border-box; position: relative; direction: rtl; text-align: right;">
                         
                         <!-- TOP: Main content row (Height 255px) -->
-                        <div style="display: flex; flex-direction: row; direction: rtl; height: 255px; max-height: 255px; width: 600px; overflow: hidden; box-sizing: border-box; background: #ffffff;">
+                        <div dir="rtl" style="display: flex; flex-direction: row; direction: rtl; height: 255px; max-height: 255px; width: 600px; overflow: hidden; box-sizing: border-box; background: #ffffff; text-align: right;">
                             
                             <!-- RIGHT: Service Image Panel (Width 220px) -->
                             <div style="width: 220px; min-width: 220px; max-width: 220px; height: 255px; overflow: hidden; position: relative; background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); box-sizing: border-box; display: flex; align-items: center; justify-content: center;">
@@ -751,39 +883,39 @@
                             </div>
 
                             <!-- LEFT: Info Details (Width 380px) -->
-                            <div style="width: 380px; min-width: 380px; max-width: 380px; height: 255px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: linear-gradient(165deg, #ffffff 0%, #f8fafc 55%, #f1f5f9 100%); direction: rtl; box-sizing: border-box; position: relative; border-right: 1px solid #e2e8f0;">
+                            <div dir="rtl" style="width: 380px; min-width: 380px; max-width: 380px; height: 255px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: linear-gradient(165deg, #ffffff 0%, #f8fafc 55%, #f1f5f9 100%); direction: rtl; text-align: right; box-sizing: border-box; position: relative; border-right: 1px solid #e2e8f0;">
                                 
                                 <!-- Top Bar: Brand & Category -->
-                                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 6px;">
+                                <div dir="rtl" style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 6px; direction: rtl; text-align: right;">
                                     <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                                         <img src="/favicon.png" width="22" height="22" alt="Logo" style="border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);" />
-                                        <span style="font-size: 0.88rem; font-weight: 900; color: #1e3a8a; font-family: Tajawal, sans-serif;">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "منصة خدماوي" : State.AppName) : State.AppNameAr)</span>
+                                        <span style="font-size: 0.88rem; font-weight: 900; color: #1e3a8a; font-family: 'Tajawal', sans-serif;">@(string.IsNullOrEmpty(State.AppNameAr) ? (string.IsNullOrEmpty(State.AppName) ? "منصة خدماوي" : State.AppName) : State.AppNameAr)</span>
                                     </div>
-                                    <div style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 12px; font-size: 0.62rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; display: flex; align-items: center; gap: 4px;">
+                                    <div style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 12px; font-size: 0.62rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; display: flex; align-items: center; gap: 4px; direction: rtl;">
                                         <span style="color: #0284c7;">📁</span>
-                                        <span style="overflow: hidden; text-overflow: ellipsis;">@GetCardCategoryDisplay()</span>
+                                        <span style="overflow: hidden; text-overflow: ellipsis; font-family: 'Tajawal', sans-serif;">@GetCardCategoryDisplay()</span>
                                     </div>
                                 </div>
 
                                 <!-- Title -->
-                                <h3 style="font-size: 1.02rem; font-weight: 900; color: #0f172a; margin: 0; line-height: 1.35; text-align: right; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 2.7em; width: 100%; word-break: break-word;">
+                                <h3 dir="rtl" style="font-size: 1.02rem; font-weight: 900; color: #0f172a; margin: 0; line-height: 1.35; text-align: right; direction: rtl; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 2.7em; width: 100%; word-break: break-word; font-family: 'Tajawal', sans-serif;">
                                     @service?.Title
                                 </h3>
 
                                 <!-- Location & Work Schedule Row -->
-                                <div style="display: flex; gap: 6px; align-items: center; width: 100%; flex-wrap: nowrap; overflow: hidden; direction: rtl;">
-                                    <div style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 2px 7px; font-size: 0.64rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; max-width: 55%; white-space: nowrap; overflow: hidden; flex-shrink: 1; direction: rtl;">
-                                        <svg width="10" height="10" viewBox="0 0 384 512" fill="#ef4444" style="flex-shrink:0;"><path d="M215.7 499.2C267 435 384 279.4 384 192C384 86 298 0 192 0S0 86 0 192c0 87.4 117 243 168.3 307.2c12.3 15.3 35.1 15.3 47.4 0zM192 128a64 64 0 1 1 0 128 64 64 0 1 1 0-128z"/></svg>
-                                        <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Tajawal', sans-serif;">@GetCardDetailedAddress()</span>
+                                <div dir="rtl" style="display: flex; gap: 8px; align-items: center; width: 100%; flex-wrap: nowrap; overflow: hidden; direction: rtl; text-align: right;">
+                                    <div dir="rtl" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 3px 8px; font-size: 0.72rem; font-weight: 800; display: inline-flex; align-items: center; max-width: 58%; white-space: nowrap; overflow: hidden; flex-shrink: 1; direction: rtl; text-align: right;">
+                                        <svg width="11" height="11" viewBox="0 0 384 512" fill="#ef4444" style="flex-shrink:0; margin-left: 5px;"><path d="M215.7 499.2C267 435 384 279.4 384 192C384 86 298 0 192 0S0 86 0 192c0 87.4 117 243 168.3 307.2c12.3 15.3 35.1 15.3 47.4 0zM192 128a64 64 0 1 1 0 128 64 64 0 1 1 0-128z"/></svg>
+                                        <span dir="rtl" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Tajawal', sans-serif; direction: rtl; text-align: right;">@GetCardBadgeLocation()</span>
                                     </div>
-                                    <div style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 7px; font-size: 0.62rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; max-width: 45%; white-space: nowrap; overflow: hidden; flex-shrink: 1; direction: rtl;">
-                                        <svg width="10" height="10" viewBox="0 0 512 512" fill="#0284c7" style="flex-shrink:0;"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120V256c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 236.1V120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg>
-                                        <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Tajawal', sans-serif;">@(string.IsNullOrEmpty(service?.WorkDays) ? "متاح يومياً" : service.WorkDays)@(!string.IsNullOrEmpty(service?.WorkHours) ? " - " + service.WorkHours : "")</span>
+                                    <div dir="rtl" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 3px 8px; font-size: 0.68rem; font-weight: 800; display: inline-flex; align-items: center; max-width: 42%; white-space: nowrap; overflow: hidden; flex-shrink: 1; direction: rtl; text-align: right;">
+                                        <svg width="11" height="11" viewBox="0 0 512 512" fill="#0284c7" style="flex-shrink:0; margin-left: 5px;"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120V256c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 236.1V120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg>
+                                        <span dir="rtl" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Tajawal', sans-serif; direction: rtl; text-align: right;">@(string.IsNullOrEmpty(service?.WorkDays) ? "متاح يومياً" : service.WorkDays)@(!string.IsNullOrEmpty(service?.WorkHours) ? " - " + service.WorkHours : "")</span>
                                     </div>
                                 </div>
 
                                 <!-- Description -->
-                                <div style="font-size: 0.67rem; color: #475569; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 2.7em; text-align: right; width: 100%;">
+                                <div dir="rtl" style="font-size: 0.67rem; color: #475569; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 2.7em; text-align: right; direction: rtl; width: 100%; font-family: 'Tajawal', sans-serif;">
                                     @service?.Description
                                 </div>
 
@@ -872,9 +1004,9 @@
 
             @if (!showPlatformChoices)
             {
-                <div class="mt-3">
+                <div class="mt-3 d-flex gap-2">
                     <button type="button" 
-                            class="btn btn-primary btn-lg rounded-pill w-100 py-3 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2"
+                            class="btn btn-primary btn-lg rounded-pill flex-grow-1 py-3 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2"
                             style="background: linear-gradient(135deg, #1d6070 0%, #2a7f8f 60%, #f47c30 100%); border: none; font-size: 1.05rem;"
                             @onclick="HandleShareCardClick"
                             disabled="@(isCapturingCard || isGeneratingCard)">
@@ -889,6 +1021,13 @@
                             <span>مشاركة</span>
                         }
                     </button>
+                    <button type="button" 
+                            class="btn btn-light btn-lg rounded-pill px-4 py-3 fw-bold shadow-sm border d-flex align-items-center justify-content-center gap-2 text-dark"
+                            style="background: #f8fafc;"
+                            @onclick="CopyShareLink" title="نسخ رابط الخدمة المباشر">
+                        <i class="fa-solid fa-copy text-primary fs-5"></i>
+                        <span class="d-none d-sm-inline">نسخ الرابط</span>
+                    </button>
                 </div>
             }
             else
@@ -896,6 +1035,13 @@
                 <div class="mt-3 animate-fade-in text-center">
                     <p class="fw-bold text-dark mb-3" style="font-size: 0.95rem;">اختر المنصة التي تريد النشر عليها:</p>
                     <div class="d-flex flex-wrap gap-2 justify-content-center">
+                        <!-- Copy Link -->
+                        <button type="button" class="btn rounded-pill px-4 py-2 fw-bold text-dark shadow-sm d-flex align-items-center gap-2 border"
+                                style="background: #f8fafc; font-size: 0.92rem;"
+                                @onclick="CopyShareLink" title="نسخ رابط الخدمة">
+                            <i class="fa-solid fa-copy text-primary fs-5"></i>
+                            <span>نسخ الرابط</span>
+                        </button>
                         <!-- WhatsApp -->
                         <button type="button" class="btn rounded-pill px-4 py-2 fw-bold text-white shadow-sm d-flex align-items-center gap-2"
                                 style="background: #25D366; border: none; font-size: 0.92rem;"
@@ -937,6 +1083,66 @@
         </div>
     }
 </div>
+
+<!-- Report Service Modal -->
+@if (showReportModal)
+{
+    <div class="modal-overlay" @onclick="() => showReportModal = false">
+        <div class="glass-card p-0 rounded-4 animate-pop" style="max-width:480px;width:95%;overflow:hidden;background:#ffffff !important;box-shadow:0 25px 60px rgba(0,0,0,0.35) !important;" @onclick:stopPropagation="true">
+            <div class="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
+                <h5 class="fw-bold mb-0 text-danger">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i>إبلاغ عن الخدمة
+                </h5>
+                <button type="button" class="btn-close shadow-none" @onclick="() => showReportModal = false" aria-label="إغلاق"></button>
+            </div>
+            <hr class="my-0 opacity-10" />
+            <div class="px-4 py-3">
+                <p class="small text-muted mb-3">
+                    هل لاحظت أي بيانات غير صحيحة، احتيال، أو سلوك مخالف في هذه الخدمة؟ يرجى إبلاغنا لمراجعتها فوراً.
+                </p>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-dark">سبب الإبلاغ</label>
+                    <select class="form-select rounded-3 shadow-none small" style="background-position: left 0.75rem center; padding-left: 2rem; appearance: auto;" @bind="reportReason">
+                        <option value="بيانات أو أرقام تواصل غير صحيحة">بيانات أو أرقام تواصل غير صحيحة</option>
+                        <option value="محتوى مسيء أو غير لائق">محتوى مسيء أو غير لائق</option>
+                        <option value="انتحال شخصية أو جهة أخرى">انتحال شخصية أو جهة أخرى</option>
+                        <option value="احتيال أو أسعار مضللة">احتيال أو أسعار مضللة</option>
+                        <option value="الخدمة مغلقة أو لم تعد تعمل">الخدمة مغلقة أو لم تعد تعمل</option>
+                        <option value="أخرى">سبب آخر</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-dark">تفاصيل إضافية (اختياري)</label>
+                    <textarea class="form-control rounded-3 shadow-none small" rows="3" placeholder="اكتب تفاصيل إضافية تساعد الإدارة في التحقق..." @bind="reportDetails"></textarea>
+                </div>
+
+                @if (!string.IsNullOrEmpty(reportStatusMessage))
+                {
+                    <div class="alert @(reportSuccess ? "alert-success" : "alert-danger") py-2 small rounded-3 mb-3 text-center">
+                        @reportStatusMessage
+                    </div>
+                }
+
+                <div class="d-flex gap-2 justify-content-end">
+                    <button type="button" class="btn btn-light rounded-pill px-4 small" @onclick="() => showReportModal = false">إلغاء</button>
+                    <button type="button" class="btn btn-danger rounded-pill px-4 small fw-bold text-white shadow-sm" style="color: #ffffff !important; background-color: #dc3545 !important; border-color: #dc3545 !important;" @onclick="SubmitReport" disabled="@isSubmittingReport">
+                        @if (isSubmittingReport)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1 text-white"></span>
+                            <span class="text-white">جاري الإرسال...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-regular fa-paper-plane me-1 text-white"></i>
+                            <span class="text-white">إرسال البلاغ</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 <!-- Rating Modal -->
 @if (showRateModal && (service == null || !service.IsGovernment))
 {
@@ -947,9 +1153,7 @@
                 <h5 class="fw-bold mb-0" style="color:var(--text-title);">
                     <i class="fa-solid fa-star text-warning me-2"></i>قيّم هذه الخدمة
                 </h5>
-                <button class="btn-close shadow-none border-0 bg-transparent text-muted" @onclick="() => showRateModal = false">
-                    <i class="fa-solid fa-xmark fs-5"></i>
-                </button>
+                <button type="button" class="btn-close shadow-none" @onclick="() => showRateModal = false" aria-label="إغلاق"></button>
             </div>
             <hr class="my-0 opacity-10" />
             <div class="px-4 py-3">
@@ -1402,15 +1606,165 @@
         border: 1px solid #e2e8f0;
     }
 
-    .ref-triple-bar {
-        background: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 18px !important;
+    .ref-triple-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
     }
-    .ref-bar-sep {
-        width: 1px;
-        height: 32px;
-        background: #e2e8f0;
+
+    .ref-triple-tile {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 10px 4px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-width: 0;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        transition: all 0.2s ease;
+    }
+
+    .tile-icon-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        margin-bottom: 5px;
+        flex-shrink: 0;
+    }
+
+    .icon-verified {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .icon-unverified {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .icon-schedule {
+        background: #e0f2fe;
+        color: #0284c7;
+    }
+
+    .icon-location {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .icon-gov {
+        background: #e0e7ff;
+        color: #4f46e5;
+    }
+
+    .ref-triple-tile.tile-verified {
+        background: #f0fdf4 !important;
+        border-color: #bbf7d0 !important;
+    }
+
+    .ref-triple-tile.tile-schedule {
+        background: #f0f9ff !important;
+        border-color: #bae6fd !important;
+    }
+
+    .ref-triple-tile.tile-location {
+        background: #fef2f2 !important;
+        border-color: #fecaca !important;
+    }
+
+    .ref-triple-tile.tile-gov {
+        background: #eef2ff !important;
+        border-color: #c7d2fe !important;
+    }
+
+    .ref-triple-tile .tile-title {
+        font-size: 0.78rem;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        color: #0f172a;
+        line-height: 1.25;
+    }
+
+    .ref-triple-tile .tile-subtitle {
+        font-size: 0.68rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        margin-top: 2px;
+        line-height: 1.2;
+    }
+
+    @@media (max-width: 420px) {
+        .ref-triple-grid {
+            gap: 6px;
+        }
+        .ref-triple-tile {
+            padding: 8px 3px;
+            border-radius: 14px;
+        }
+        .tile-icon-badge {
+            width: 24px;
+            height: 24px;
+            font-size: 0.75rem;
+            margin-bottom: 3px;
+        }
+        .ref-triple-tile .tile-title {
+            font-size: 0.72rem;
+        }
+        .ref-triple-tile .tile-subtitle {
+            font-size: 0.64rem;
+        }
+    }
+
+    .service-nav-tabs {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 4px;
+    }
+    .service-nav-tabs .tab-btn {
+        font-size: 0.88rem;
+        font-weight: 700;
+        padding: 8px 12px;
+        white-space: nowrap;
+        text-overflow: clip;
+        min-width: 0;
+    }
+    .btn-manage-menu-pill {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
+        transition: all 0.2s;
+    }
+    .btn-manage-menu-pill:hover {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+    }
+    @@media (max-width: 420px) {
+        .service-nav-tabs .tab-btn {
+            font-size: 0.8rem;
+            padding: 7px 6px;
+        }
+        .btn-manage-menu-pill {
+            font-size: 0.8rem;
+            padding: 7px 10px;
+        }
     }
 
     .btn-primary-ref {
@@ -1442,6 +1796,20 @@
         background: #dbeafe !important;
     }
 
+    .btn-report-ref {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        width: 52px;
+        height: 52px;
+        color: #64748b !important;
+        transition: all 0.2s;
+    }
+    .btn-report-ref:hover {
+        background: #fee2e2 !important;
+        border-color: #fca5a5 !important;
+        color: #dc2626 !important;
+    }
+
     .btn-whatsapp-ref {
         background: #25d366 !important;
         color: #ffffff !important;
@@ -1465,17 +1833,8 @@
     .ref-description-box {
         font-size: 0.95rem;
         line-height: 1.8;
-        transition: max-height 0.3s ease;
-    }
-    .ref-description-box.collapsed {
-        max-height: 60px;
-        overflow: hidden;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-    }
-    .ref-description-box.expanded {
-        max-height: 2000px;
+        white-space: pre-line;
+        word-break: break-word;
     }
 
     .ref-posts-strip::-webkit-scrollbar,
@@ -2277,6 +2636,12 @@
     private bool isDescriptionExpanded = false;
     private bool showRateModal = false;
     private bool showShareModal = false;
+    private bool showReportModal = false;
+    private string reportReason = "بيانات أو أرقام تواصل غير صحيحة";
+    private string reportDetails = "";
+    private bool isSubmittingReport = false;
+    private string? reportStatusMessage;
+    private bool reportSuccess = false;
     private bool isGeneratingCard = false;
     private bool isCapturingCard = false;
     private string? shareCopyStatus;
@@ -2545,16 +2910,23 @@
 
                 var isAdm = user.IsInRole("Admin") ||
                             user.IsInRole("SuperAdmin") ||
-                            user.IsInRole("SystemAdmin");
+                            user.IsInRole("SystemAdmin") ||
+                            user.Claims.Any(c => c.Type.Contains("role", StringComparison.OrdinalIgnoreCase) && 
+                                                 (c.Value == "Admin" || c.Value == "SuperAdmin" || c.Value == "SystemAdmin")) ||
+                            State.IsAdmin;
 
-                IsAdmin = isAdm || State.IsAdmin;
+                IsAdmin = isAdm;
 
-                if (!isAdm && !IsAdmin)
+                var profile = await AuthService.GetProfileAsync();
+                if (profile?.Success == true && profile.Data != null)
                 {
-                    var profile = await AuthService.GetProfileAsync();
-                    if (profile?.Success == true && !string.IsNullOrEmpty(profile.Data?.Id))
+                    if (!string.IsNullOrEmpty(profile.Data.Id))
                     {
                         myUserId = profile.Data.Id;
+                    }
+                    if (profile.Data.Roles.Any(r => r == "Admin" || r == "SuperAdmin" || r == "SystemAdmin"))
+                    {
+                        IsAdmin = true;
                     }
                 }
 
@@ -2603,6 +2975,7 @@
 
         // Lists must never be null
         service.Images  ??= new List<string>();
+        service.MenuImages ??= new List<string>();
         service.Reviews ??= new List<ReviewDto>();
         service.Posts   ??= new List<PostDto>();
 
@@ -2779,13 +3152,112 @@
 
     private string? shareCardImageUrl;
 
+    private string GetFormattedShortSchedule(string? workDays, string? workHours)
+    {
+        if (string.IsNullOrWhiteSpace(workDays) && string.IsNullOrWhiteSpace(workHours))
+            return "طوال الأسبوع";
+
+        var days = (workDays ?? "").Trim();
+        if (days.Contains("طوال ايام الاسبوع") || days.Contains("طوال أيام الأسبوع") || days.Contains("طوال الاسبوع") || days.Contains("طوال الأسبوع") || days.Contains("يومياً") || days.Contains("يوميا"))
+        {
+            return "طوال الأسبوع";
+        }
+        
+        if (!string.IsNullOrWhiteSpace(days))
+        {
+            return days.Length > 16 ? days.Substring(0, 14) + ".." : days;
+        }
+
+        if (!string.IsNullOrWhiteSpace(workHours))
+        {
+            return workHours.Length > 16 ? workHours.Substring(0, 14) + ".." : workHours;
+        }
+
+        return "متاح الآن";
+    }
+
+    private string GetCardBadgeLocation()
+    {
+        if (service == null) return "مصر";
+        
+        var gov = service.GovernorateName?.Trim();
+        var city = service.CityName?.Trim();
+
+        // If gov contains separator like '،' or '-' or ',', take the first part
+        if (!string.IsNullOrWhiteSpace(gov) && !gov.Equals("غير محدد", StringComparison.OrdinalIgnoreCase))
+        {
+            var sep = gov.IndexOfAny(new[] { '،', ',', '-', '•' });
+            if (sep > 0)
+            {
+                var candidateCity = gov.Substring(sep + 1).Trim();
+                gov = gov.Substring(0, sep).Trim();
+                if (string.IsNullOrWhiteSpace(city) && !string.IsNullOrWhiteSpace(candidateCity))
+                {
+                    city = candidateCity;
+                }
+            }
+        }
+
+        // Clean city if it equals gov or contains gov
+        if (!string.IsNullOrWhiteSpace(city) && !string.IsNullOrWhiteSpace(gov))
+        {
+            if (city.Equals(gov, StringComparison.OrdinalIgnoreCase))
+            {
+                city = null;
+            }
+            else if (city.StartsWith(gov + " ", StringComparison.OrdinalIgnoreCase) || city.StartsWith(gov + " -", StringComparison.OrdinalIgnoreCase) || city.StartsWith(gov + " ،", StringComparison.OrdinalIgnoreCase))
+            {
+                city = city.Substring(gov.Length).Trim(' ', '-', '،', ',');
+            }
+        }
+
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(gov) && !gov.Equals("غير محدد", StringComparison.OrdinalIgnoreCase))
+            parts.Add(gov);
+
+        if (!string.IsNullOrWhiteSpace(city) && !city.Equals("غير محدد", StringComparison.OrdinalIgnoreCase) && !city.Equals("كافة المناطق", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!parts.Any(p => p.Equals(city, StringComparison.OrdinalIgnoreCase) || p.Contains(city, StringComparison.OrdinalIgnoreCase) || city.Contains(p, StringComparison.OrdinalIgnoreCase)))
+            {
+                parts.Add(city);
+            }
+        }
+
+        if (parts.Count == 0 && !string.IsNullOrWhiteSpace(service.Address))
+        {
+            var shortAddr = service.Address.Trim();
+            if (shortAddr.Length > 20) shortAddr = shortAddr.Substring(0, 18) + "...";
+            parts.Add(shortAddr);
+        }
+
+        return parts.Count > 0 ? string.Join(" • ", parts) : "مصر";
+    }
+
     private string GetCardDetailedAddress()
     {
         if (service == null) return "";
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(service.GovernorateName)) parts.Add(service.GovernorateName.Trim());
-        if (!string.IsNullOrWhiteSpace(service.CityName)) parts.Add(service.CityName.Trim());
-        if (!string.IsNullOrWhiteSpace(service.Address)) parts.Add(service.Address.Trim());
+        if (!string.IsNullOrWhiteSpace(service.CityName) && !parts.Any(p => string.Equals(p, service.CityName.Trim(), StringComparison.OrdinalIgnoreCase)))
+            parts.Add(service.CityName.Trim());
+        if (!string.IsNullOrWhiteSpace(service.Address))
+        {
+            var addr = service.Address.Trim();
+            if (!parts.Any(p => string.Equals(p, addr, StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var part in parts.ToList())
+                {
+                    if (addr.StartsWith(part + " - ", StringComparison.OrdinalIgnoreCase))
+                        addr = addr.Substring(part.Length + 3).Trim();
+                    else if (addr.StartsWith(part + " ، ", StringComparison.OrdinalIgnoreCase))
+                        addr = addr.Substring(part.Length + 3).Trim();
+                    else if (addr.StartsWith(part + " ", StringComparison.OrdinalIgnoreCase))
+                        addr = addr.Substring(part.Length + 1).Trim();
+                }
+                if (!string.IsNullOrWhiteSpace(addr) && !parts.Any(p => string.Equals(p, addr, StringComparison.OrdinalIgnoreCase)))
+                    parts.Add(addr);
+            }
+        }
         return parts.Count > 0 ? string.Join(" ، ", parts) : "مصر";
     }
 
@@ -3168,6 +3640,49 @@
         {
             shareCopyStatus = "فشل نسخ الرابط تلقائياً.";
             Console.WriteLine($"Clipboard error: {ex.Message}");
+        }
+    }
+
+    private async Task SubmitReport()
+    {
+        if (isSubmittingReport) return;
+        isSubmittingReport = true;
+        reportStatusMessage = null;
+        StateHasChanged();
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            var userEmail = user.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "guest@khadamawy.com";
+            var userName = user.Identity?.Name ?? "مستخدم من المنصة";
+            var message = $"[بلاغ عن خدمة #{service?.Id}: {service?.Title}]\nالسبب: {reportReason}\nالتفاصيل: {reportDetails}";
+
+            await Api.PostAsync<object>("v1/contact", new
+            {
+                Name = userName,
+                Email = userEmail,
+                Subject = $"إبلاغ عن خدمة: {service?.Title} (#{service?.Id})",
+                SubjectType = "complaint",
+                Message = message
+            });
+
+            reportSuccess = true;
+            reportStatusMessage = "تم إرسال البلاغ لإدارة المنصة بنجاح. شكراً لحرصك على أمان المجتمع!";
+            StateHasChanged();
+            await Task.Delay(2500);
+            showReportModal = false;
+            reportDetails = "";
+            reportStatusMessage = null;
+        }
+        catch (Exception ex)
+        {
+            reportSuccess = false;
+            reportStatusMessage = "تعذر إرسال البلاغ حالياً: " + ex.Message;
+        }
+        finally
+        {
+            isSubmittingReport = false;
+            StateHasChanged();
         }
     }
 

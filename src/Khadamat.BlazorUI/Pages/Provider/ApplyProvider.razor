@@ -14,8 +14,8 @@
     <div class="header-banner text-white py-5 text-center mb-0" style="background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));">
         <div class="container animate-fade-in">
             <i class="fa-solid fa-briefcase fs-1 mb-3 floating"></i>
-            <h1 class="fw-bold h2">انضم كـ مقدم خدمة</h1>
-            <p class="opacity-75">انضم إلى شبكة مقدمي الخدمات المحترفين وابدأ في استقبال الطلبات</p>
+            <h1 class="fw-bold h2 text-white">انضم كـ مقدم خدمة</h1>
+            <p class="text-white opacity-90">انضم إلى شبكة مقدمي الخدمات المحترفين وابدأ في استقبال الطلبات</p>
         </div>
     </div>
 
@@ -68,11 +68,11 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fw-bold small">المحافظة</label>
-                                <select class="form-select premium-input" @onchange="OnGovernorateChanged">
+                                <select class="form-select premium-input" @onchange="OnGovernorateChanged" value="@selectedGovernorateId">
                                     <option value="">اختر المحافظة...</option>
                                     @foreach (var gov in governorates)
                                     {
-                                        <option value="@gov.Id">@gov.NameAr</option>
+                                        <option value="@gov.Id" selected="@(selectedGovernorateId == gov.Id)">@gov.NameAr</option>
                                     }
                                 </select>
                             </div>
@@ -237,6 +237,7 @@
     private bool showSuccess = false;
     private string? errorMessage;
     private bool isLoadingCities = false;
+    private int selectedGovernorateId;
     
     private List<GovernorateDto> governorates = new();
     private List<CityDto> cities = new();
@@ -261,6 +262,7 @@
                 
                 if (p.GovernorateId.HasValue)
                 {
+                    selectedGovernorateId = p.GovernorateId.Value;
                     cities = await Api.GetCitiesAsync(p.GovernorateId.Value);
                 }
             }
@@ -275,6 +277,7 @@
     {
         if (int.TryParse(e.Value?.ToString(), out int val) && val > 0)
         {
+            selectedGovernorateId = val;
             isLoadingCities = true;
             StateHasChanged();
             

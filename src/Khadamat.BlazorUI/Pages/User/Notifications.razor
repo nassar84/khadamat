@@ -1,9 +1,11 @@
 @page "/notifications"
 @page "/user/notifications"
+@using Microsoft.AspNetCore.Components.Authorization
 @inject ApiClient Api
 @inject AppState State
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject AuthenticationStateProvider AuthStateProvider
 
 <div class="container py-3 py-md-5" style="max-width: 860px; width: 100%; box-sizing: border-box; overflow-x: hidden;" dir="rtl">
     <!-- Header Section -->
@@ -26,7 +28,7 @@
             </div>
         </div>
 
-        @if (State.IsLoggedIn && notifications != null && notifications.Any())
+        @if ((isAuthenticated || State.IsLoggedIn) && notifications != null && notifications.Any())
         {
             <div class="d-flex gap-2 flex-wrap align-items-center">
                 @if (!isSelectionMode)
@@ -54,7 +56,14 @@
         }
     </div>
 
-    @if (!State.IsLoggedIn)
+    @if (isLoading)
+    {
+        <!-- Loading State Skeleton -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 my-4 bg-white">
+            <Khadamat.BlazorUI.Shared.SkeletonLoader Type="card" Count="3" />
+        </div>
+    }
+    else if (!isAuthenticated && !State.IsLoggedIn)
     {
         <!-- Not Logged In State -->
         <div class="card border-0 shadow-sm rounded-4 text-center p-5 my-4 bg-white">
@@ -209,7 +218,7 @@
                                 <div class="notification-icon-wrap flex-shrink-0" style="background-color: @typeStyle.Bg; color: @typeStyle.Color;">
                                     @if ((n.Type?.ToLower() == "system" || n.Type?.ToLower() == "reminder" || string.IsNullOrEmpty(n.Type)) && !string.IsNullOrEmpty(State.AppLogo))
                                     {
-                                        <img src="@State.GetAbsoluteUrl(State.AppLogo)" alt="App Icon" style="width: 24px; height: 24px; object-fit: contain; border-radius: 6px;" />
+                                        <img src="@State.GetAbsoluteUrl(State.AppLogo)" alt="App Icon" style="width: 24px; height: 24px; object-fit: contain; border-radius: 6px;" onerror="this.style.display='none';" />
                                     }
                                     else
                                     {
@@ -238,7 +247,7 @@
                                     @if (!string.IsNullOrWhiteSpace(n.ImageUrl))
                                     {
                                         <div class="mt-2 rounded-3 overflow-hidden border" style="max-height: 140px; max-width: 100%;">
-                                            <img src="@n.ImageUrl" alt="صورة التنبيه" style="width: 100%; max-height: 140px; object-fit: cover;" />
+                                            <img src="@n.ImageUrl" alt="صورة التنبيه" style="width: 100%; max-height: 140px; object-fit: cover;" onerror="this.parentElement.style.display='none';" />
                                         </div>
                                     }
                                 </div>
@@ -496,6 +505,7 @@
     private double touchStartY = 0;
     private double swipeOffset = 0;
     private bool isHorizontalSwipe = false;
+    private bool isAuthenticated = false;
 
     private int unreadCount => notifications?.Count(n => !n.IsRead) ?? 0;
 
@@ -506,12 +516,23 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (State.IsLoggedIn)
+        isLoading = true;
+        try
         {
-            await LoadNotifications();
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            isAuthenticated = authState?.User?.Identity?.IsAuthenticated == true || State.IsLoggedIn;
+            if (isAuthenticated)
+            {
+                await LoadNotifications();
+            }
+            else
+            {
+                isLoading = false;
+            }
         }
-        else
+        catch (Exception ex)
         {
+            Console.WriteLine($"[Notifications] Auth check error: {ex.Message}");
             isLoading = false;
         }
     }

@@ -1,6 +1,7 @@
 @page "/provider/services/{ServiceId:int}/orders"
 @using Khadamat.BlazorUI.Models
 @using Khadamat.BlazorUI.Services
+@using Khadamat.BlazorUI.Helpers
 @inject OrderApi OrderApi
 @inject NavigationManager Navigation
 @inject IFeedbackService Feedback
@@ -145,6 +146,25 @@
                             {
                                 <div><i class="fa-solid fa-note-sticky me-1 text-warning"></i><strong>ملاحظات العميل:</strong> @order.Notes</div>
                             }
+                        </div>
+                    }
+
+                    <!-- Prescription / Attachment if any -->
+                    @if (!string.IsNullOrWhiteSpace(order.AttachmentUrl))
+                    {
+                        <div class="x-small mb-3 bg-white p-2.5 rounded-3 border d-flex align-items-center justify-content-between shadow-xs">
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="@ImagePathResolver.Order(order.AttachmentUrl)" target="_blank">
+                                    <img src="@ImagePathResolver.Order(order.AttachmentUrl)" alt="Prescription" class="rounded-2 border object-fit-cover" style="width: 52px; height: 52px;" />
+                                </a>
+                                <div>
+                                    <span class="fw-bold text-dark d-block"><i class="fa-solid fa-file-prescription text-primary me-1"></i>مرفق مع الطلب (روشتة / صورة):</span>
+                                    <span class="text-muted xx-small">صيغة WebP خفيفة وعالية الدقة - انقر للتكبير</span>
+                                </div>
+                            </div>
+                            <a href="@ImagePathResolver.Order(order.AttachmentUrl)" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 x-small fw-bold">
+                                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>معاينة الروشتة
+                            </a>
                         </div>
                     }
 

@@ -58,7 +58,8 @@ public class AdminController : ControllerBase
         Console.WriteLine($"[GetAllUsers] Current User: {currentUser?.Email}, Role: {currentUserRole}, IsSuperAdmin: {isSuperAdmin}");
 
         // Filter out deleted users explicitly (UserManager.Users doesn't respect global query filters)
-        var users = await _userManager.Users.Where(u => !u.IsDeleted).ToListAsync();
+        // Default ordering: newest users first
+        var users = await _userManager.Users.Where(u => !u.IsDeleted).OrderByDescending(u => u.CreatedAt).ToListAsync();
         Console.WriteLine($"[GetAllUsers] Total active users in DB: {users.Count}");
 
         var baseUrl = GetBaseUrl();
@@ -150,6 +151,7 @@ public class AdminController : ControllerBase
             });
         }
 
+        userDtos = userDtos.OrderByDescending(u => u.CreatedAt).ToList();
         Console.WriteLine($"[GetAllUsers] Final count of users allowed for {currentUser?.Email} (Role: {currentUserRole}): {userDtos.Count}");
         return Ok(ApiResponse<List<UserDto>>.Succeed(userDtos));
     }
@@ -173,7 +175,7 @@ public class AdminController : ControllerBase
         // Check if username already exists
         var normalizedPhone = !string.IsNullOrWhiteSpace(dto.PhoneNumber) ? PhoneNumberHelper.NormalizeDigits(dto.PhoneNumber.Trim()) : null;
         var finalUserName = !string.IsNullOrWhiteSpace(dto.UserName) 
-            ? PhoneNumberHelper.NormalizeDigits(dto.UserName.Trim()) 
+            ? PhoneNumberHelper.ToEnglishDigits(dto.UserName.Trim()) 
             : (!string.IsNullOrWhiteSpace(normalizedPhone) ? normalizedPhone : dto.Email.Trim());
 
         var existingUserByName = await _userManager.FindByNameAsync(finalUserName);
@@ -1032,21 +1034,38 @@ public class AdminController : ControllerBase
         }
 
         // Sync multiple images
-        if (dto.Images != null)
+        if (dto.Images != null || dto.MenuImages != null)
         {
             try
             {
                 var existingImages = await _context.ServiceImages.Where(img => img.ServiceId == service.Id).ToListAsync();
                 _context.ServiceImages.RemoveRange(existingImages);
 
-                int order = 0;
-                foreach (var rawImgUrl in dto.Images.Distinct())
+                if (dto.Images != null)
                 {
-                    if (!string.IsNullOrWhiteSpace(rawImgUrl))
+                    int order = 0;
+                    foreach (var rawImgUrl in dto.Images.Distinct())
                     {
-                        var cleanUrl = ImageNamingHelper.ExtractFileName(rawImgUrl) ?? rawImgUrl;
-                        await _context.ServiceImages.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0));
-                        order++;
+                        if (!string.IsNullOrWhiteSpace(rawImgUrl))
+                        {
+                            var cleanUrl = ImageNamingHelper.ExtractFileName(rawImgUrl) ?? rawImgUrl;
+                            await _context.ServiceImages.AddAsync(new ServiceImage(service.Id, cleanUrl, order, order == 0, isMenu: false));
+                            order++;
+                        }
+                    }
+                }
+
+                if (dto.MenuImages != null)
+                {
+                    int menuOrder = 0;
+                    foreach (var rawImgUrl in dto.MenuImages.Distinct())
+                    {
+                        if (!string.IsNullOrWhiteSpace(rawImgUrl))
+                        {
+                            var cleanUrl = ImageNamingHelper.ExtractFileName(rawImgUrl) ?? rawImgUrl;
+                            await _context.ServiceImages.AddAsync(new ServiceImage(service.Id, cleanUrl, menuOrder, isMain: false, isMenu: true));
+                            menuOrder++;
+                        }
                     }
                 }
             }

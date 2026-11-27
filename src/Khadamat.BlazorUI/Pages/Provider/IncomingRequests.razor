@@ -40,18 +40,27 @@
     else
     {
         <!-- Filter Tabs -->
-        <div class="glass-card p-2 mb-3 d-flex gap-2 overflow-auto">
-            <button class="btn btn-sm @(filterStatus == null ? "btn-primary" : "btn-light")" @onclick="() => SetFilter(null)">
+        <div class="glass-card p-2 mb-3 d-flex gap-2 flex-wrap align-items-center">
+            <button class="btn btn-sm rounded-pill @(filterStatus == null ? "btn-primary" : "btn-light")" @onclick="() => SetFilter(null)">
                 الكل (@requests.Count)
             </button>
-            <button class="btn btn-sm @(filterStatus == RequestStatus.Pending ? "btn-warning text-dark" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Pending)">
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.Pending ? "btn-warning text-dark" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Pending)">
                 قيد الانتظار (@requests.Count(r => r.Status == RequestStatus.Pending))
             </button>
-            <button class="btn btn-sm @(filterStatus == RequestStatus.Accepted ? "btn-info" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Accepted)">
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.Accepted ? "btn-info text-dark" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Accepted)">
                 مقبولة (@requests.Count(r => r.Status == RequestStatus.Accepted))
             </button>
-            <button class="btn btn-sm @(filterStatus == RequestStatus.InProgress ? "btn-primary" : "btn-light")" @onclick="() => SetFilter(RequestStatus.InProgress)">
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.InProgress ? "btn-primary" : "btn-light")" @onclick="() => SetFilter(RequestStatus.InProgress)">
                 جارية (@requests.Count(r => r.Status == RequestStatus.InProgress))
+            </button>
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.Completed ? "btn-success" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Completed)">
+                مكتملة (@requests.Count(r => r.Status == RequestStatus.Completed))
+            </button>
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.Rejected ? "btn-danger" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Rejected)">
+                مرفوضة (@requests.Count(r => r.Status == RequestStatus.Rejected))
+            </button>
+            <button class="btn btn-sm rounded-pill @(filterStatus == RequestStatus.Cancelled ? "btn-secondary" : "btn-light")" @onclick="() => SetFilter(RequestStatus.Cancelled)">
+                ملغاة (@requests.Count(r => r.Status == RequestStatus.Cancelled))
             </button>
         </div>
 

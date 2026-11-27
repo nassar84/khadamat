@@ -59,10 +59,11 @@ public class MarketplaceController : ControllerBase
         [FromQuery] decimal? minPrice,
         [FromQuery] decimal? maxPrice,
         [FromQuery] string? sellerId,
+        [FromQuery] string? sortBy = "date_desc",
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12)
     {
-        var items = await _marketplaceService.SearchItemsAsync(q, categoryId, subCategoryId, governorateId, cityId, condition, minPrice, maxPrice, sellerId, sortBy: "date_desc", page, pageSize);
+        var items = await _marketplaceService.SearchItemsAsync(q, categoryId, subCategoryId, governorateId, cityId, condition, minPrice, maxPrice, sellerId, sortBy: sortBy ?? "date_desc", page, pageSize);
         return Ok(items);
     }
 

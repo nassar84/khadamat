@@ -326,10 +326,10 @@
                 @foreach (var p in filteredProviders)
                 {
                     bool isSelected = selectedProviderIds.Contains(p.ProviderId);
-                    <div class="glass-card p-3 mb-3 rounded-4 border-0 shadow-sm @(isSelected ? "border-primary border border-2" : "")">
-                        <div class="d-flex align-items-start justify-content-between mb-3">
-                            <div class="d-flex align-items-center gap-2">
-                                <input type="checkbox" class="form-check-input mt-0 me-1"
+                    <div class="glass-card p-3 mb-3 rounded-4 border-0 shadow-sm overflow-hidden position-relative @(isSelected ? "border-primary border border-2" : "")">
+                        <div class="d-flex align-items-start justify-content-between mb-3 gap-2">
+                            <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0" style="min-width: 0;">
+                                <input type="checkbox" class="form-check-input mt-0 me-1 flex-shrink-0"
                                        checked="@isSelected"
                                        @onchange="() => ToggleSelectProvider(p.ProviderId)" />
                                 
@@ -343,33 +343,33 @@
                                         <i class="fa-solid fa-user text-muted"></i>
                                     }
                                 </div>
-                                <div>
-                                    <div class="fw-bold text-dark text-truncate" style="max-width: 170px;">@p.BusinessName</div>
-                                    <div class="x-small text-muted">@p.OwnerName • @(p.CityName ?? "المدينة غير محددة")</div>
+                                <div class="flex-grow-1 min-w-0" style="min-width: 0;">
+                                    <div class="fw-bold text-dark text-truncate" title="@p.BusinessName" style="min-width: 0;">@p.BusinessName</div>
+                                    <div class="x-small text-muted text-truncate" style="min-width: 0;">@p.OwnerName • @(p.CityName ?? "المدينة غير محددة")</div>
                                 </div>
                             </div>
 
                             @if (p.IsGovernment)
                             {
-                                <span class="badge bg-success rounded-pill px-2 py-1">دائم ومتاح</span>
+                                <span class="badge bg-success rounded-pill px-2 py-1 flex-shrink-0">دائم ومتاح</span>
                             }
                             else if (p.IsActive && !p.IsExpired)
                             {
-                                <span class="badge bg-success rounded-pill px-2 py-1">نشط</span>
+                                <span class="badge bg-success rounded-pill px-2 py-1 flex-shrink-0">نشط</span>
                             }
                             else if (p.IsExpired)
                             {
-                                <span class="badge bg-danger rounded-pill px-2 py-1">منتهي</span>
+                                <span class="badge bg-danger rounded-pill px-2 py-1 flex-shrink-0">منتهي</span>
                             }
                             else
                             {
-                                <span class="badge bg-secondary rounded-pill px-2 py-1">متوقف</span>
+                                <span class="badge bg-secondary rounded-pill px-2 py-1 flex-shrink-0">متوقف</span>
                             }
                         </div>
 
                         <!-- Subscription info box -->
                         <div class="bg-light p-2 rounded-3 mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1 gap-2 flex-wrap">
                                 @if (p.IsGovernment)
                                 {
                                     <span class="badge bg-secondary-subtle text-secondary rounded-pill">
@@ -389,24 +389,24 @@
                                     </span>
                                 }
                             </div>
-                            <div class="d-flex justify-content-between x-small text-muted mt-2">
+                            <div class="d-flex justify-content-between x-small text-muted mt-2 gap-2 flex-wrap">
                                 <span>البداية: @(p.IsGovernment ? "دائم" : (p.StartDate?.ToString("yyyy/MM/dd") ?? "-"))</span>
                                 <span>النهاية: @(p.IsGovernment ? "مفتوح" : (p.EndDate?.ToString("yyyy/MM/dd") ?? "-"))</span>
                             </div>
                         </div>
 
                         <!-- Mobile Action Buttons -->
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-outline-primary btn-sm rounded-pill flex-grow-1"
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-outline-primary btn-sm rounded-pill flex-grow-1 text-nowrap"
                                     @onclick='() => OpenExtendModal("single", p.ProviderId, p.BusinessName)'>
                                 <i class="fa-solid fa-clock-rotate-left me-1"></i> تمديد الاشتراك
                             </button>
-                            <button class="btn btn-light btn-sm rounded-pill flex-grow-1"
+                            <button class="btn btn-light btn-sm rounded-pill flex-grow-1 text-nowrap"
                                     @onclick="() => ToggleSingleProviderStatus(p.ProviderId, !p.IsActive)">
                                 <i class="fa-solid @(p.IsActive ? "fa-ban text-danger" : "fa-check text-success") me-1"></i>
                                 @(p.IsActive ? "إيقاف" : "تفعيل")
                             </button>
-                            <button class="btn btn-light btn-sm rounded-circle px-2"
+                            <button class="btn btn-light btn-sm rounded-circle px-2 flex-shrink-0"
                                     @onclick="() => OpenAssignPlanModal(p)">
                                 <i class="fa-solid fa-sliders text-muted"></i>
                             </button>

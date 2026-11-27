@@ -130,23 +130,31 @@ public class ReferralService : IReferralService
     }
     public async Task<bool> RecordShareAsync(string userId, string itemType, int itemId)
     {
-        // Award points for sharing
-        var rule = await _db.PointRewardRules
-            .FirstOrDefaultAsync(r => r.ActionType == PointActionType.Share && r.IsActive);
-        
-        int pointsToAward = rule?.PointsAwarded ?? 5; // Default 5 points per share
-
-        var providerPoints = await _db.ProviderPoints
-            .FirstOrDefaultAsync(p => p.ProviderId == userId);
-
-        if (providerPoints == null)
+        if (string.IsNullOrWhiteSpace(userId)) return false;
+        try
         {
-            providerPoints = new ProviderPoints(userId);
-            _db.ProviderPoints.Add(providerPoints);
-        }
+            // Award points for sharing
+            var rule = await _db.PointRewardRules
+                .FirstOrDefaultAsync(r => r.ActionType == PointActionType.Share && r.IsActive);
+            
+            int pointsToAward = rule?.PointsAwarded ?? 5; // Default 5 points per share
 
-        providerPoints.Award(pointsToAward);
-        await _db.SaveChangesAsync();
-        return true;
+            var providerPoints = await _db.ProviderPoints
+                .FirstOrDefaultAsync(p => p.ProviderId == userId);
+
+            if (providerPoints == null)
+            {
+                providerPoints = new ProviderPoints(userId);
+                _db.ProviderPoints.Add(providerPoints);
+            }
+
+            providerPoints.Award(pointsToAward);
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

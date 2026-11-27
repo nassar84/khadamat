@@ -44,36 +44,36 @@
             {
                 var isServiceTemplate = IsServiceJoinRequest(msg);
                 <div class="col-12">
-                    <div class="glass-card p-4 shadow-sm @(msg.IsResolved ? "opacity-75" : "") @(isServiceTemplate ? "border-primary border-2" : "")">
+                    <div class="glass-card p-3 p-md-4 shadow-sm overflow-hidden position-relative @(msg.IsResolved ? "opacity-75" : "") @(isServiceTemplate ? "border-primary border-2" : "")">
                         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                            <div class="d-flex align-items-center flex-wrap gap-2">
-                                <span class="fw-bold fs-6">@msg.Name</span>
-                                <span class="text-muted small" dir="ltr">@msg.Email</span>
+                            <div class="d-flex align-items-center flex-wrap gap-2 min-w-0 flex-grow-1" style="min-width: 0;">
+                                <span class="fw-bold fs-6 text-truncate" style="max-width: 220px;" title="@msg.Name">@msg.Name</span>
+                                <span class="text-muted small text-truncate" dir="ltr" style="max-width: 220px;" title="@msg.Email">@msg.Email</span>
                                 @if (isServiceTemplate)
                                 {
-                                    <span class="badge bg-primary rounded-pill px-3 py-1">
+                                    <span class="badge bg-primary rounded-pill px-3 py-1 flex-shrink-0">
                                         <i class="fa-solid fa-star text-warning me-1"></i> طلب انضمام وإضافة خدمة
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge rounded-pill @SubjectBadge(msg.SubjectType)">@SubjectLabel(msg.SubjectType)</span>
+                                    <span class="badge rounded-pill flex-shrink-0 @SubjectBadge(msg.SubjectType)">@SubjectLabel(msg.SubjectType)</span>
                                 }
                                 @if (msg.IsResolved)
                                 {
-                                    <span class="badge bg-success rounded-pill">تم الحل</span>
+                                    <span class="badge bg-success rounded-pill flex-shrink-0">تم الحل</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-warning text-dark rounded-pill">مفتوح</span>
+                                    <span class="badge bg-warning text-dark rounded-pill flex-shrink-0">مفتوح</span>
                                 }
                             </div>
-                            <span class="text-muted small">@msg.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
+                            <span class="text-muted small flex-shrink-0">@msg.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</span>
                         </div>
 
-                        @if (!string.IsNullOrEmpty(msg.Subject))
+                        @if (!string.IsNullOrEmpty(msg.Subject) && !msg.Subject.Equals(msg.SubjectType, StringComparison.OrdinalIgnoreCase))
                         {
-                            <div class="fw-bold text-dark mb-2">@msg.Subject</div>
+                            <div class="fw-bold text-dark mb-2">@FormatSubject(msg.Subject, msg.SubjectType)</div>
                         }
 
                         @if (isServiceTemplate)
@@ -224,6 +224,22 @@
         "suggestion" => "اقتراح",
         _            => "أخرى"
     };
+
+    private string FormatSubject(string? subject, string? subjectType)
+    {
+        if (string.IsNullOrWhiteSpace(subject)) return "";
+        if (subject.Equals(subjectType, StringComparison.OrdinalIgnoreCase))
+            return SubjectLabel(subjectType);
+        return subject.ToLower() switch
+        {
+            "complaint"  => "شكوى بخصوص الخدمة",
+            "technical"  => "مشكلة تقنية في الموقع / التطبيق",
+            "account"    => "استفسار بخصوص الحساب",
+            "provider"   => "طلب انضمام كمقدم خدمة",
+            "suggestion" => "اقتراح لتطوير المنصة",
+            _ => subject
+        };
+    }
 
     private string SubjectBadge(string? type) => type switch
     {

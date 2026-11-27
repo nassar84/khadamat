@@ -164,26 +164,26 @@
                 @foreach (var rem in reminders)
                 {
                     <div class="col-12 col-lg-6" key="@rem.Id">
-                        <div class="glass-card p-3 h-100 d-flex flex-column border @(rem.Status == ReminderStatus.Active ? "border-success-subtle" : "border-light") shadow-sm">
+                        <div class="glass-card p-3 h-100 d-flex flex-column border @(rem.Status == ReminderStatus.Active ? "border-success-subtle" : "border-light") shadow-sm overflow-hidden position-relative">
                             <!-- Top Row: Title, Badges, Dropdown -->
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                <div>
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
+                                <div class="min-w-0 flex-grow-1" style="min-width: 0;">
                                     <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                                        <h5 class="fw-bold mb-0 fs-6 text-dark">@rem.Title</h5>
-                                        <span class="badge @GetStatusBadgeClass(rem.Status) rounded-pill px-2 py-1 small">
+                                        <h5 class="fw-bold mb-0 fs-6 text-dark text-truncate" title="@rem.Title">@rem.Title</h5>
+                                        <span class="badge @GetStatusBadgeClass(rem.Status) rounded-pill px-2 py-1 small flex-shrink-0">
                                             @rem.StatusText
                                         </span>
-                                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1 small">
+                                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1 small flex-shrink-0">
                                             <i class="fa-solid fa-clock me-1 text-primary"></i>@rem.ScheduledTimeString
                                         </span>
                                         @if (rem.CampaignType == "Occasion" || rem.OverridesRegularReminders)
                                         {
-                                            <span class="badge border rounded-pill px-2 py-1 small" style="background-color: #f3e8ff; color: #7e22ce;">
+                                            <span class="badge border rounded-pill px-2 py-1 small flex-shrink-0" style="background-color: #f3e8ff; color: #7e22ce;">
                                                 <i class="fa-solid fa-wand-magic-sparkles me-1"></i>مناسبة: @(string.IsNullOrWhiteSpace(rem.OccasionName) ? "خاصة" : rem.OccasionName)
                                             </span>
                                             @if (rem.OverridesRegularReminders)
                                             {
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill px-2 py-1 small" title="تتجاوز الرسائل المعتادة أثناء المناسبة">
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill px-2 py-1 small flex-shrink-0" title="تتجاوز الرسائل المعتادة أثناء المناسبة">
                                                     <i class="fa-solid fa-bolt me-1"></i>تتجاوز المعتادة
                                                 </span>
                                             }
@@ -191,11 +191,11 @@
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(rem.InternalDescription))
                                     {
-                                        <span class="text-muted x-small d-block"><i class="fa-solid fa-tag me-1"></i>@rem.InternalDescription</span>
+                                        <span class="text-muted x-small d-block text-truncate"><i class="fa-solid fa-tag me-1"></i>@rem.InternalDescription</span>
                                     }
                                 </div>
 
-                                <div class="d-flex gap-1">
+                                <div class="d-flex gap-1 flex-shrink-0">
                                     <button class="btn btn-sm btn-outline-secondary rounded-circle" title="معاينة التذكير" @onclick="() => OpenPreviewModal(rem)">
                                         <i class="fa-solid fa-eye"></i>
                                     </button>

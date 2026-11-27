@@ -87,6 +87,7 @@ public static class KhadamatDbContextSeed
                             ImageUrl NVARCHAR(MAX) NOT NULL,
                             DisplayOrder INT NOT NULL DEFAULT 0,
                             IsMain BIT NOT NULL DEFAULT 0,
+                            IsMenu BIT NOT NULL DEFAULT 0,
                             CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
                             CreatedBy NVARCHAR(MAX) NULL,
                             UpdatedAt DATETIME2 NULL,
@@ -100,6 +101,8 @@ public static class KhadamatDbContextSeed
                     END
                     ELSE
                     BEGIN
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ServiceImages') AND name = 'IsMenu')
+                            ALTER TABLE ServiceImages ADD IsMenu BIT NOT NULL CONSTRAINT DF_ServiceImages_IsMenu DEFAULT 0;
                         IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ServiceImages') AND name = 'CreatedBy')
                             ALTER TABLE ServiceImages ADD CreatedBy NVARCHAR(MAX) NULL;
                         IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ServiceImages') AND name = 'UpdatedBy')

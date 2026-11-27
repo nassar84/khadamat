@@ -70,8 +70,19 @@
                         </div>
 
                         <div class="col-md-6">
+                            <label class="form-label fw-bold">المحافظة</label>
+                            <InputSelect @bind-Value="selectedGovernorateId" @bind-Value:after="OnGovernorateChanged" class="form-select form-control-lg bg-light border-0 rounded-4">
+                                <option value="0">اختر المحافظة...</option>
+                                @foreach (var gov in governorates)
+                                {
+                                    <option value="@gov.Id">@gov.NameAr</option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="col-md-6">
                             <label class="form-label fw-bold">المدينة</label>
-                            <InputSelect @bind-Value="model.CityId" class="form-select form-control-lg bg-light border-0 rounded-4">
+                            <InputSelect @bind-Value="model.CityId" disabled="@(!cities.Any())" class="form-select form-control-lg bg-light border-0 rounded-4">
                                 <option value="">اختر المدينة...</option>
                                 @foreach (var city in cities)
                                 {
@@ -163,7 +174,9 @@
     private CreateMarketplaceItemRequest? model;
     private List<MarketplaceCategoryDto> marketplaceCategories = new();
     private List<MarketplaceSubCategoryDto> subcategories = new();
+    private List<GovernorateDto> governorates = new();
     private List<CityDto> cities = new();
+    private int selectedGovernorateId = 0;
     private bool isLoading = true;
     private bool isSubmitting = false;
     private string? errorMessage;
@@ -195,8 +208,37 @@
         }
 
         marketplaceCategories = await Api.GetMarketplaceCategoriesAsync();
-        cities = await Api.GetCitiesAsync();
+        governorates = await Api.GetGovernoratesAsync();
+
+        if (model?.CityId.HasValue == true && model.CityId.Value > 0)
+        {
+            var allCities = await Api.GetCitiesAsync();
+            var currentCity = allCities.FirstOrDefault(c => c.Id == model.CityId.Value);
+            if (currentCity != null)
+            {
+                selectedGovernorateId = currentCity.GovernorateId;
+                cities = await Api.GetCitiesAsync(selectedGovernorateId);
+            }
+            else
+            {
+                cities = allCities;
+            }
+        }
+
         isLoading = false;
+    }
+
+    private async Task OnGovernorateChanged()
+    {
+        if (model != null) model.CityId = null;
+        if (selectedGovernorateId > 0)
+        {
+            cities = await Api.GetCitiesAsync(selectedGovernorateId);
+        }
+        else
+        {
+            cities.Clear();
+        }
     }
 
     private async Task OnCategoryChanged(int categoryId)

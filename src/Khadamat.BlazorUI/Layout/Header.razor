@@ -164,16 +164,18 @@
                             <div class="menu-backdrop" @onclick="CloseMenus"></div>
                         }
                         <div class="user-trigger p-1 rounded-circle border border-2 border-white shadow-sm pointer position-relative" @onclick="ToggleUserMenu">
-                            <img src="@(string.IsNullOrEmpty(State.UserImageUrl) ? "images/defaults/default-user.png" : State.UserImageUrl)" 
+                            <img src="@(string.IsNullOrEmpty(State.UserImageUrl) ? "/images/defaults/default-user.png" : State.UserImageUrl)" 
                                  class="rounded-circle object-fit-cover" 
-                                 alt="Avatar" style="width: 42px; height: 42px;" />
+                                 alt="Avatar" style="width: 42px; height: 42px;"
+                                 onerror="this.onerror=null;this.src='/images/defaults/default-user.png';" />
                              <div class="online-status-dot"></div>
                         </div>
 
                         <div class="user-glass-menu @(isUserMenuOpen ? "show" : "")">
                             <div class="menu-header d-flex align-items-center p-3 border-bottom">
-                                <img src="@(string.IsNullOrEmpty(State.UserImageUrl) ? "images/defaults/default-user.png" : State.UserImageUrl)" 
-                                     class="rounded-3 me-3" style="width: 48px; height: 48px; object-fit: cover;" />
+                                <img src="@(string.IsNullOrEmpty(State.UserImageUrl) ? "/images/defaults/default-user.png" : State.UserImageUrl)" 
+                                     class="rounded-3 me-3" style="width: 48px; height: 48px; object-fit: cover;"
+                                     onerror="this.onerror=null;this.src='/images/defaults/default-user.png';" />
                                 <div class="flex-grow-1 overflow-hidden">
                                     <div class="fw-bold text-dark text-truncate">@context.User.Identity?.Name</div>
                                     <div class="small text-muted text-truncate">@context.User.FindFirst("email")?.Value</div>
@@ -194,6 +196,24 @@
                                 </div>
                             </div>
                             <div class="p-2">
+                                @if (State.IsProvider)
+                                {
+                                    <a href="/provider/dashboard" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="CloseMenus">
+                                        <i class="fa-solid fa-chart-line me-3 opacity-50 ms-1 width-20 text-center text-success"></i>
+                                        <span class="small fw-bold">لوحة مقدم الخدمة</span>
+                                    </a>
+                                    <a href="/provider/my-services" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="CloseMenus">
+                                        <i class="fa-solid fa-briefcase me-3 opacity-50 ms-1 width-20 text-center text-primary"></i>
+                                        <span class="small fw-bold">إدارة خدماتي</span>
+                                    </a>
+                                }
+                                @if (context.User.IsInRole("Admin") || context.User.IsInRole("SuperAdmin"))
+                                {
+                                    <a href="/admin/dashboard" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="CloseMenus">
+                                        <i class="fa-solid fa-gauge-high me-3 opacity-50 ms-1 width-20 text-center text-danger"></i>
+                                        <span class="small fw-bold">لوحة الإدارة (Admin)</span>
+                                    </a>
+                                }
                                 <a href="/my-orders" class="menu-link-item w-100 btn btn-link text-decoration-none d-flex align-items-center p-2 rounded-2 text-dark mb-1 pointer text-start" @onclick="CloseMenus">
                                     <i class="fa-solid fa-receipt me-3 opacity-50 ms-1 width-20 text-center text-primary"></i>
                                     <span class="small fw-bold">طلباتي السابقة 🛍️</span>

@@ -27,9 +27,12 @@ public class OrdersController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderDto req)
     {
-        if (req == null || req.ServiceId <= 0 || req.Items == null || !req.Items.Any())
+        var hasItems = req?.Items != null && req.Items.Any();
+        var hasAttachment = !string.IsNullOrWhiteSpace(req?.AttachmentUrl);
+
+        if (req == null || req.ServiceId <= 0 || (!hasItems && !hasAttachment))
         {
-            return BadRequest(new { message = "بيانات الطلب غير مكتملة." });
+            return BadRequest(new { message = "بيانات الطلب غير مكتملة. يرجى اختيار أصناف أو إرفاق روشتة/صورة للطلب." });
         }
 
         var service = await _context.Services
@@ -53,26 +56,30 @@ public class OrdersController : ControllerBase
             CustomerPhone = string.IsNullOrWhiteSpace(req.CustomerPhone) ? "" : req.CustomerPhone.Trim(),
             DeliveryAddress = req.DeliveryAddress?.Trim(),
             Notes = req.Notes?.Trim(),
+            AttachmentUrl = req.AttachmentUrl?.Trim(),
             Status = OrderStatus.Pending,
             CreatedAt = DateTime.UtcNow
         };
 
         decimal total = 0;
-        foreach (var item in req.Items)
+        if (req.Items != null)
         {
-            var unitPrice = item.UnitPrice ?? 0;
-            var subTotal = unitPrice * item.Quantity;
-            total += subTotal;
-
-            order.Items.Add(new OrderItem
+            foreach (var item in req.Items)
             {
-                MenuItemId = item.MenuItemId,
-                ItemName = item.ItemName,
-                UnitPrice = unitPrice,
-                Quantity = item.Quantity > 0 ? item.Quantity : 1,
-                SubTotal = subTotal,
-                Notes = item.Notes?.Trim()
-            });
+                var unitPrice = item.UnitPrice ?? 0;
+                var subTotal = unitPrice * item.Quantity;
+                total += subTotal;
+
+                order.Items.Add(new OrderItem
+                {
+                    MenuItemId = item.MenuItemId,
+                    ItemName = item.ItemName,
+                    UnitPrice = unitPrice,
+                    Quantity = item.Quantity > 0 ? item.Quantity : 1,
+                    SubTotal = subTotal,
+                    Notes = item.Notes?.Trim()
+                });
+            }
         }
 
         order.TotalAmount = total;
@@ -240,6 +247,7 @@ public class OrdersController : ControllerBase
         o.CustomerPhone,
         o.DeliveryAddress,
         o.Notes,
+        o.AttachmentUrl,
         o.TotalAmount,
         Status = (int)o.Status,
         StatusName = o.Status.ToString(),
@@ -275,6 +283,7 @@ public class CreateOrderDto
     public string? CustomerPhone { get; set; }
     public string? DeliveryAddress { get; set; }
     public string? Notes { get; set; }
+    public string? AttachmentUrl { get; set; }
     public List<CreateOrderItemDto> Items { get; set; } = new();
 }
 

@@ -145,6 +145,24 @@
                     </div>
                 </div>
 
+                @if (IsFoodAndBeveragesCategory)
+                {
+                    <div class="alert alert-warning border border-warning border-opacity-50 rounded-4 p-3 mb-4 shadow-sm animate-fade-in" style="background-color: #fffdf5;">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fs-4">🍲</span>
+                                <div>
+                                    <div class="fw-bold text-dark">فئة مأكولات ومشروبات — تم تفعيل خانة تحميل صور المنيو</div>
+                                    <div class="small text-muted">يمكنك الآن رفع أكثر من صورة للمنيو وقائمة الأسعار لتظهر مميزة لعملائك على صفحة الخدمة.</div>
+                                </div>
+                            </div>
+                            <span class="badge bg-warning text-dark rounded-pill px-3 py-1.5 fw-bold shadow-xs">
+                                <i class="fa-solid fa-book-open me-1"></i> @Model.MenuImages.Count صور منيو مضافة
+                            </span>
+                        </div>
+                    </div>
+                }
+
                 <div class="mb-4">
                     <div class="d-flex align-items-center justify-content-between mb-2">
                         <label class="form-label fw-bold mb-0">
@@ -420,6 +438,81 @@
             <div class="form-text x-small mt-2 text-center text-muted">يتم ضغط الصور وتحويلها لـ WebP تلقائياً بحجم أقل من 150KB</div>
         </div>
 
+        @if (IsFoodAndBeveragesCategory)
+        {
+            <!-- Menu Images Section (مخصص لفئة مأكولات ومشروبات) -->
+            <div class="glass-card p-4 rounded-4 shadow-sm mb-4 animate-up border border-warning border-opacity-50" style="background: linear-gradient(180deg, #fffcf5 0%, #ffffff 100%); animation-delay: 0.15s;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fs-4">📋</span>
+                        <div>
+                            <h6 class="fw-bold mb-0 text-dark">صور المنيو / قائمة الطعام</h6>
+                            <small class="text-muted" style="font-size: 0.73rem;">مخصصة لخدمات المأكولات والمشروبات</small>
+                        </div>
+                    </div>
+                    <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-2.5 py-1 small fw-bold">
+                        @(Model.MenuImages.Count) صور منيو
+                    </span>
+                </div>
+
+                <div class="alert alert-warning py-2 px-2.5 rounded-3 border-0 bg-warning bg-opacity-10 mb-3" style="font-size: 0.78rem;">
+                    <i class="fa-solid fa-circle-info text-warning-emphasis me-1"></i>
+                    يمكنك رفع أكثر من صورة لقائمة الطعام (المنيو)، وسيتم تمييزها للعملاء بعلامة <strong>«صورة منيو»</strong>.
+                </div>
+
+                @if (Model.MenuImages.Any())
+                {
+                    <div class="d-flex flex-column gap-2 mb-3">
+                        @for (int mi = 0; mi < Model.MenuImages.Count; mi++)
+                        {
+                            var menuImg = Model.MenuImages[mi];
+                            var pageNumber = mi + 1;
+                            <div class="d-flex align-items-center justify-content-between p-2 bg-white rounded-3 border border-warning border-opacity-25 shadow-2xs">
+                                <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                    <img src="@Api.GetAbsoluteUrl(ImagePathResolver.Service(menuImg))" class="rounded-2 shadow-2xs flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover;" onerror="this.onerror=null;this.src='/images/logo.png';" />
+                                    <div>
+                                        <span class="badge bg-warning text-dark small rounded-pill px-2 py-0.5 fw-bold" style="font-size: 0.72rem;">
+                                            <i class="fa-solid fa-book-open me-1"></i>صورة منيو @pageNumber
+                                        </span>
+                                        <div class="text-muted xx-small mt-0.5 text-truncate" style="max-width: 130px;">@System.IO.Path.GetFileName(menuImg)</div>
+                                    </div>
+                                </div>
+                                @if (!ReadOnly)
+                                {
+                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-circle p-1 flex-shrink-0" style="width: 30px; height: 30px;" title="حذف صورة المنيو" @onclick="() => RemoveMenuImage(menuImg)">
+                                        <i class="fa-solid fa-trash-can small"></i>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (!ReadOnly && Model.MenuImages.Count < maxMenuImages)
+                {
+                    <div class="mt-2">
+                        <label class="form-label x-small text-muted mb-1">
+                            @(Model.MenuImages.Count == 0 ? "رفع أول صورة للمنيو" : "إضافة صفحة/صورة أخرى للمنيو")
+                        </label>
+                        <ImageUploader Id="menu-images-uploader"
+                                       ImageUrl="@newMenuImageUrl"
+                                       ImageUrlChanged="OnNewMenuImageUploaded"
+                                       ReadOnly="@ReadOnly"
+                                       Height="130px"
+                                       PickerLabel="@(Model.MenuImages.Count == 0 ? "رفع صورة منيو 📋" : "إضافة صفحة منيو أخرى ➕")"
+                                       ShowUrlInput="@(!ReadOnly)"
+                                       Class="rounded-4 border-warning border-opacity-50 shadow-sm" />
+                    </div>
+                }
+                else if (Model.MenuImages.Count >= maxMenuImages)
+                {
+                    <div class="alert alert-info py-2 px-3 rounded-3 small mb-0 mt-2 text-center">
+                        <i class="fa-solid fa-circle-check text-info me-1"></i> تم الوصول للحد الأقصى لصور المنيو (@maxMenuImages صور).
+                    </div>
+                }
+            </div>
+        }
+
         @if (!ReadOnly)
         {
             <div class="glass-card p-4 rounded-4 shadow-sm animate-up" style="animation-delay: 0.2s;">
@@ -522,6 +615,7 @@
          
          public string? YouTubeUrl { get; set; }
          public List<string> Images { get; set; } = new();
+         public List<string> MenuImages { get; set; } = new();
 
          public int? ProviderProfileId { get; set; }
          public bool AutoApprove { get; set; } = true;
@@ -716,6 +810,49 @@
 
     private string? _lastCheckedPhone;
 
+    private int maxMenuImages = 15;
+    private string? newMenuImageUrl;
+
+    private bool IsFoodAndBeveragesCategory
+    {
+        get
+        {
+            if (selectedMainCategoryId == 4) return true;
+            if (selectedMainCategoryId > 0)
+            {
+                var mainCat = MainCategories.FirstOrDefault(m => m.Id == selectedMainCategoryId);
+                if (mainCat != null)
+                {
+                    var name = mainCat.Name ?? "";
+                    return name.Contains("ماكولات") || name.Contains("مأكولات") || (mainCat.Color != null && mainCat.Color.Equals("food", StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            return false;
+        }
+    }
+
+    private void OnNewMenuImageUploaded(string? url)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            AddMenuImage(url);
+            newMenuImageUrl = null;
+        }
+    }
+
+    private void AddMenuImage(string url)
+    {
+        if (Model.MenuImages.Count < maxMenuImages && !Model.MenuImages.Contains(url))
+        {
+            Model.MenuImages.Add(url);
+        }
+    }
+
+    private void RemoveMenuImage(string url)
+    {
+        Model.MenuImages.Remove(url);
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         await LoadSpecializationsAsync();
@@ -731,6 +868,31 @@
                  selectedMainCategoryId = cat.MainCategoryId;
                  filteredCategories = await Api.GetCategoriesByMainIdAsync(selectedMainCategoryId);
              }
+        }
+        else if (!Model.CategoryId.HasValue && Model.SubCategoryId.HasValue && selectedCategoryId == 0)
+        {
+            var subCat = await Api.GetSubCategoryByIdAsync(Model.SubCategoryId.Value);
+            if (subCat != null)
+            {
+                selectedCategoryId = subCat.CategoryId;
+                Model.CategoryId = subCat.CategoryId;
+                filteredSubCategories = await Api.GetSubCategoriesByCategoryIdAsync(selectedCategoryId);
+                var cat = await Api.GetCategoryByIdAsync(selectedCategoryId);
+                if (cat != null)
+                {
+                    selectedMainCategoryId = cat.MainCategoryId;
+                    filteredCategories = await Api.GetCategoriesByMainIdAsync(selectedMainCategoryId);
+                }
+            }
+        }
+        else if (selectedMainCategoryId == 0 && Model.CategoryId.HasValue)
+        {
+            var cat = await Api.GetCategoryByIdAsync(Model.CategoryId.Value);
+            if (cat != null)
+            {
+                selectedMainCategoryId = cat.MainCategoryId;
+                filteredCategories = await Api.GetCategoriesByMainIdAsync(selectedMainCategoryId);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(Model.Phone1) && Model.Phone1 != _lastCheckedPhone)

@@ -71,7 +71,9 @@
     <!-- Social Media Meta Tags (Open Graph) -->
     <meta property="og:title" content="خدماوي - Khadamawy | منصة الخدمات المتكاملة" />
     <meta property="og:description" content="اكتشف وطلب أفضل الخدمات في مكان واحد. خدماوي يوفر لك فنيين محترفين وخدمات متنوعة بسهولة وأمان في مصر." />
-    <meta property="og:image" content="https://khadamawy.eis-dev.com/logo.png" />
+    <meta property="og:image" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
+    <meta property="og:image:secure_url" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="512" />
     <meta property="og:image:height" content="512" />
     <meta property="og:image:alt" content="شعار خدماوي - منصة الخدمات المتكاملة" />
@@ -82,7 +84,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="خدماوي - Khadamawy | منصة الخدمات المتكاملة" />
     <meta name="twitter:description" content="اكتشف وطلب أفضل الخدمات في مكان واحد. فنيين محترفين في مصر." />
-    <meta name="twitter:image" content="https://khadamawy.eis-dev.com/logo.png" />
+    <meta name="twitter:image" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
     <meta name="twitter:image:alt" content="خدماوي - Khadamawy" />
     <meta name="theme-color" content="#2563eb" />
     <meta name="apple-mobile-web-app-title" content="خدماوي" />
@@ -166,8 +168,8 @@
 
     <!-- UI Frameworks/Libraries -->
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
-    <link rel="stylesheet" href="_content/Khadamat.BlazorUI/css/khadamat.css" />
-    <link rel="stylesheet" href="_content/Khadamat.BlazorUI/css/app.css" />
+    <link rel="stylesheet" href="_content/Khadamat.BlazorUI/css/khadamat.css?v=20261125_4" />
+    <link rel="stylesheet" href="_content/Khadamat.BlazorUI/css/app.css?v=20261125_4" />
     <link rel="stylesheet" href="_content/Khadamat.BlazorUI/lib/fontawesome/css/all.min.css" />
     <link rel="stylesheet" href="_content/Khadamat.BlazorUI/lib/swiper/swiper-bundle.min.css" />
     <!-- Favicon & Touch Icons -->
@@ -511,6 +513,10 @@
             clone.style.display = 'flex';
             clone.style.flexDirection = 'column';
             clone.style.opacity = '1';
+            clone.setAttribute('dir', 'rtl');
+            clone.dir = 'rtl';
+            clone.style.direction = 'rtl';
+            clone.style.textAlign = 'right';
             document.body.appendChild(clone);
 
             // Regenerate QR in clone
@@ -586,6 +592,10 @@
 
             // Extra wait after image conversion for layout repaint
             await new Promise(resolve => setTimeout(resolve, 200));
+
+            if (document.fonts && document.fonts.ready) {
+                await document.fonts.ready;
+            }
 
             try {
                 const canvas = await html2canvas(clone, {
@@ -1495,7 +1505,6 @@
     <script src="js/app-dialogs.js?v=2030"></script>
     <script src="js/en-numbers-force.js?v=1"></script>
     <script src="js/landing-tracker.js?v=1"></script>
-    <script src="js/tester-tracker.js?v=20261024"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script>
         window.shareApp = async (title, text, url, imageUrl) => {
@@ -1632,6 +1641,36 @@
                 window._nominateDotNetRef.invokeMethodAsync('OnNativeContactPicked', e.detail.name || '', e.detail.phone || '');
             }
         });
+
+        // External Link & Web Share Helpers
+        window.openExternalUrl = function (url) {
+            if (!url) return;
+            try {
+                var win = window.open(url, '_blank', 'noopener,noreferrer');
+                if (!win || win.closed || typeof win.closed === 'undefined') {
+                    window.location.assign(url);
+                }
+            } catch (e) {
+                window.location.assign(url);
+            }
+        };
+
+        window.nativeShare = async function (title, text, url, imageUrl) {
+            if (navigator.share) {
+                try {
+                    var data = {};
+                    if (title) data.title = title;
+                    if (text) data.text = text;
+                    if (url) data.url = url;
+                    await navigator.share(data);
+                    return { success: true };
+                } catch (err) {
+                    if (err.name === 'AbortError') return { success: true, cancelled: true };
+                    return { success: false, error: err.message };
+                }
+            }
+            return { success: false, notSupported: true };
+        };
     </script>
 
     <!-- Direct JS File Reader Failsafe (bypasses Blazor WASM detached DOM element race condition) -->

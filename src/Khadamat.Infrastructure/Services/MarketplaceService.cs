@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,10 @@ using Khadamat.Domain.Entities;
 using Khadamat.Infrastructure.Persistence;
 using Khadamat.Domain.Exceptions;
 using Khadamat.Infrastructure.Identity;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace Khadamat.Infrastructure.Services;
 
@@ -201,7 +206,7 @@ public class MarketplaceService : IMarketplaceService
             {
                 var img = request.Images[i];
                 string imageUrl = "";
-                if (img.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || img.Contains(","))
+                if (img.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || img.Contains(",") || IsBase64Data(img))
                 {
                     imageUrl = await SaveImage(img, item.Id, i);
                 }
@@ -218,22 +223,59 @@ public class MarketplaceService : IMarketplaceService
         return MapToDto(item);
     }
 
+    private static bool IsBase64Data(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s) || s.Length < 100) return false;
+        return !s.Contains("/") && !s.Contains("\\") && !s.EndsWith(".jpg") && !s.EndsWith(".webp") && !s.EndsWith(".png");
+    }
+
     private async Task<string> SaveImage(string base64Data, int itemId, int index)
     {
         try
         {
-            var fileName = $"mp_{itemId}_{index + 1}.jpg";
+            var fileName = $"mp_{itemId}_{index + 1}.webp";
             var filePath = _imageStorage.GetFilePath("marketplace", fileName);
 
             var data = base64Data.Contains(",") ? base64Data.Split(',')[1] : base64Data;
             var bytes = Convert.FromBase64String(data);
-            await System.IO.File.WriteAllBytesAsync(filePath, bytes);
+
+            using var inStream = new MemoryStream(bytes);
+            using var image = await Image.LoadAsync<Rgba32>(inStream);
+            image.Mutate(x => x.AutoOrient());
+            image.Metadata.ExifProfile = null;
+            image.Metadata.IptcProfile = null;
+            image.Metadata.XmpProfile = null;
+
+            var webpEncoder = new WebpEncoder
+            {
+                FileFormat = WebpFileFormatType.Lossy,
+                Quality = 80,
+                TransparentColorMode = WebpTransparentColorMode.Preserve,
+                Method = WebpEncodingMethod.BestQuality
+            };
+
+            await using (var outStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await image.SaveAsync(outStream, webpEncoder);
+            }
 
             return fileName; // Return ONLY filename!
         }
         catch
         {
-            return "default-product.png";
+            try
+            {
+                var fileName = $"mp_{itemId}_{index + 1}.jpg";
+                var filePath = _imageStorage.GetFilePath("marketplace", fileName);
+                var data = base64Data.Contains(",") ? base64Data.Split(',')[1] : base64Data;
+                var bytes = Convert.FromBase64String(data);
+                await File.WriteAllBytesAsync(filePath, bytes);
+                return fileName;
+            }
+            catch
+            {
+                return "default-product.png";
+            }
         }
     }
 

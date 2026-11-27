@@ -420,6 +420,18 @@
     </div>
 
     <div class="sidebar-bottom">
+        <div class="px-3 mb-2">
+            <div class="p-2 rounded-3 bg-light border d-flex align-items-center justify-content-between">
+                <span class="small text-muted fw-bold"><i class="fa-solid fa-palette me-1 text-primary"></i> المظهر:</span>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm p-0 rounded-circle @(State.CurrentTheme == "default" ? "border border-primary border-2 shadow-sm" : "")" style="width:22px;height:22px;background:#3b82f6;" title="أزرق" @onclick='() => ChangeThemeMobile("default")'></button>
+                    <button class="btn btn-sm p-0 rounded-circle @(State.CurrentTheme == "sunset" ? "border border-primary border-2 shadow-sm" : "")" style="width:22px;height:22px;background:#f97316;" title="غروب" @onclick='() => ChangeThemeMobile("sunset")'></button>
+                    <button class="btn btn-sm p-0 rounded-circle @(State.CurrentTheme == "ocean" ? "border border-primary border-2 shadow-sm" : "")" style="width:22px;height:22px;background:#06b6d4;" title="مياه" @onclick='() => ChangeThemeMobile("ocean")'></button>
+                    <button class="btn btn-sm p-0 rounded-circle @(State.CurrentTheme == "forest" ? "border border-primary border-2 shadow-sm" : "")" style="width:22px;height:22px;background:#10b981;" title="غابة" @onclick='() => ChangeThemeMobile("forest")'></button>
+                    <button class="btn btn-sm p-0 rounded-circle @(State.CurrentTheme == "lavender" ? "border border-primary border-2 shadow-sm" : "")" style="width:22px;height:22px;background:#a855f7;" title="بنفسجي" @onclick='() => ChangeThemeMobile("lavender")'></button>
+                </div>
+            </div>
+        </div>
         <div class="px-3 mb-3">
              <AppShareCard ShowTagline="true" ShowStoreButtons="false" OnShareClicked="ShareApp" />
         </div>
@@ -816,14 +828,27 @@
     private void CloseSidebar()
     {
         State.IsSidebarOpen = false;
+        StateHasChanged();
         _ = InvokeAsync(State.TriggerStateChanged);
     }
 
     private void NavigateTo(string path)
     {
         State.IsSidebarOpen = false;
+        StateHasChanged();
         Navigation.NavigateTo(path, forceLoad: false);
         _ = InvokeAsync(State.TriggerStateChanged);
+    }
+
+    private async Task ChangeThemeMobile(string theme)
+    {
+        State.SetTheme(theme);
+        try
+        {
+            await JS.InvokeVoidAsync("setBodyTheme", theme);
+        }
+        catch { }
+        StateHasChanged();
     }
 
     private async Task HandleLogout()

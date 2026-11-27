@@ -6,13 +6,13 @@
 
 @if (Show)
 {
-    <div class="modal-overlay" @onclick="HandleOverlayClick">
-        <div class="glass-card p-4 rounded-4 w-100 mx-3 animate-pop" style="max-width: 650px; max-height: 90vh; overflow-y: auto;" @onclick:stopPropagation="true">
-            <div class="d-flex justify-content-between align-items-center mb-4 sticky-top bg-white pb-3" style="margin: -1rem -1rem 1rem -1rem; padding: 1rem 1rem 0.5rem 1rem; border-bottom: 1px solid #e9ecef;">
-                <h5 class="fw-bold mb-0">
-                    @if (Mode == "Create") { <span>إضافة مستخدم جديد</span> }
-                    else if (Mode == "Edit") { <span>تعديل بيانات المستخدم</span> }
-                    else { <span>تفاصيل المستخدم</span> }
+    <div class="user-modal-overlay animate-fade-in" @onclick="HandleOverlayClick">
+        <div class="user-modal-card p-4 rounded-4 w-100 mx-3 animate-pop shadow-2xl" style="max-width: 650px; max-height: 90vh; overflow-y: auto;" @onclick:stopPropagation="true">
+            <div class="d-flex justify-content-between align-items-center mb-4 sticky-top pb-3 user-modal-header">
+                <h5 class="fw-bold mb-0 text-dark">
+                    @if (Mode == "Create") { <span><i class="fa-solid fa-user-plus text-primary me-2"></i>إضافة مستخدم جديد</span> }
+                    else if (Mode == "Edit") { <span><i class="fa-solid fa-user-pen text-primary me-2"></i>تعديل بيانات المستخدم</span> }
+                    else { <span><i class="fa-solid fa-id-card text-primary me-2"></i>تفاصيل المستخدم</span> }
                 </h5>
                 <button class="btn-close" @onclick="Cancel"></button>
             </div>
@@ -37,19 +37,19 @@
                     </div>
 
                     <div class="col-md-12">
-                        <label class="form-label small fw-bold">الاسم الكامل</label>
+                        <label class="form-label small fw-bold text-dark">الاسم الكامل</label>
                         <InputText class="form-control rounded-pill px-4" @bind-Value="Model.FullName" disabled="@IsReadOnly" placeholder="أدخل الاسم الكامل" />
                         <ValidationMessage For="@(() => Model.FullName)" class="text-danger small" />
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold">البريد الإلكتروني</label>
+                        <label class="form-label small fw-bold text-dark">البريد الإلكتروني</label>
                         <InputText class="form-control rounded-pill px-4" @bind-Value="Model.Email" disabled="@IsReadOnly" placeholder="example@domain.com" />
                         <ValidationMessage For="@(() => Model.Email)" class="text-danger small" />
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold">رقم الهاتف</label>
+                        <label class="form-label small fw-bold text-dark">رقم الهاتف</label>
                         <InputText class="form-control rounded-pill px-4 text-start" dir="ltr" lang="en" type="tel" inputmode="tel" 
                                    Value="@Model.PhoneNumber" 
                                    ValueChanged="@((string val) => HandlePhoneNumberChange(val))" 
@@ -62,15 +62,15 @@
                     {
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small fw-bold mb-0">اسم المستخدم</label>
+                                <label class="form-label small fw-bold mb-0 text-dark">اسم المستخدم</label>
                                 @if (Mode == "Create" && !string.IsNullOrWhiteSpace(Model.PhoneNumber))
                                 {
-                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small text-primary" @onclick="SetPhoneAsUserName">
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" @onclick="SetPhoneAsUserName">
                                         <i class="fa-solid fa-phone me-1"></i>استخدام رقم الهاتف
                                     </button>
                                 }
                             </div>
-                            <InputText class="form-control rounded-pill px-4 text-start" dir="ltr" @bind-Value="Model.UserName" disabled="@IsReadOnly" placeholder="اسم المستخدم أو رقم الهاتف" />
+                            <InputText class="form-control rounded-pill px-4 text-start" dir="auto" @bind-Value="Model.UserName" disabled="@IsReadOnly" placeholder="اسم المستخدم أو رقم الهاتف" />
                             <ValidationMessage For="@(() => Model.UserName)" class="text-danger small" />
                         </div>
                     }
@@ -79,7 +79,7 @@
                     {
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small fw-bold mb-0">كلمة المرور</label>
+                                <label class="form-label small fw-bold mb-0 text-dark">كلمة المرور</label>
                                 <span class="badge bg-light text-primary border small">الافتراضية: Khadamat123</span>
                             </div>
                             <div class="input-group">
@@ -92,12 +92,12 @@
                         </div>
 
                         <div class="col-12">
-                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <div class="small">
+                            <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 user-info-box">
+                                <div class="small text-dark">
                                     <i class="fa-solid fa-key text-warning me-1"></i>
-                                    <span class="fw-bold">بيانات الدخول الافتراضية:</span>
-                                    <span class="text-muted ms-2">اسم المستخدم: </span><code class="fw-bold text-dark">@(string.IsNullOrWhiteSpace(Model.UserName) ? (string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "-" : Model.PhoneNumber) : Model.UserName)</code>
-                                    <span class="text-muted ms-2">كلمة المرور: </span><code class="fw-bold text-dark">@(string.IsNullOrWhiteSpace(Model.Password) ? "Khadamat123" : Model.Password)</code>
+                                    <span class="fw-bold text-dark">بيانات الدخول الافتراضية:</span>
+                                    <span class="text-secondary ms-2">اسم المستخدم: </span><code class="fw-bold text-primary px-2 py-0.5 bg-white border rounded">@(string.IsNullOrWhiteSpace(Model.UserName) ? (string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "-" : Model.PhoneNumber) : Model.UserName)</code>
+                                    <span class="text-secondary ms-2">كلمة المرور: </span><code class="fw-bold text-primary px-2 py-0.5 bg-white border rounded">@(string.IsNullOrWhiteSpace(Model.Password) ? "Khadamat123" : Model.Password)</code>
                                 </div>
                                 <div class="d-flex gap-2">
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" @onclick="CopyCredentialsAsync">
@@ -116,7 +116,7 @@
 
 
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold">الدور الوظيفي</label>
+                        <label class="form-label small fw-bold text-dark">الدور الوظيفي</label>
                         <InputSelect class="form-select rounded-pill px-4" @bind-Value="Model.Role" disabled="@IsReadOnly">
                             <option value="User">مستخدم</option>
                             <option value="Provider">مقدم خدمة</option>
@@ -131,7 +131,7 @@
                      @if (Mode != "Create") 
                      {
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">الجنس</label>
+                            <label class="form-label small fw-bold text-dark">الجنس</label>
                             <InputSelect class="form-select rounded-pill px-4" @bind-Value="Model.Gender" disabled="@IsReadOnly">
                                 <option value="">غير محدد</option>
                                 <option value="Male">ذكر</option>
@@ -140,9 +140,9 @@
                         </div>
 
                         <div class="col-md-6 d-flex align-items-end mb-2">
-                             <div class="form-check form-switch w-100 bg-light p-2 rounded-pill ps-5">
+                             <div class="form-check form-switch w-100 bg-light p-2 rounded-pill ps-5 border">
                                 <input class="form-check-input ms-1" type="checkbox" @bind="Model.IsActive" id="activeSwitch" disabled="@IsReadOnly">
-                                <label class="form-check-label small fw-bold" for="activeSwitch">حساب نشط</label>
+                                <label class="form-check-label small fw-bold text-dark" for="activeSwitch">حساب نشط</label>
                             </div>
                         </div>
                      }
@@ -156,13 +156,13 @@
                         var displayServiceUrl = !string.IsNullOrWhiteSpace(Model.ServiceUrl) ? Model.ServiceUrl : User?.ServiceUrl;
                         var displayServiceName = !string.IsNullOrWhiteSpace(Model.ServiceName) ? Model.ServiceName : User?.ServiceName;
                         <div class="col-12 mt-2">
-                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 user-info-box">
                                 <div>
                                     <div class="small fw-bold text-dark">
                                         <i class="fa-solid fa-briefcase text-primary me-1"></i>
                                         الخدمة المرتبطة: @(string.IsNullOrWhiteSpace(displayServiceName) ? "خدمة نشطة" : displayServiceName)
                                     </div>
-                                    <div class="x-small text-muted">رابط صفحة الخدمة المباشر متاح للعميل والمزود</div>
+                                    <div class="x-small text-secondary">رابط صفحة الخدمة المباشر متاح للعميل والمزود</div>
                                 </div>
                                 <a href="@displayServiceUrl" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
                                     <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح صفحة الخدمة
@@ -174,13 +174,13 @@
                     @if (Mode != "Create" && !string.IsNullOrWhiteSpace(Model.PhoneNumber))
                     {
                         <div class="col-12 mt-2">
-                            <div class="p-3 bg-light rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="p-3 rounded-4 border d-flex flex-wrap justify-content-between align-items-center gap-2 user-info-box">
                                 <div>
                                     <div class="small fw-bold text-dark">
                                         <i class="fa-brands fa-whatsapp text-success me-1"></i>
                                         مراسلة المستخدم عبر واتساب
                                     </div>
-                                    <div class="x-small text-muted">إرسال رسالة ترحيب تتضمن بيانات الدخول ورابط الخدمة والتطبيق لرقم: @Model.PhoneNumber</div>
+                                    <div class="x-small text-secondary">إرسال رسالة ترحيب تتضمن بيانات الدخول ورابط الخدمة والتطبيق لرقم: @Model.PhoneNumber</div>
                                 </div>
                                 <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" @onclick="SendGeneralWelcomeWhatsApp">
                                     <i class="fa-brands fa-whatsapp me-1"></i>إرسال رسالة ترحيبية
@@ -189,33 +189,35 @@
                         </div>
                     }
 
+                    @if (Mode != "Create")
+                    {
                         <div class="col-12 mt-3">
-                            <h6 class="fw-bold border-bottom pb-2">روابط التواصل الاجتماعي</h6>
+                            <h6 class="fw-bold border-bottom pb-2 text-dark"><i class="fa-solid fa-share-nodes text-primary me-2"></i>روابط التواصل الاجتماعي</h6>
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">الموقع الإلكتروني</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.WebsiteUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">الموقع الإلكتروني</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.WebsiteUrl" disabled="@IsReadOnly" placeholder="https://example.com" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">فيسبوك</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.FacebookUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">فيسبوك</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.FacebookUrl" disabled="@IsReadOnly" placeholder="رابط فيسبوك" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">انستجرام</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.InstagramUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">انستجرام</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.InstagramUrl" disabled="@IsReadOnly" placeholder="رابط انستجرام" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">تويتر (X)</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.TwitterUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">تويتر (X)</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.TwitterUrl" disabled="@IsReadOnly" placeholder="رابط تويتر" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">لينكد إن</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.LinkedInUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">لينكد إن</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.LinkedInUrl" disabled="@IsReadOnly" placeholder="رابط لينكد إن" />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label x-small text-muted">تيك توك</label>
-                            <InputText class="form-control rounded-pill px-4 bg-light small" @bind-Value="Model.TikTokUrl" disabled="@IsReadOnly" />
+                            <label class="form-label small fw-bold text-dark">تيك توك</label>
+                            <InputText class="form-control rounded-pill px-4 small" @bind-Value="Model.TikTokUrl" disabled="@IsReadOnly" placeholder="رابط تيك توك" />
                         </div>
                     }
                 </div>
@@ -223,12 +225,12 @@
                 <div class="d-flex gap-2 mt-4">
                     @if (!IsReadOnly)
                     {
-                        <button type="submit" class="btn btn-primary flex-grow-1 rounded-pill" disabled="@IsSaving">
+                        <button type="submit" class="btn btn-primary-premium flex-grow-1 rounded-pill py-2 shadow-sm" disabled="@IsSaving">
                             @if (IsSaving) { <span class="spinner-border spinner-border-sm me-2"></span> }
                             @(Mode == "Create" ? "إنشاء الحساب" : "حفظ التغييرات")
                         </button>
                     }
-                    <button type="button" class="btn btn-light flex-grow-1 rounded-pill" @onclick="Cancel" disabled="@IsSaving">
+                    <button type="button" class="btn btn-light border flex-grow-1 rounded-pill py-2" @onclick="Cancel" disabled="@IsSaving">
                         @(IsReadOnly ? "إغلاق" : "إلغاء")
                     </button>
                 </div>
@@ -492,3 +494,89 @@
         await Cancel();
     }
 }
+
+<style>
+    .user-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 3100;
+        background: rgba(15, 23, 42, 0.65);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+    }
+
+    .user-modal-card {
+        background-color: #ffffff !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35), 0 0 25px rgba(0, 0, 0, 0.1) !important;
+        position: relative;
+    }
+
+    .user-modal-header {
+        background-color: #ffffff !important;
+        background: #ffffff !important;
+        margin: -1.5rem -1.5rem 1.5rem -1.5rem;
+        padding: 1.25rem 1.5rem 0.75rem 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+        z-index: 10;
+    }
+
+    .user-modal-card .form-label {
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        font-size: 0.88rem !important;
+        margin-bottom: 0.35rem !important;
+    }
+
+    .user-modal-card .form-control,
+    .user-modal-card .form-select {
+        background-color: #ffffff !important;
+        background: #ffffff !important;
+        border: 1.5px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        font-weight: 500 !important;
+    }
+
+    .user-modal-card .form-control:focus,
+    .user-modal-card .form-select:focus {
+        background-color: #ffffff !important;
+        border-color: #2563eb !important;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+        color: #0f172a !important;
+    }
+
+    .user-modal-card .form-control::placeholder {
+        color: #64748b !important;
+        opacity: 1 !important;
+    }
+
+    .user-modal-card .user-info-box {
+        background-color: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #1e293b !important;
+    }
+
+    .animate-pop {
+        animation: userModalPop 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .animate-fade-in {
+        animation: userModalFade 0.2s ease-out;
+    }
+
+    @@keyframes userModalPop {
+        from { transform: scale(0.92); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+
+    @@keyframes userModalFade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+</style>

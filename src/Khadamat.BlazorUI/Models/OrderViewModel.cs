@@ -13,6 +13,7 @@ public class OrderViewModel
     public string CustomerPhone { get; set; } = string.Empty;
     public string? DeliveryAddress { get; set; }
     public string? Notes { get; set; }
+    public string? AttachmentUrl { get; set; }
     public decimal TotalAmount { get; set; }
     public int Status { get; set; }
     public string StatusName { get; set; } = string.Empty;
@@ -61,6 +62,7 @@ public class CreateOrderRequest
     public string? CustomerPhone { get; set; }
     public string? DeliveryAddress { get; set; }
     public string? Notes { get; set; }
+    public string? AttachmentUrl { get; set; }
     public List<CreateOrderItemRequest> Items { get; set; } = new();
 }
 

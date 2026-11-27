@@ -1,10 +1,14 @@
 @using Khadamat.BlazorUI.State
 @using Khadamat.BlazorUI.Models
 @using Khadamat.BlazorUI.Services
+@using Khadamat.BlazorUI.Helpers
+@using Microsoft.AspNetCore.Components.Forms
 @inject CartState Cart
 @inject OrderApi OrderApi
+@inject ApiClient Api
 @inject IJSRuntime JS
 @inject IFeedbackService Feedback
+@inject AppState State
 @implements IDisposable
 
 @if (Cart.HasItems)
@@ -45,8 +49,8 @@
     <!-- ── Cart Modal / Drawer ──────────────────────────────────────────────── -->
     @if (_isOpen)
     {
-        <div class="modal-backdrop fade show" @onclick="() => _isOpen = false" style="z-index: 1050;"></div>
-        <div class="cart-drawer show animate-slide-up" style="z-index: 1055;">
+        <div class="modal-backdrop fade show" @onclick="() => _isOpen = false" style="z-index: 2050 !important; background: rgba(0,0,0,0.5) !important;"></div>
+        <div class="cart-drawer show animate-slide-up" style="z-index: 2060 !important;">
             <div class="cart-drawer-content d-flex flex-column h-100 bg-white">
                 <!-- Header -->
                 <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-light">
@@ -113,30 +117,107 @@
 
                     <!-- Customer Info Accordion -->
                     <div class="customer-info-box p-3 rounded-3 border bg-white mt-1">
-                        <div class="fw-bold small text-dark mb-2 d-flex align-items-center gap-1.5">
-                            <i class="fa-solid fa-user text-primary"></i>
-                            <span>بيانات التوصيل أو الاستلام (اختياري)</span>
+                        <div class="fw-bold small text-dark mb-2 d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-1.5">
+                                <i class="fa-solid fa-user-check text-primary"></i>
+                                <span>بيانات العميل والتوصيل <span class="text-danger">*</span></span>
+                            </div>
+                            <span class="x-small text-muted">مطلوبة لتأكيد الطلب</span>
                         </div>
                         <div class="row g-2">
                             <div class="col-6">
-                                <input type="text" class="form-control form-control-sm x-small"
-                                       placeholder="اسمك الكريم"
-                                       @bind="_customerName" />
+                                <input type="text" class="form-control form-control-sm x-small @(string.IsNullOrWhiteSpace(_customerName) && _showValidationErrors ? "is-invalid" : "")"
+                                       placeholder="اسمك الكريم *"
+                                       @bind="_customerName"
+                                       @bind:event="oninput" />
+                                @if (string.IsNullOrWhiteSpace(_customerName) && _showValidationErrors)
+                                {
+                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة الاسم</div>
+                                }
                             </div>
                             <div class="col-6">
-                                <input type="tel" class="form-control form-control-sm x-small"
-                                       placeholder="رقم هاتفك"
-                                       @bind="_customerPhone" />
+                                <input type="tel" class="form-control form-control-sm x-small @((string.IsNullOrWhiteSpace(_customerPhone) || _isPhoneInvalid) && _showValidationErrors ? "is-invalid" : "")"
+                                       placeholder="رقم هاتفك للتواصل *"
+                                       @bind="_customerPhone"
+                                       @bind:event="oninput" />
+                                @if (string.IsNullOrWhiteSpace(_customerPhone) && _showValidationErrors)
+                                {
+                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة الهاتف</div>
+                                }
+                                else if (_isPhoneInvalid && _showValidationErrors)
+                                {
+                                    <div class="invalid-feedback x-small d-block text-start">رقم غير صالح</div>
+                                }
                             </div>
                             <div class="col-12">
-                                <input type="text" class="form-control form-control-sm x-small"
-                                       placeholder="العنوان بالتفصيل أو المكان"
-                                       @bind="_customerAddress" />
+                                <input type="text" class="form-control form-control-sm x-small @(string.IsNullOrWhiteSpace(_customerAddress) && _showValidationErrors ? "is-invalid" : "")"
+                                       placeholder="العنوان بالتفصيل أو المكان لتوصيل الطلب *"
+                                       @bind="_customerAddress"
+                                       @bind:event="oninput" />
+                                @if (string.IsNullOrWhiteSpace(_customerAddress) && _showValidationErrors)
+                                {
+                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة عنوان التوصيل بالتفصيل</div>
+                                }
                             </div>
                             <div class="col-12">
                                 <textarea class="form-control form-control-sm x-small" rows="2"
-                                          placeholder="أي ملاحظات عامة للطلب..."
+                                          placeholder="أي ملاحظات عامة للطلب (اختياري)..."
                                           @bind="_generalNotes"></textarea>
+                            </div>
+
+                            <!-- Prescription / Attachment Upload -->
+                            <div class="col-12 mt-1">
+                                <div class="p-2 rounded-3 border bg-light d-flex flex-column gap-2">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <span class="x-small fw-bold text-dark d-flex align-items-center gap-1.5">
+                                            <i class="fa-solid fa-file-prescription text-primary"></i>
+                                            <span>إرفاق صورة أو روشتة علاج (اختياري)</span>
+                                        </span>
+                                        @if (_isUploadingImage)
+                                        {
+                                            <div class="d-flex align-items-center gap-1 text-primary xx-small">
+                                                <span class="spinner-border spinner-border-sm" style="width: 12px; height: 12px;"></span>
+                                                <span>جاري المعالجة (WebP)...</span>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    @if (string.IsNullOrEmpty(_attachmentUrl))
+                                    {
+                                        <label class="btn btn-sm btn-outline-primary rounded-pill py-1.5 px-3 d-flex align-items-center justify-content-center gap-1.5 cursor-pointer mb-0 w-100 bg-white shadow-xs">
+                                            <i class="fa-solid fa-camera text-primary"></i>
+                                            <span class="x-small fw-bold">التقط صورة بالكاميرا أو اختر روشتة / صورة</span>
+                                            <InputFile OnChange="HandleAttachmentUpload" accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.heic" class="d-none" />
+                                        </label>
+                                        <div class="xx-small text-muted text-center">
+                                            ⚡ تُضغط الصورة تلقائياً وتتحول إلى صيغة WebP فائقة الجودة وبأقل حجم ممكن
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex align-items-center justify-content-between bg-white p-2 rounded-3 border shadow-xs">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="@ImagePathResolver.Order(_attachmentUrl)" alt="Prescription" class="rounded-2 border object-fit-cover" style="width: 44px; height: 44px;" />
+                                                <div class="text-truncate" style="max-width: 200px;">
+                                                    <span class="x-small text-success fw-bold d-block">
+                                                        <i class="fa-solid fa-circle-check me-1"></i>تم رفع ومعالجة الروشتة (WebP)
+                                                    </span>
+                                                    <span class="xx-small text-muted text-truncate d-block">@_attachmentUrl</span>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-outline-danger border-0 rounded-circle p-1" @onclick="RemoveAttachment" title="حذف الصورة">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    }
+
+                                    @if (!string.IsNullOrEmpty(_uploadError))
+                                    {
+                                        <div class="xx-small text-danger mt-1">
+                                            <i class="fa-solid fa-circle-exclamation me-1"></i>@_uploadError
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -222,6 +303,7 @@
         border-radius: 20px 20px 0 0;
         overflow: hidden;
         box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
+        padding-bottom: max(15px, env(safe-area-inset-bottom));
     }
     .cart-step-btn {
         width: 26px;
@@ -238,25 +320,120 @@
 @code {
     private bool _isOpen = false;
     private bool _isSubmitting = false;
+    private bool _showValidationErrors = false;
+    private bool _isPhoneInvalid = false;
     private string _customerName = "";
     private string _customerPhone = "";
     private string _customerAddress = "";
     private string _generalNotes = "";
+    private string? _attachmentUrl;
+    private bool _isUploadingImage = false;
+    private string? _uploadError;
 
     protected override void OnInitialized()
     {
         Cart.OnChange += StateHasChanged;
+        if (string.IsNullOrWhiteSpace(_customerName) && !string.IsNullOrWhiteSpace(State?.UserName))
+        {
+            _customerName = State.UserName;
+        }
+        if (!string.IsNullOrEmpty(Cart.AttachmentUrl))
+        {
+            _attachmentUrl = Cart.AttachmentUrl;
+        }
     }
 
     private void ClearCart()
     {
         Cart.Clear();
         _isOpen = false;
+        _showValidationErrors = false;
+        _isPhoneInvalid = false;
+        _attachmentUrl = null;
+        _uploadError = null;
+    }
+
+    private async Task HandleAttachmentUpload(InputFileChangeEventArgs e)
+    {
+        _uploadError = null;
+        var file = e.File;
+        if (file == null) return;
+
+        if (file.Size > 25 * 1024 * 1024)
+        {
+            _uploadError = "حجم الصورة يتجاوز الحد المسموح (25 ميجابايت).";
+            return;
+        }
+
+        _isUploadingImage = true;
+        StateHasChanged();
+
+        try
+        {
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(25 * 1024 * 1024).CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var res = await Api.UploadImageBytesAsync(bytes, file.Name, file.ContentType, "orders");
+            if (res != null && res.Success && !string.IsNullOrEmpty(res.Filename))
+            {
+                _attachmentUrl = res.Filename;
+                Cart.SetAttachment(_attachmentUrl);
+            }
+            else
+            {
+                _uploadError = res?.Message ?? "تعذر رفع الصورة، يرجى المحاولة مرة أخرى.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _uploadError = "خطأ أثناء معالجة ورفع الصورة: " + ex.Message;
+        }
+        finally
+        {
+            _isUploadingImage = false;
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveAttachment()
+    {
+        _attachmentUrl = null;
+        _uploadError = null;
+        Cart.SetAttachment(null);
     }
 
     private async Task SendOrderByWhatsApp()
     {
         if (string.IsNullOrEmpty(Cart.ProviderWhatsApp) || !Cart.HasItems || !Cart.CurrentServiceId.HasValue) return;
+
+        // Reset validation flags
+        _showValidationErrors = false;
+        _isPhoneInvalid = false;
+
+        var cleanName = _customerName?.Trim() ?? "";
+        var cleanPhoneInput = _customerPhone?.Trim() ?? "";
+        var cleanAddress = _customerAddress?.Trim() ?? "";
+        var normalizedPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(cleanPhoneInput);
+
+        // Required fields check: Name, Phone, and Address
+        if (string.IsNullOrWhiteSpace(cleanName) || string.IsNullOrWhiteSpace(normalizedPhone) || string.IsNullOrWhiteSpace(cleanAddress))
+        {
+            _showValidationErrors = true;
+            Feedback.ShowWarning("برجاء إكمال بياناتك (الاسم، رقم الهاتف، وعنوان التوصيل) أولاً لإرسال الطلب إلى التاجر.");
+            StateHasChanged();
+            return;
+        }
+
+        // Phone format validation (must be at least 10-11 digits)
+        if (normalizedPhone.Length < 10)
+        {
+            _showValidationErrors = true;
+            _isPhoneInvalid = true;
+            Feedback.ShowWarning("برجاء إدخال رقم هاتف صالح ومكون من 11 رقماً للتواصل والتأكيد.");
+            StateHasChanged();
+            return;
+        }
 
         _isSubmitting = true;
         StateHasChanged();
@@ -267,10 +444,11 @@
             var req = new CreateOrderRequest
             {
                 ServiceId = Cart.CurrentServiceId.Value,
-                CustomerName = _customerName,
-                CustomerPhone = _customerPhone,
-                DeliveryAddress = _customerAddress,
-                Notes = _generalNotes,
+                CustomerName = cleanName,
+                CustomerPhone = normalizedPhone,
+                DeliveryAddress = cleanAddress,
+                Notes = _generalNotes?.Trim(),
+                AttachmentUrl = _attachmentUrl,
                 Items = Cart.Items.Select(i => new CreateOrderItemRequest
                 {
                     MenuItemId = i.ItemId,
@@ -289,7 +467,11 @@
             Console.WriteLine($"Order save error: {ex.Message}");
         }
 
-        var message = Cart.GenerateWhatsAppMessage(_customerName, _customerPhone, _customerAddress, _generalNotes, orderId);
+        var fullAttachmentUrl = !string.IsNullOrEmpty(_attachmentUrl)
+            ? $"https://khadamawy.eis-dev.com/images/orders/{_attachmentUrl}"
+            : null;
+
+        var message = Cart.GenerateWhatsAppMessage(cleanName, normalizedPhone, cleanAddress, _generalNotes, orderId, fullAttachmentUrl);
         var cleanPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(Cart.ProviderWhatsApp);
         if (cleanPhone.StartsWith("01"))
         {
@@ -305,6 +487,10 @@
         Cart.Clear();
         _isOpen = false;
         _isSubmitting = false;
+        _showValidationErrors = false;
+        _isPhoneInvalid = false;
+        _attachmentUrl = null;
+        _uploadError = null;
 
         if (orderId.HasValue)
         {
@@ -312,7 +498,7 @@
         }
         else
         {
-            Feedback.ShowSuccess("تم فتح محادثة واتساب وتفريغ السلة بنجاح! 🚀");
+            Feedback.ShowSuccess("تم تجهيز الطلب وإرسال تفاصيل الفاتورة عبر محادثة واتساب! 🎉");
         }
     }
 

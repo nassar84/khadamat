@@ -26,6 +26,13 @@ public class CartState
     public string? CurrentServiceName { get; private set; }
     public string? ProviderWhatsApp { get; private set; }
     public string? ProviderPhone { get; private set; }
+    public string? AttachmentUrl { get; private set; }
+
+    public void SetAttachment(string? url)
+    {
+        AttachmentUrl = url;
+        NotifyStateChanged();
+    }
 
     private readonly List<CartItemModel> _items = new();
     public IReadOnlyList<CartItemModel> Items => _items.AsReadOnly();
@@ -119,13 +126,14 @@ public class CartState
         CurrentServiceName = null;
         ProviderWhatsApp = null;
         ProviderPhone = null;
+        AttachmentUrl = null;
         NotifyStateChanged();
     }
 
     /// <summary>
     /// صياغة رسالة الطلب بصيغة احترافية جاهزة للواتساب
     /// </summary>
-    public string GenerateWhatsAppMessage(string? customerName, string? customerPhone, string? address, string? generalNotes, int? orderId = null)
+    public string GenerateWhatsAppMessage(string? customerName, string? customerPhone, string? address, string? generalNotes, int? orderId = null, string? attachmentUrl = null)
     {
         var sb = new System.Text.StringBuilder();
         var orderNumStr = orderId.HasValue ? $" [طلب رقم #{orderId.Value}]" : "";
@@ -147,6 +155,13 @@ public class CartState
                 sb.AppendLine($"   ملاحظة: _{item.Notes}_");
             }
             index++;
+        }
+
+        var effectiveAttachment = !string.IsNullOrWhiteSpace(attachmentUrl) ? attachmentUrl : AttachmentUrl;
+        if (!string.IsNullOrWhiteSpace(effectiveAttachment))
+        {
+            sb.AppendLine();
+            sb.AppendLine($"📸 *صورة مرفقة (روشتة/تفاصيل):* {effectiveAttachment}");
         }
 
         sb.AppendLine();

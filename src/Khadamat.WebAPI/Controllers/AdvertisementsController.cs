@@ -187,12 +187,24 @@ public class AdvertisementsController : ControllerBase
         return Ok(analytics);
     }
     [HttpPost("record-share")]
-    [Authorize]
+    [AllowAnonymous]
     public async Task<IActionResult> RecordShare([FromBody] RecordShareRequest req)
     {
-        var userId = User.FindFirst("sub")?.Value ?? "";
-        var success = await _referralService.RecordShareAsync(userId, req.ItemType, req.ItemId);
-        return Ok(new { success });
+        try
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                         ?? User.FindFirst("sub")?.Value
+                         ?? "";
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                await _referralService.RecordShareAsync(userId, req.ItemType, req.ItemId);
+            }
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return Ok(new { success = false, message = ex.Message });
+        }
     }
 }
 

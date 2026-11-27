@@ -17,7 +17,7 @@ public class RegisterRequest
     public string UserName
     {
         get => _userName;
-        set => _userName = PhoneNumberHelper.NormalizeDigits(value?.Trim() ?? string.Empty);
+        set => _userName = PhoneNumberHelper.ToEnglishDigits(value?.Trim() ?? string.Empty);
     }
 
     [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
@@ -63,7 +63,7 @@ public class LoginRequest
     public string UserName
     {
         get => _userName;
-        set => _userName = value?.Trim() ?? string.Empty;
+        set => _userName = PhoneNumberHelper.ToEnglishDigits(value?.Trim() ?? string.Empty);
     }
 
     [Required(ErrorMessage = "كلمة المرور مطلوبة")]

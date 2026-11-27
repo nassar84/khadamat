@@ -17,6 +17,7 @@ public record UpdateServiceCommand : IRequest<bool>
     public int? SpecializationId { get; set; }
     public string Location { get; set; } = string.Empty;
     public List<string> Images { get; set; } = new List<string>();
+    public List<string> MenuImages { get; set; } = new List<string>();
     
     // Contact Information
     public string? Phone1 { get; set; }

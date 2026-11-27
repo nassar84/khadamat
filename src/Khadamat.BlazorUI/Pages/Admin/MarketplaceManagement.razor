@@ -347,9 +347,9 @@
         <div class="d-md-none">
             @foreach (var item in displayedItems)
             {
-                <div class="glass-card p-3 mb-3 border-0 shadow-sm rounded-4 bg-white">
-                    <div class="d-flex align-items-center gap-3 mb-2">
-                        <div class="item-thumb">
+                <div class="glass-card p-3 mb-3 border-0 shadow-sm rounded-4 bg-white overflow-hidden position-relative">
+                    <div class="d-flex align-items-center gap-2.5 mb-2">
+                        <div class="item-thumb flex-shrink-0">
                             <img src="@Khadamat.BlazorUI.Helpers.ImagePathResolver.MarketplaceItem(item.Images.FirstOrDefault()?.ImageUrl)"
                                  alt="@item.Title" />
                             @if (item.ItemStatus == "Sold")
@@ -361,24 +361,24 @@
                                 <div class="thumb-overlay thumb-locked"><i class="fa-solid fa-lock"></i></div>
                             }
                         </div>
-                        <div class="flex-grow-1 min-w-0 me-2">
-                            <div class="fw-bold small text-truncate">@item.Title</div>
-                            <div class="text-muted x-small text-truncate">@item.SellerName · @item.CategoryName</div>
-                            <div class="d-flex align-items-center gap-2 mt-1">
-                                <span class="price-badge">@item.Price.ToString("N0") <span class="x-small">@item.Currency</span></span>
-                                <span class="status-pill @GetAdminStatusClass(item)">
+                        <div class="flex-grow-1 min-w-0 me-2" style="min-width: 0;">
+                            <div class="fw-bold small text-truncate" title="@item.Title" style="min-width: 0;">@item.Title</div>
+                            <div class="text-muted x-small text-truncate" style="min-width: 0;">@item.SellerName · @item.CategoryName</div>
+                            <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                                <span class="price-badge flex-shrink-0">@item.Price.ToString("N0") <span class="x-small">@item.Currency</span></span>
+                                <span class="status-pill @GetAdminStatusClass(item) flex-shrink-0">
                                     <i class="@GetAdminStatusIcon(item) me-1"></i>@GetAdminStatusLabel(item)
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-2">
-                        <div class="x-small text-muted">
+                    <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-2 gap-2 flex-wrap">
+                        <div class="x-small text-muted flex-shrink-0">
                             <i class="fa-solid fa-eye me-1"></i>@item.ViewsCount مشاهدة
                         </div>
 
-                        <div class="d-flex gap-1 flex-wrap">
+                        <div class="d-flex gap-1 flex-wrap justify-content-end">
                             @{ var itemUrlMobile = $"/marketplace/item/{item.Id}"; }
                             <button class="btn btn-xs btn-outline-primary rounded-3"
                                     @onclick="() => Navigation.NavigateTo(itemUrlMobile)"

@@ -74,6 +74,8 @@ public class UploadController : ControllerBase
         { "ads",             "ads"             },   // إعلانات
         { "marketplace",     "marketplace"     },   // متجر
         { "users",           "users"           },   // مستخدمون
+        { "menu",            "menu"            },   // منيو ومنتجات الخدمات
+        { "orders",          "orders"          },   // روشتات وصور الطلبات
         { "general",         "general"         },   // عام
         { "hero",            ""                },   // hero banners (saved directly in images/)
     };
@@ -100,6 +102,7 @@ public class UploadController : ControllerBase
     /// }
     /// </summary>
     [HttpPost]
+    [AllowAnonymous]
     public async Task<IActionResult> UploadImage(IFormFile file, [FromQuery] string type = "services")
     {
         if (file == null || file.Length == 0)
@@ -148,8 +151,10 @@ public class UploadController : ControllerBase
                 "users" => (400, 400, 80, 80 * 1024L),                                // صور المستخدمين (15-35 KB)
                 "maincategories" or "categories" or "subcategories" => (512, 512, 85, 100 * 1024L), // أيقونات الفئات (25-50 KB)
                 "hero" => (1920, 1080, 82, 350 * 1024L),                               // بنرات الصفحة الرئيسية
-                "services" => (1080, 1080, 78, 150 * 1024L),                            // صور الخدمات (بحد أقصى صارم 150 KB)
-                _ => (1200, 1200, 80, 250 * 1024L)                                      // المتجر والإعلانات
+                "services" => (1080, 1080, 75, 120 * 1024L),                            // صور الخدمات (بحد أقصى مثالي 120 KB وبجودة فائقة)
+                "menu" => (600, 600, 68, 45 * 1024L),                                   // منتجات ومنيو الخدمات (أصغر حجم ممكن بصيغة WebP فائقة السرعة)
+                "orders" => (1600, 1600, 82, 180 * 1024L),                              // روشتات ومرفقات الطلبات (دقة عالية ووضوح تام لنصوص الروشتات والوصفات الطبية مع حجم WebP خفيف جداً)
+                _ => (1200, 1200, 78, 200 * 1024L)                                      // المتجر والإعلانات
             };
 
             var webpName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}.webp";
@@ -158,7 +163,15 @@ public class UploadController : ControllerBase
             using var inputStream = file.OpenReadStream();
             using var img = await Image.LoadAsync<Rgba32>(inputStream);
 
-            // Resize if dimensions exceed threshold
+            // 1. تدوير الصورة تلقائياً حسب توجيه الكاميرا (EXIF Orientation) لصور الهواتف
+            img.Mutate(x => x.AutoOrient());
+
+            // 2. إزالة كافة بيانات EXIF / IPTC / XMP غير الضرورية لتقليص حجم الملف إلى الحد الأدنى الصافي بدون مساس بجودة البكسلات
+            img.Metadata.ExifProfile = null;
+            img.Metadata.IptcProfile = null;
+            img.Metadata.XmpProfile = null;
+
+            // 3. ضبط الأبعاد القصوى مع الحفاظ على النسبة والتناسب وبأعلى خوارزمية تنعيم Lanczos3 (عدم تكبير الصور الأصغر)
             if (img.Width > maxWidth || img.Height > maxHeight)
             {
                 img.Mutate(x => x.Resize(new ResizeOptions
@@ -169,6 +182,7 @@ public class UploadController : ControllerBase
                 }));
             }
 
+            // 4. ترميز الصورة بصيغة WebP بأعلى دقة ضغط وخوارزمية (Method = BestQuality) وجودة ممتازة
             var webpEncoder = new WebpEncoder
             {
                 FileFormat = WebpFileFormatType.Lossy,
@@ -182,15 +196,14 @@ public class UploadController : ControllerBase
                 await img.SaveAsync(outStream, webpEncoder);
             }
 
-            // ضمان ألا يتعدى حجم الصورة النهائي الحد المسموح (150KB للخدمات)
+            // 5. فحص تكيفي للحجم للتأكد من عدم تجاوز الحد الأقصى المطلوب حتى مع الصور ذات التفاصيل المعقدة
             var fileInfo = new FileInfo(webpPath);
             if (fileInfo.Exists && fileInfo.Length > maxOutputBytes)
             {
-                // إعادة ضغط بجودة أقل لضمان عدم تجاوز الحد المطلوب
                 var compressedEncoder = new WebpEncoder
                 {
                     FileFormat = WebpFileFormatType.Lossy,
-                    Quality = 60,
+                    Quality = Math.Max(55, targetQuality - 12),
                     TransparentColorMode = WebpTransparentColorMode.Preserve,
                     Method = WebpEncodingMethod.BestQuality
                 };
@@ -318,6 +331,11 @@ public class UploadController : ControllerBase
 
             using var inputStream = file.OpenReadStream();
             using var img = await Image.LoadAsync<Rgba32>(inputStream);
+
+            img.Mutate(x => x.AutoOrient());
+            img.Metadata.ExifProfile = null;
+            img.Metadata.IptcProfile = null;
+            img.Metadata.XmpProfile = null;
 
             // Resize if dimensions exceed 1920x1080
             if (img.Width > 1920 || img.Height > 1080)

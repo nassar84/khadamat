@@ -1,4 +1,5 @@
 @page "/profile"
+@page "/change-password"
 @page "/user/dashboard"
 @page "/user/settings"
 @using Khadamat.Application.DTOs
@@ -30,7 +31,7 @@
                 <div class="hero-cover"></div>
                 <div class="hero-content p-4 d-flex align-items-end">
                     <div class="avatar-large-wrapper">
-                        <img src="@Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.User(string.IsNullOrEmpty(model.ProfileImageUrl) ? AppState.UserImageUrl : model.ProfileImageUrl))" class="avatar-large" />
+                        <img src="@Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.User(string.IsNullOrEmpty(model.ProfileImageUrl) ? AppState.UserImageUrl : model.ProfileImageUrl))" class="avatar-large" onerror="this.onerror=null;this.src='/images/defaults/default-user.png';" />
                         <div class="avatar-edit-badge">
                             <InputFile id="profilePicInput" OnChange="HandleFileSelected" style="display:none" accept="image/*" />
                             <label for="profilePicInput" class="cursor-pointer mb-0">
@@ -41,7 +42,7 @@
                     <div class="ms-4 pb-2 text-white hero-text-area">
                         <h2 class="fw-bold mb-1">@profile.FullName</h2>
                         <div class="d-flex align-items-center gap-3">
-                            <span class="opacity-75">@@@profile.UserName</span>
+                            <span class="opacity-75" dir="ltr">@@@profile.UserName</span>
                             @if (profile.IsVerified)
                             {
                                 <span class="badge bg-success rounded-pill"><i class="fa-solid fa-check-circle me-1"></i> موثق</span>
@@ -268,15 +269,15 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="input-group">
-                                        <span class="input-group-text bg-white border-end-0"><i class="fa-brands fa-whatsapp text-success"></i></span>
-                                        <InputText @bind-Value="model.TwitterUrl" class="form-control premium-input border-start-0" placeholder="اسم المستخدم (Y/Twitter)" />
+                                        <span class="input-group-text bg-white border-end-0"><i class="fa-brands fa-x-twitter text-dark"></i></span>
+                                        <InputText @bind-Value="model.TwitterUrl" class="form-control premium-input border-start-0" placeholder="اسم المستخدم (منصة X / تويتر)" />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Action Bar -->
-                        <div class="d-flex justify-content-end mb-5 animate-up">
+                        <div class="d-flex justify-content-end mb-4 animate-up">
                             <button type="submit" class="btn btn-primary-premium px-5 py-3 rounded-pill shadow-lg" disabled="@isSaving">
                                 @if (isSaving)
                                 {
@@ -290,6 +291,56 @@
                             </button>
                         </div>
                     </EditForm>
+
+                    <!-- Change Password Card -->
+                    <div class="glass-card p-4 mb-4 shadow-sm animate-up" style="animation-delay: 0.35s;">
+                        <h5 class="fw-bold mb-3 border-bottom pb-2 text-primary">
+                            <i class="fa-solid fa-key me-2"></i>تغيير كلمة المرور
+                        </h5>
+
+                        @if (!string.IsNullOrEmpty(passwordFeedbackMessage))
+                        {
+                            <div class="alert @(isPasswordSuccess ? "alert-success" : "alert-danger") alert-dismissible fade show mb-3 animate-pop" role="alert">
+                                <i class="fa-solid @(isPasswordSuccess ? "fa-circle-check" : "fa-circle-exclamation") me-2"></i>
+                                @passwordFeedbackMessage
+                                <button type="button" class="btn-close" @onclick='() => passwordFeedbackMessage = ""'></button>
+                            </div>
+                        }
+
+                        <EditForm Model="@changePasswordModel" OnValidSubmit="HandleChangePassword">
+                            <DataAnnotationsValidator />
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">كلمة المرور الحالية</label>
+                                    <InputText @bind-Value="changePasswordModel.OldPassword" type="password" class="form-control premium-input" placeholder="••••••••" autocomplete="current-password" />
+                                    <ValidationMessage For="@(() => changePasswordModel.OldPassword)" class="text-danger small" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">كلمة المرور الجديدة</label>
+                                    <InputText @bind-Value="changePasswordModel.NewPassword" type="password" class="form-control premium-input" placeholder="••••••••" autocomplete="new-password" />
+                                    <ValidationMessage For="@(() => changePasswordModel.NewPassword)" class="text-danger small" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">تأكيد كلمة المرور الجديدة</label>
+                                    <InputText @bind-Value="changePasswordModel.ConfirmNewPassword" type="password" class="form-control premium-input" placeholder="••••••••" autocomplete="new-password" />
+                                    <ValidationMessage For="@(() => changePasswordModel.ConfirmNewPassword)" class="text-danger small" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end mt-3">
+                                <button type="submit" class="btn btn-outline-primary rounded-pill px-4" disabled="@isChangingPassword">
+                                    @if (isChangingPassword)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2"></span>
+                                        <span>جاري التحديث...</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-lock me-2"></i><span>تحديث كلمة المرور</span>
+                                    }
+                                </button>
+                            </div>
+                        </EditForm>
+                    </div>
 
                     <!-- User Services Area (View Only) -->
                     <div class="glass-card p-4 mb-4 shadow-sm animate-up">
@@ -396,6 +447,8 @@
         border: 4px solid white;
         object-fit: cover;
         box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        flex-shrink: 0;
+        aspect-ratio: 1/1;
     }
     
     .avatar-edit-badge {
@@ -453,6 +506,14 @@
         from { transform: scale(0.9); opacity: 0; }
         to { transform: scale(1); opacity: 1; }
     }
+
+    @@media (max-width: 576px) {
+        .profile-hero { height: auto; min-height: 220px; }
+        .hero-content { flex-direction: column; align-items: center !important; text-align: center; padding: 1.5rem 1rem !important; }
+        .avatar-large { width: 96px; height: 96px; border-radius: 24px; }
+        .hero-text-area { padding-right: 0 !important; margin-left: 0 !important; margin-top: 0.75rem; color: #ffffff !important; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+        .hero-text-area h2 { font-size: 1.35rem; }
+    }
 </style>
 
 @code {
@@ -468,6 +529,11 @@
     private bool isSaving = false;
     private string feedbackMessage = "";
     private bool isSuccess = true;
+
+    private ChangeMyPasswordRequest changePasswordModel = new();
+    private bool isChangingPassword = false;
+    private string passwordFeedbackMessage = "";
+    private bool isPasswordSuccess = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -619,6 +685,37 @@
         finally
         {
             isSaving = false;
+        }
+    }
+
+    private async Task HandleChangePassword()
+    {
+        isChangingPassword = true;
+        passwordFeedbackMessage = "";
+        try
+        {
+            var res = await AuthService.ChangePassword(changePasswordModel);
+            if (res.Success)
+            {
+                isPasswordSuccess = true;
+                passwordFeedbackMessage = "تم تغيير كلمة المرور بنجاح.";
+                changePasswordModel = new();
+            }
+            else
+            {
+                isPasswordSuccess = false;
+                passwordFeedbackMessage = res.Message ?? "فشل تغيير كلمة المرور، يرجى التأكد من كلمة المرور الحالية.";
+            }
+        }
+        catch (Exception ex)
+        {
+            isPasswordSuccess = false;
+            passwordFeedbackMessage = "حدث خطأ أثناء تغيير كلمة المرور.";
+            Console.WriteLine(ex.Message);
+        }
+        finally
+        {
+            isChangingPassword = false;
         }
     }
 

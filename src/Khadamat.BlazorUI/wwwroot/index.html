@@ -13,14 +13,18 @@
     <!-- Social Media Meta Tags (Open Graph) -->
     <meta property="og:title" content="خدماوي - Khadamawy | منصة الخدمات المتكاملة" />
     <meta property="og:description" content="اكتشف وطلب أفضل الخدمات في مكان واحد. خدماوي يوفر لك فنيين محترفين وخدمات متنوعة بسهولة وأمان." />
-    <meta property="og:image" content="/logo.png" />
+    <meta property="og:image" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
+    <meta property="og:image:secure_url" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
     <meta property="og:url" content="https://khadamawy.eis-dev.com" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="خدماوي - Khadamawy" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="خدماوي - Khadamawy | منصة الخدمات المتكاملة" />
     <meta name="twitter:description" content="اكتشف وطلب أفضل الخدمات في مكان واحد." />
-    <meta name="twitter:image" content="/logo.png" />
+    <meta name="twitter:image" content="https://khadamawy.eis-dev.com/logo.png?v=2" />
     <meta name="theme-color" content="#2563eb" />
     <meta name="apple-mobile-web-app-title" content="خدماوي" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -118,6 +122,10 @@
             clone.style.zIndex = '-1';
             clone.style.display = 'block';
             clone.style.opacity = '1';
+            clone.setAttribute('dir', 'rtl');
+            clone.dir = 'rtl';
+            clone.style.direction = 'rtl';
+            clone.style.textAlign = 'right';
             document.body.appendChild(clone);
 
             // Regenerate QR in clone
@@ -188,6 +196,10 @@
                     img.removeAttribute('onerror');
                 }));
                 console.log('[ShareCard] All images converted to data URLs');
+            }
+
+            if (document.fonts && document.fonts.ready) {
+                await document.fonts.ready;
             }
 
             try {
@@ -1345,6 +1357,36 @@
                 window._nominateDotNetRef.invokeMethodAsync('OnNativeContactPicked', e.detail.name || '', e.detail.phone || '');
             }
         });
+
+        // External Link & Web Share Helpers
+        window.openExternalUrl = function (url) {
+            if (!url) return;
+            try {
+                var win = window.open(url, '_blank', 'noopener,noreferrer');
+                if (!win || win.closed || typeof win.closed === 'undefined') {
+                    window.location.assign(url);
+                }
+            } catch (e) {
+                window.location.assign(url);
+            }
+        };
+
+        window.nativeShare = async function (title, text, url, imageUrl) {
+            if (navigator.share) {
+                try {
+                    var data = {};
+                    if (title) data.title = title;
+                    if (text) data.text = text;
+                    if (url) data.url = url;
+                    await navigator.share(data);
+                    return { success: true };
+                } catch (err) {
+                    if (err.name === 'AbortError') return { success: true, cancelled: true };
+                    return { success: false, error: err.message };
+                }
+            }
+            return { success: false, notSupported: true };
+        };
     </script>
 </body>
 

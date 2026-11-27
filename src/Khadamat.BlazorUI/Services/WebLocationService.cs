@@ -30,6 +30,6 @@ public class WebLocationService : ILocationService
             ? $"https://www.google.com/maps/dir/?api=1&destination={destinationLat},{destinationLong}"
             : $"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(destinationAddress)}";
         
-        await _js.InvokeVoidAsync("location.assign", url);
+        await _js.InvokeVoidAsync("openExternalUrl", url);
     }
 }

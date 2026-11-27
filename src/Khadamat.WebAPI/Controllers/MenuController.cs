@@ -5,6 +5,10 @@ using System.Security.Claims;
 using Khadamat.Infrastructure.Persistence;
 using Khadamat.Domain.Entities;
 using Khadamat.Application.Interfaces;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Formats.Webp;
 
 namespace Khadamat.WebAPI.Controllers;
 
@@ -34,7 +38,17 @@ public class MenuController : ControllerBase
                     .ThenInclude(i => i.Offer)
             .FirstOrDefaultAsync();
 
-        if (menu == null) return NotFound(new { message = "لا توجد قائمة لهذه الخدمة بعد." });
+        if (menu == null)
+        {
+            return Ok(new
+            {
+                Id = 0,
+                ServiceId = serviceId,
+                Description = (string?)null,
+                IsActive = false,
+                Categories = Array.Empty<object>()
+            });
+        }
 
         var result = MapMenuToDto(menu);
         return Ok(result);
@@ -240,17 +254,123 @@ public class MenuController : ControllerBase
         if (file == null || file.Length == 0) return BadRequest("لم يتم رفع صورة.");
 
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var folderPath = _imageStorage.GetFolderPath("menu");
-        var fileName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}{ext}";
-        var fullPath = Path.Combine(folderPath, fileName);
-        await using (var fileStream = new FileStream(fullPath, FileMode.Create))
+        var allowedExts = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif", ".jfif", ".bmp", ".heic", ".heif", ".avif" };
+        if (!allowedExts.Contains(ext))
+            return BadRequest("نوع الملف غير مدعوم. الصيغ المدعومة: JPG, PNG, WEBP, GIF, JFIF, BMP");
+
+        try
         {
-            await file.CopyToAsync(fileStream);
+            var folderPath = _imageStorage.GetFolderPath("menu");
+            var fileName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}.webp";
+            var fullPath = Path.Combine(folderPath, fileName);
+
+            using var inputStream = file.OpenReadStream();
+            using var img = await Image.LoadAsync<Rgba32>(inputStream);
+
+            // 1. تدوير الصورة تلقائياً وإزالة كافة بيانات EXIF / IPTC / XMP غير المرئية لتقليص الحجم للحد الأدنى
+            img.Mutate(x => x.AutoOrient());
+            img.Metadata.ExifProfile = null;
+            img.Metadata.IptcProfile = null;
+            img.Metadata.XmpProfile = null;
+
+            // 2. ضبط الأبعاد القصوى (600x600 مثالية وممتازة لكافة شاشات الموبايل والريتينا)
+            const int maxWidth = 600;
+            const int maxHeight = 600;
+            if (img.Width > maxWidth || img.Height > maxHeight)
+            {
+                img.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(maxWidth, maxHeight),
+                    Mode = ResizeMode.Max,
+                    Sampler = KnownResamplers.Lanczos3
+                }));
+            }
+
+            // 3. ضغط بصيغة WebP بأعلى خوارزمية جودة ضغط (BestQuality) وجودة ممتازة وحجم صغير جداً
+            var webpEncoder = new WebpEncoder
+            {
+                FileFormat = WebpFileFormatType.Lossy,
+                Quality = 68,
+                TransparentColorMode = WebpTransparentColorMode.Preserve,
+                Method = WebpEncodingMethod.BestQuality
+            };
+
+            await using (var fileStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await img.SaveAsync(fileStream, webpEncoder);
+            }
+
+            // 4. فحص تكيفي للحجم: إذا تجاوزت الصورة 45KB بسبب تفاصيل دقيقة، نقوم بضغط إضافي ذكي للحفاظ على أصغر حجم ممكن
+            var fileInfo = new FileInfo(fullPath);
+            if (fileInfo.Exists && fileInfo.Length > 45 * 1024)
+            {
+                var aggressiveEncoder = new WebpEncoder
+                {
+                    FileFormat = WebpFileFormatType.Lossy,
+                    Quality = 52,
+                    TransparentColorMode = WebpTransparentColorMode.Preserve,
+                    Method = WebpEncodingMethod.BestQuality
+                };
+
+                await using (var outStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+                {
+                    await img.SaveAsync(outStream, aggressiveEncoder);
+                }
+            }
+
+            // 5. حذف الصورة القديمة للمنتج من القرص إن وجدت لتوفير المساحة وتجنب تراكم الملفات
+            if (!string.IsNullOrEmpty(item.ImageUrl) && item.ImageUrl.StartsWith("/images/menu/"))
+            {
+                try
+                {
+                    var oldFileName = Path.GetFileName(item.ImageUrl);
+                    var oldPath = Path.Combine(folderPath, oldFileName);
+                    if (System.IO.File.Exists(oldPath))
+                    {
+                        System.IO.File.Delete(oldPath);
+                    }
+                }
+                catch { }
+            }
+
+            var url = $"/images/menu/{fileName}";
+            item.SetImage(url);
+            await _context.SaveChangesAsync();
+            return Ok(new { imageUrl = url });
         }
-        var url = $"/images/menu/{fileName}";
-        item.SetImage(url);
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "حدث خطأ أثناء معالجة وحفظ الصورة: " + ex.Message });
+        }
+    }
+
+    [HttpDelete("categories/{categoryId}/items/{itemId}/image")]
+    [Authorize]
+    public async Task<IActionResult> RemoveItemImage(int serviceId, int categoryId, int itemId)
+    {
+        if (!await IsOwnerOrAdmin(serviceId)) return Forbid();
+
+        var item = await GetItemForService(serviceId, itemId);
+        if (item == null) return NotFound();
+
+        if (!string.IsNullOrEmpty(item.ImageUrl) && item.ImageUrl.StartsWith("/images/menu/"))
+        {
+            try
+            {
+                var folderPath = _imageStorage.GetFolderPath("menu");
+                var oldFileName = Path.GetFileName(item.ImageUrl);
+                var oldPath = Path.Combine(folderPath, oldFileName);
+                if (System.IO.File.Exists(oldPath))
+                {
+                    System.IO.File.Delete(oldPath);
+                }
+            }
+            catch { }
+        }
+
+        item.SetImage(null);
         await _context.SaveChangesAsync();
-        return Ok(new { imageUrl = url });
+        return Ok(new { success = true });
     }
 
     // ─────────────────────────────────────────────────────────────────────

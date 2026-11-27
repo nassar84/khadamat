@@ -86,13 +86,18 @@ if (-not $publishSuccess) {
 }
 
 # Ensure real Windows x64 runtime assemblies are in root (preventing PlatformNotSupportedException on IIS)
-if (Test-Path "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll") {
-    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll" "$publishDir\Microsoft.Data.SqlClient.dll"
-    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\System.Drawing.Common.dll" "$publishDir\System.Drawing.Common.dll" -ErrorAction SilentlyContinue
-    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\System.Windows.Extensions.dll" "$publishDir\System.Windows.Extensions.dll" -ErrorAction SilentlyContinue
-    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\Microsoft.Win32.SystemEvents.dll" "$publishDir\Microsoft.Win32.SystemEvents.dll" -ErrorAction SilentlyContinue
+foreach ($tfm in @("net8.0", "net6.0")) {
+    if (Test-Path "$publishDir\runtimes\win\lib\$tfm\Microsoft.Data.SqlClient.dll") {
+        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\Microsoft.Data.SqlClient.dll" "$publishDir\Microsoft.Data.SqlClient.dll"
+        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\System.Drawing.Common.dll" "$publishDir\System.Drawing.Common.dll" -ErrorAction SilentlyContinue
+        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\System.Windows.Extensions.dll" "$publishDir\System.Windows.Extensions.dll" -ErrorAction SilentlyContinue
+        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\Microsoft.Win32.SystemEvents.dll" "$publishDir\Microsoft.Win32.SystemEvents.dll" -ErrorAction SilentlyContinue
+        Write-Host "  [Runtime Fix Applied] Windows x64 ($tfm) assemblies copied to root." -ForegroundColor Green
+        break
+    }
+}
+if (Test-Path "$publishDir\runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll") {
     Copy-Item -Force "$publishDir\runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll" "$publishDir\Microsoft.Data.SqlClient.SNI.dll" -ErrorAction SilentlyContinue
-    Write-Host "  [Runtime Fix Applied] Windows x64 SqlClient and native assemblies copied to root." -ForegroundColor Green
 }
 
 # Exclude heavy uploaded image directories from publish output

@@ -401,14 +401,22 @@
                 <div class="p-3 mb-4 rounded-3 bg-light border">
                     <div class="fw-bold small mb-2 text-dark"><i class="fa-solid fa-id-card text-primary me-1"></i> بياناتك كمقدم الترشيح (اختياري)</div>
                     <div class="row g-2">
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <input type="text" @bind="nominatedByName" class="form-control form-control-sm rounded-pill px-3" placeholder="اسمك الكريم">
                         </div>
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <input type="tel" @bind="nominatedByPhone" class="form-control form-control-sm rounded-pill px-3" placeholder="رقم هاتفك" style="direction:ltr;">
                         </div>
                     </div>
                 </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger py-2 small rounded-3 mb-3 d-flex align-items-center gap-2 animate-fade-in">
+                        <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+                        <span class="fw-bold">@errorMessage</span>
+                    </div>
+                }
 
                 <!-- زر الإرسال -->
                 <div class="d-grid">
@@ -770,30 +778,35 @@
         if (string.IsNullOrWhiteSpace(providerName))
         {
             errorMessage = "يرجى كتابة اسم صاحب الخدمة / الفني";
+            Feedback.ShowError(errorMessage);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Trim().Length < 8)
         {
             errorMessage = "يرجى كتابة رقم هاتف صحيح";
+            Feedback.ShowError(errorMessage);
             return;
         }
 
         if (!selectedMainCategoryId.HasValue)
         {
             errorMessage = "يرجى اختيار الفئة الرئيسية للخدمة";
+            Feedback.ShowError(errorMessage);
             return;
         }
 
         if (categories.Any() && !selectedCategoryId.HasValue)
         {
             errorMessage = "يرجى اختيار الفئة الفرعية للخدمة";
+            Feedback.ShowError(errorMessage);
             return;
         }
 
         if (!selectedGovernorateId.HasValue || !selectedCityId.HasValue)
         {
             errorMessage = "يرجى اختيار المحافظة والمدينة";
+            Feedback.ShowError(errorMessage);
             return;
         }
 

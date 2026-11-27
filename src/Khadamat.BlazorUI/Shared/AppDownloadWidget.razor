@@ -4,7 +4,7 @@
 @inject Khadamat.Shared.Interfaces.IShareService ShareService
 @implements IDisposable
 
-@if (State.IsMobileApp || State.IsNativeApp) { return; }
+@if (State.IsMobileApp || State.IsNativeApp || ShouldHideWidget()) { return; }
 
 <div class="app-download-widget-v2 @(isExpanded ? "expanded" : "") @(isVisible ? "visible" : "")">
     <!-- Glow Background Layer -->
@@ -38,7 +38,7 @@
             <div class="portal-header text-center mb-4">
                 <div class="app-logo-animated mb-2">
                     <div class="logo-orb">
-                        <img src="@State.LogoUrl" style="height: 35px; width: auto; object-fit: contain;" onerror="this.onerror=null;this.src='/logo.png';" />
+                        <img src="images/logo_white.png" style="height: 35px; width: auto; object-fit: contain;" onerror="this.onerror=null;this.src='/images/logo.png';" alt="@State.AppName" />
                     </div>
                 </div>
                 <h4 class="fw-bold premium-text-glow mb-1">@State.AppName موبايل</h4>
@@ -57,6 +57,17 @@
                     <div class="download-badge ms-auto">FREE</div>
                 </a>
 
+                <a href="/downloads/khadamat.apk" download="khadamat.apk" class="store-link apk-download-glow d-flex align-items-center p-2 rounded-4 text-decoration-none">
+                    <div class="store-icon bg-white text-success rounded-circle d-flex align-items-center justify-content-center me-3" style="width:32px;height:32px;min-width:32px;">
+                        <i class="fa-solid fa-download fs-6 text-success"></i>
+                    </div>
+                    <div class="store-info text-white text-start">
+                        <span class="d-block xx-small opacity-75">DIRECT DOWNLOAD</span>
+                        <span class="fw-bold fs-6">تحميل APK مباشرة</span>
+                    </div>
+                    <div class="download-badge ms-auto bg-success text-white">APK</div>
+                </a>
+
                 <button @onclick="ShareAppInvitation" class="store-link share-app-glow d-flex align-items-center p-2 rounded-4 text-decoration-none bg-transparent border-0 w-100 text-start">
                     <div class="store-icon bg-white text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width:32px;height:32px;min-width:32px;">
                         <i class="fa-solid fa-share-nodes fs-6"></i>
@@ -70,13 +81,15 @@
             </div>
 
             <div class="qr-scan-section mt-4 pt-4 border-top border-white border-opacity-10 text-center">
-                <div class="qr-frame mx-auto mb-3" id="app-download-qr">
+                <div class="qr-frame mx-auto mb-2 position-relative" id="app-download-qr">
                     <div class="qr-corner top-left"></div>
                     <div class="qr-corner top-right"></div>
                     <div class="qr-corner bottom-left"></div>
                     <div class="qr-corner bottom-right"></div>
                     <div class="qr-scanner-line"></div>
+                    <img src="images/khadamawy_qr_store.png" alt="رمز QR لتحميل التطبيق" class="rounded-3 shadow-sm" style="width: 100%; height: 100%; object-fit: contain; background: #ffffff; padding: 6px; z-index: 1; position: relative;" />
                 </div>
+                <span class="text-white opacity-75 small d-block">امسح الرمز بكاميرا هاتفك للتحميل المباشر</span>
             </div>
             <div class="share-options mt-4">
                 <p class="text-white opacity-75 small mb-3">شارك التطبيق مع أصدقائك:</p>
@@ -105,11 +118,15 @@
         position: fixed;
         bottom: 25px; /* Lowered from 30px */
         right: 25px;
-        z-index: 10000;
+        z-index: 1030;
         pointer-events: none;
         opacity: 0;
         transform: translateY(20px);
         transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .app-download-widget-v2.expanded {
+        z-index: 1060;
     }
 
     @@media (max-width: 991px) {
@@ -329,8 +346,8 @@
 
     /* QR Frame */
     .qr-frame {
-        width: 90px; /* Reduced further from 110px */
-        height: 90px;
+        width: 120px;
+        height: 120px;
         position: relative;
         display: flex;
         align-items: center;
@@ -389,15 +406,26 @@
         50% { transform: scale(1.1); filter: brightness(1.2); }
     }
 
+    .apk-download-glow {
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        transition: all 0.3s;
+    }
+    .apk-download-glow:hover {
+        background: rgba(16, 185, 129, 0.3);
+        transform: translateY(-2px);
+    }
+
     .premium-text-glow {
+        color: #ffffff !important;
         text-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
     }
 
     .xx-small { font-size: 0.65rem; }
 
-    @@media (max-width: 768px) {
+    @@media (max-width: 991px) {
         .app-download-widget-v2 {
-            bottom: 78px; /* Above BottomNav */
+            bottom: 85px; /* Above BottomNav */
             right: 14px;
         }
         .widget-fab {
@@ -480,6 +508,30 @@
     private bool isExpanded = false;
     private bool isVisible = false;
     private bool _disposed = false;
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private bool ShouldHideWidget()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
+        return relative.StartsWith("services/") 
+            || relative.StartsWith("service/") 
+            || relative.StartsWith("mobile/service")
+            || relative.StartsWith("provider/")
+            || relative.StartsWith("my-orders")
+            || relative.StartsWith("user/")
+            || relative.StartsWith("marketplace");
+    }
+
+    private bool IsServiceDetailsPage() => ShouldHideWidget();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -581,5 +633,6 @@
     public void Dispose()
     {
         _disposed = true;
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

@@ -175,8 +175,22 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
             {
                 if (!string.IsNullOrWhiteSpace(imgUrl))
                 {
-                    await _imageRepository.AddAsync(new ServiceImage(service.Id, imgUrl, order, order == 0));
+                    await _imageRepository.AddAsync(new ServiceImage(service.Id, imgUrl, order, order == 0, isMenu: false));
                     order++;
+                }
+            }
+        }
+
+        // Save menu images
+        if (request.MenuImages != null && request.MenuImages.Any())
+        {
+            int menuOrder = 0;
+            foreach (var imgUrl in request.MenuImages.Distinct())
+            {
+                if (!string.IsNullOrWhiteSpace(imgUrl))
+                {
+                    await _imageRepository.AddAsync(new ServiceImage(service.Id, imgUrl, menuOrder, isMain: false, isMenu: true));
+                    menuOrder++;
                 }
             }
         }

@@ -19,5 +19,8 @@ public class CreateServiceValidator : AbstractValidator<CreateServiceCommand>
 
         RuleFor(x => x.Images)
             .Must(x => x == null || x.Count <= 10).WithMessage("لا يمكن إضافة أكثر من 10 صور.");
+
+        RuleFor(x => x.MenuImages)
+            .Must(x => x == null || x.Count <= 15).WithMessage("لا يمكن إضافة أكثر من 15 صورة للمنيو.");
     }
 }
