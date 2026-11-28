@@ -191,7 +191,7 @@
                             <label class="form-label small fw-bold">اسم مقدم الخدمة أو النشاط <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0 rounded-start-pill"><i class="fa-solid fa-user text-muted"></i></span>
-                                <input type="text" @bind="providerName" class="form-control border-start-0 border-end-0 px-3" placeholder="مثال: د/ محمد، أ / أحمد، ورشة الأمل...">
+                                <input type="text" @bind="providerName" @bind:event="oninput" class="form-control border-start-0 border-end-0 px-3 @(showProviderNameError ? "is-invalid border-danger" : "")" placeholder="مثال: د/ محمد، أ / أحمد، ورشة الأمل...">
                                 <button type="button" class="btn btn-light border border-start-0 rounded-end-pill px-3 text-primary d-inline-flex align-items-center justify-content-center shadow-2xs"
                                         style="font-size: 0.95rem; background: #eff6ff; border-color: #bfdbfe !important;"
                                         @onclick="PickContact" disabled="@isPickingContact" title="اختيار من جهات الاتصال المسجلة على هاتفك">
@@ -205,14 +205,22 @@
                                     }
                                 </button>
                             </div>
+                            @if (showProviderNameError)
+                            {
+                                <div class="text-danger small mt-1 fw-bold"><i class="fa-solid fa-circle-exclamation me-1"></i>يرجى كتابة اسم صاحب الخدمة</div>
+                            }
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">رقم هاتف صاحب الخدمة <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-bold">رقم هاتف صاحب الخدمة المرشح <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0 rounded-start-pill"><i class="fa-solid fa-phone text-muted"></i></span>
-                                <input type="tel" @bind="phoneNumber" class="form-control border-start-0 rounded-end-pill px-3" placeholder="01xxxxxxxxx" style="direction:ltr;">
+                                <input type="tel" @bind="phoneNumber" @bind:event="oninput" class="form-control border-start-0 rounded-end-pill px-3 @(showProviderPhoneError ? "is-invalid border-danger" : "")" placeholder="01xxxxxxxxx" style="direction:ltr;">
                             </div>
+                            @if (showProviderPhoneError)
+                            {
+                                <div class="text-danger small mt-1 fw-bold"><i class="fa-solid fa-circle-exclamation me-1"></i>يرجى كتابة رقم هاتف صاحب الخدمة المُرشّح (8 أرقام على الأقل)</div>
+                            }
                         </div>
 
                         <!-- نوع وتصنيف الخدمة (هرمي) -->
@@ -385,13 +393,17 @@
 
                         <!-- بيانات مقدم الترشيح -->
                         <div class="p-2 mb-3 rounded-3 bg-light border">
-                            <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-id-badge text-primary me-1"></i> بياناتك كمقدم الترشيح</label>
+                            <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-id-badge text-primary me-1"></i> بياناتك كمقدم الترشيح (اختياري)</label>
                             <div class="row g-2">
                                 <div class="col-12 col-sm-6">
-                                    <input type="text" @bind="nominatedByName" class="form-control form-control-sm rounded-pill px-3" placeholder="اسمك">
+                                    <input type="text" @bind="nominatedByName" @bind:event="oninput" class="form-control form-control-sm rounded-pill px-3" placeholder="اسمك">
                                 </div>
                                 <div class="col-12 col-sm-6">
-                                    <input type="tel" @bind="nominatedByPhone" class="form-control form-control-sm rounded-pill px-3" placeholder="رقم هاتفك" style="direction:ltr;">
+                                    <input type="tel" @bind="nominatedByPhone" @bind:event="oninput" class="form-control form-control-sm rounded-pill px-3 @(showNominatorPhoneError ? "is-invalid border-danger" : "")" placeholder="رقم هاتفك" style="direction:ltr;">
+                                    @if (showNominatorPhoneError)
+                                    {
+                                        <div class="text-danger small mt-1 fw-bold"><i class="fa-solid fa-circle-exclamation me-1"></i>رقم هاتفك غير صحيح (8 أرقام على الأقل)</div>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -435,6 +447,10 @@
     private string notes = "";
     private string nominatedByName = "";
     private string nominatedByPhone = "";
+
+    private bool showProviderNameError = false;
+    private bool showProviderPhoneError = false;
+    private bool showNominatorPhoneError = false;
 
     // Categories Hierarchy
     private List<MainCategoryDto> mainCategories = new();
@@ -753,6 +769,9 @@
         selectedSubCategoryId = null;
         isSuccessSubmitted = false;
         errorMessage = "";
+        showProviderNameError = false;
+        showProviderPhoneError = false;
+        showNominatorPhoneError = false;
         whatsAppAdminUrl = "";
         whatsAppInviteProviderUrl = "";
         inviteMessageText = "";
@@ -781,17 +800,37 @@
     private async Task SubmitNomination()
     {
         errorMessage = "";
+        showProviderNameError = false;
+        showProviderPhoneError = false;
+        showNominatorPhoneError = false;
+
+        // تنظيف وتوحيد الأرقام (تحويل الأرقام العربية إلى إنجليزية وإزالة الرموز)
+        phoneNumber = PhoneNumberHelper.NormalizeDigits(phoneNumber) ?? "";
+        if (!string.IsNullOrWhiteSpace(nominatedByPhone))
+        {
+            nominatedByPhone = PhoneNumberHelper.NormalizeDigits(nominatedByPhone) ?? "";
+        }
 
         if (string.IsNullOrWhiteSpace(providerName))
         {
-            errorMessage = "يرجى كتابة اسم صاحب الخدمة / الفني";
+            showProviderNameError = true;
+            errorMessage = "يرجى كتابة اسم صاحب الخدمة / النشاط (في أعلى النموذج)";
             Feedback.ShowError(errorMessage);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Trim().Length < 8)
+        if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Length < 8)
         {
-            errorMessage = "يرجى كتابة رقم هاتف صحيح";
+            showProviderPhoneError = true;
+            errorMessage = "يرجى كتابة رقم هاتف صاحب الخدمة المُرشّح (في أعلى النموذج)";
+            Feedback.ShowError(errorMessage);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(nominatedByPhone) && nominatedByPhone.Length < 8)
+        {
+            showNominatorPhoneError = true;
+            errorMessage = "رقم هاتفك (بيانات مقدم الترشيح) غير صحيح أو أقل من 8 أرقام";
             Feedback.ShowError(errorMessage);
             return;
         }

@@ -833,15 +833,21 @@
         if (editingNomination == null) return;
         editNominationError = null;
 
+        editPhoneNumber = PhoneNumberHelper.NormalizeDigits(editPhoneNumber) ?? "";
+        if (!string.IsNullOrWhiteSpace(editNominatedByPhone))
+        {
+            editNominatedByPhone = PhoneNumberHelper.NormalizeDigits(editNominatedByPhone) ?? "";
+        }
+
         if (string.IsNullOrWhiteSpace(editProviderName))
         {
             editNominationError = "يرجى كتابة اسم مقدم الخدمة أو النشاط";
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(editPhoneNumber) || editPhoneNumber.Trim().Length < 8)
+        if (string.IsNullOrWhiteSpace(editPhoneNumber) || editPhoneNumber.Length < 8)
         {
-            editNominationError = "يرجى كتابة رقم هاتف صحيح";
+            editNominationError = "يرجى كتابة رقم هاتف صحيح لمقدم الخدمة (8 أرقام على الأقل)";
             return;
         }
 
