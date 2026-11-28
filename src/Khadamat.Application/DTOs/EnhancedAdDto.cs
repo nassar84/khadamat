@@ -69,3 +69,12 @@ public class AdStatisticsDto
     public int TotalClicks { get; set; }
     public double ClickThroughRate { get; set; }
 }
+
+/// <summary>
+/// نموذج لتحديث ترتيب عرض الإعلانات
+/// </summary>
+public class AdOrderDto
+{
+    public int Id { get; set; }
+    public int DisplayOrder { get; set; }
+}

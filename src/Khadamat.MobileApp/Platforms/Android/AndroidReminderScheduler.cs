@@ -20,6 +20,28 @@ public class AndroidReminderScheduler : IPlatformReminderScheduler
     public void Initialize()
     {
         CreateNotificationChannel();
+        PurgeLegacyTesterAlarms();
+    }
+
+    private void PurgeLegacyTesterAlarms()
+    {
+        try
+        {
+            // Aggressively purge all legacy tester alarm IDs and custom IDs
+            for (int id = 1; id <= 100; id++)
+            {
+                CancelAlarmOnly(id);
+            }
+            for (int id = 1000; id <= 1050; id++)
+            {
+                CancelAlarmOnly(id);
+            }
+            Console.WriteLine("[AndroidReminderScheduler] Purged all legacy tester alarms successfully.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AndroidReminderScheduler] Error purging legacy tester alarms: {ex.Message}");
+        }
     }
 
     private void CreateNotificationChannel()
@@ -52,6 +74,18 @@ public class AndroidReminderScheduler : IPlatformReminderScheduler
         var context = global::Android.App.Application.Context;
         var alarmManager = (AlarmManager?)context.GetSystemService(global::Android.Content.Context.AlarmService);
         if (alarmManager == null) return;
+
+        // Permanently reject any tester reminder
+        if (reminder.Title?.Contains("مختبر") == true || 
+            reminder.Title?.Contains("المختبرين") == true ||
+            reminder.Title?.Contains("Google Play") == true ||
+            reminder.Message?.Contains("مختبر") == true ||
+            reminder.Message?.Contains("المختبرين") == true ||
+            reminder.Id == 6 || reminder.Id == 9 || reminder.Id == 12 || reminder.Id == 13 || reminder.Id == 14 || reminder.Id == 15)
+        {
+            CancelNotification(reminder.Id);
+            return;
+        }
 
         // Cancel previous alarm if any exists with this ID to prevent duplicate alarms (do NOT dismiss active drawer notification)
         CancelAlarmOnly(reminder.Id);
@@ -142,6 +176,13 @@ public class AndroidReminderScheduler : IPlatformReminderScheduler
         foreach (var rem in cached)
         {
             CancelAlarmOnly(rem.Id);
+        }
+
+        // Explicitly cancel all known legacy tester IDs as well
+        int[] legacyTesterIds = new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1001, 1002 };
+        foreach (var id in legacyTesterIds)
+        {
+            CancelAlarmOnly(id);
         }
 
         Console.WriteLine("[AndroidReminderScheduler] Cancelled all scheduled alarms (preserved active drawer notifications)");

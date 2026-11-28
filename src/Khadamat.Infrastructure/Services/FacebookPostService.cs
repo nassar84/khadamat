@@ -214,18 +214,34 @@ public class FacebookPostService : IFacebookPostService
     private async Task<byte[]> EnsureServiceCardImageBytesAsync(Service service, string serviceUrl)
     {
         var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var logoCandidate = Path.Combine(webRoot, "images", "logo.png");
+        long logoSize = File.Exists(logoCandidate) ? new FileInfo(logoCandidate).Length : -1;
 
-        // 1. Check if client-rendered card already exists on disk
+        // 1. Check if client-rendered card already exists on disk and is a REAL card (not an old logo fallback)
         var cardPath = _imageStorage.GetFilePath("share_cards", $"card_{service.Id}.png");
-        if (File.Exists(cardPath))
-        {
-            return await File.ReadAllBytesAsync(cardPath);
-        }
-
         var fallbackCardPath = Path.Combine(webRoot, "images", "share_cards", $"card_{service.Id}.png");
-        if (File.Exists(fallbackCardPath))
+
+        string? existingPath = File.Exists(cardPath) ? cardPath : (File.Exists(fallbackCardPath) ? fallbackCardPath : null);
+        if (existingPath != null)
         {
-            return await File.ReadAllBytesAsync(fallbackCardPath);
+            try
+            {
+                var existingInfo = new FileInfo(existingPath);
+                // If the cached file matches the exact size of the logo.png fallback or is corrupted/empty, discard it
+                if (logoSize > 0 && existingInfo.Length == logoSize)
+                {
+                    _logger.LogInformation("[FacebookPost] Stale logo card detected for service {ServiceId} ({Path}). Deleting to regenerate real card.", service.Id, existingPath);
+                    try { File.Delete(existingPath); } catch { }
+                }
+                else if (existingInfo.Length > 20000)
+                {
+                    return await File.ReadAllBytesAsync(existingPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[FacebookPost] Could not check existing card file: {Message}", ex.Message);
+            }
         }
 
         // 2. Find best source image for the service
@@ -267,14 +283,15 @@ public class FacebookPostService : IFacebookPostService
             }
         }
 
-        var logoCandidate = Path.Combine(webRoot, "images", "logo.png");
         if (sourceFile == null && File.Exists(logoCandidate))
         {
             sourceFile = logoCandidate;
         }
 
         // 3. Generate high-quality branded 1200x630 service card with Arabic typography & QR Code
-        byte[] cardPngBytes;
+        byte[] cardPngBytes = Array.Empty<byte>();
+        bool isRealCard = false;
+
         try
         {
             cardPngBytes = await ServiceCardDrawer.GenerateCardPngBytesAsync(
@@ -283,16 +300,38 @@ public class FacebookPostService : IFacebookPostService
                 sourceFile,
                 File.Exists(logoCandidate) ? logoCandidate : null
             );
+            if (cardPngBytes != null && cardPngBytes.Length > 5000)
+            {
+                isRealCard = true;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[FacebookPost] Error drawing service card via ServiceCardDrawer: {Message}", ex.Message);
-            // Fallback: If drawing fails for any reason, return logo bytes or empty
-            cardPngBytes = File.Exists(logoCandidate) ? await File.ReadAllBytesAsync(logoCandidate) : Array.Empty<byte>();
         }
 
-        // 4. Save generated card to disk so it is cached for OG crawlers and future sharing
-        if (cardPngBytes.Length > 0)
+        // Fallback: If drawing fails, use service photo first before logo
+        if (!isRealCard || cardPngBytes.Length == 0)
+        {
+            if (!string.IsNullOrEmpty(sourceFile) && File.Exists(sourceFile) && sourceFile != logoCandidate)
+            {
+                try
+                {
+                    cardPngBytes = await File.ReadAllBytesAsync(sourceFile);
+                    _logger.LogInformation("[FacebookPost] Fallback: using service photo {SourceFile} for service {ServiceId}", sourceFile, service.Id);
+                }
+                catch { }
+            }
+
+            if (cardPngBytes.Length == 0 && File.Exists(logoCandidate))
+            {
+                cardPngBytes = await File.ReadAllBytesAsync(logoCandidate);
+                _logger.LogWarning("[FacebookPost] Ultimate fallback: using logo for service {ServiceId}", service.Id);
+            }
+        }
+
+        // 4. Save generated card to disk ONLY if it is a real generated card (NEVER cache logo as service card!)
+        if (isRealCard && cardPngBytes.Length > 0)
         {
             try
             {

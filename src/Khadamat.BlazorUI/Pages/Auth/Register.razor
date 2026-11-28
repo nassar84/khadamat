@@ -80,7 +80,7 @@
                     </div>
                     <div class="input-group">
                          <span class="input-group-text glass-input-addon"><i class="fas fa-user-tag"></i></span>
-                         <input value="@registerModel.UserName" @oninput="OnUserNameInput" class="form-control glass-input" placeholder="مثال: 01012345678 أو ahmed_2024" />
+                         <input value="@registerModel.UserName" @oninput="OnUserNameInput" class="form-control glass-input allow-all-chars" placeholder="مثال: 01012345678 أو ahmed_2024" autocomplete="username" inputmode="text" dir="auto" data-allow-all="true" />
                     </div>
                     <div class="form-text xx-small text-muted"><i class="fas fa-info-circle me-1"></i>يمكنك استخدام رقم هاتفك كاسم مستخدم لتسجيل الدخول بسهولة</div>
                     <ValidationMessage For="@(() => registerModel.UserName)" />
@@ -694,7 +694,7 @@
         errorMessage = "";
         try {
             var apiBaseUrl = Http.BaseAddress?.ToString().TrimEnd('/');
-            var isWeb = (await ExternalAuthService.AuthenticateAsync("test", "test", "test"))?.Error == "REDIRECT_REQUIRED";
+            var isWeb = ExternalAuthService is Khadamat.BlazorUI.Services.WebExternalAuthService;
             var callbackUrl = isWeb 
                 ? Navigation.ToAbsoluteUri("/login-callback").ToString() 
                 : "khadamat://callback";
@@ -712,9 +712,13 @@
                     if (!string.IsNullOrEmpty(result.Token))
                     {
                         var success = await AuthService.LoginWithToken(result.Token, result.RefreshToken ?? "");
-                        if (success) Navigation.NavigateTo("/");
+                        if (success)
+                        {
+                            await AuthService.GetProfileAsync();
+                            Navigation.NavigateTo("/");
+                        }
                     }
-                    else if (!string.IsNullOrEmpty(result.Error))
+                    else if (!string.IsNullOrEmpty(result.Error) && result.Error != "user_cancelled")
                     {
                         errorMessage = "فشل التسجيل عبر " + provider;
                     }

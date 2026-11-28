@@ -5,152 +5,613 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 
-@if (showPopup && popupAd != null)
+@if (showPopup && popupAds.Any())
 {
+    var currentAd = popupAds[currentIndex];
+    var hasMultiple = popupAds.Count > 1;
+    var hasGradient = !string.IsNullOrEmpty(currentAd.ImageUrl) && currentAd.ImageUrl.StartsWith("hero-gradient");
+    var hasRealImage = !string.IsNullOrEmpty(currentAd.ImageUrl) && !currentAd.ImageUrl.StartsWith("hero-gradient");
+    var imageUrl = hasRealImage ? Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(currentAd.ImageUrl)) : null;
+    var cardClass = hasGradient ? currentAd.ImageUrl : (string.IsNullOrEmpty(currentAd.ImageUrl) ? "hero-gradient-1" : "has-bg-image");
+
     <div class="ad-popup-overlay" @onclick="ClosePopup">
-        <div class="ad-popup-container animate-pop" @onclick:stopPropagation="true">
-            <button class="ad-popup-close" @onclick="ClosePopup">
+        <!-- Floating Aura Glow Behind Dialog -->
+        <div class="ad-popup-aura-glow"></div>
+
+        <div class="ad-popup-container animate-bouncy-pop" 
+             @onclick:stopPropagation="true"
+             @onmouseenter="OnMouseEnter" 
+             @onmouseleave="OnMouseLeave"
+             @ontouchstart="OnTouchStart"
+             @ontouchend="OnTouchEnd">
+            
+            <!-- Modern Circular Rotating Close Button -->
+            <button class="ad-popup-close-btn" @onclick="ClosePopup" title="إغلاق الإعلان (Esc)">
                 <i class="fa-solid fa-xmark"></i>
             </button>
-            
-            <div class="ad-popup-content shadow-2xl" @onclick="OnAdClick">
-                @{
-                    var hasGradient = !string.IsNullOrEmpty(popupAd.ImageUrl) && popupAd.ImageUrl.StartsWith("hero-gradient");
-                    var hasRealImage = !string.IsNullOrEmpty(popupAd.ImageUrl) && !popupAd.ImageUrl.StartsWith("hero-gradient");
-                    var imageUrl = hasRealImage ? Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(popupAd.ImageUrl)) : null;
-                    var cardClass = hasGradient ? popupAd.ImageUrl : (string.IsNullOrEmpty(popupAd.ImageUrl) ? "hero-gradient-1" : "has-bg-image");
-                }
+
+            <!-- Popup Card Shell -->
+            <div class="ad-popup-card shadow-2xl">
                 
-                <div class="ad-popup-image @cardClass" style="@(hasRealImage ? $"background-image: url('{imageUrl}');" : "")">
-                    <div class="ad-popup-badge">إعلان مميز</div>
-                    <div class="ad-popup-info">
-                        @if (!string.IsNullOrEmpty(popupAd.Title))
+                <!-- Ambient Progress Countdown Bar (when multiple slides) -->
+                @if (hasMultiple)
+                {
+                    <div class="popup-progress-track">
+                        <div class="popup-progress-bar @(isPaused ? "paused" : "")" key="@currentIndex"></div>
+                    </div>
+                }
+
+                <!-- Slide Stage -->
+                <div class="popup-slide-stage">
+                    <!-- Dynamic Ambient Blurred Glow (Fills empty surrounding with matching colors) -->
+                    @if (hasRealImage)
+                    {
+                        <div class="popup-ambient-backdrop" style="background-image: url('@imageUrl');"></div>
+                    }
+                    else
+                    {
+                        <div class="popup-ambient-backdrop @cardClass"></div>
+                    }
+
+                    <!-- Top Floating Counter (when multiple slides) -->
+                    @if (hasMultiple)
+                    {
+                        <div class="popup-top-badges">
+                            <span class="popup-counter-pill">
+                                @(currentIndex + 1) / @popupAds.Count
+                            </span>
+                        </div>
+                    }
+
+                    <!-- Main Full-Fit Image Box (Never cropped, never too small) -->
+                    <div class="popup-img-wrapper" @onclick="() => OnAdClick(currentAd)">
+                        @if (hasRealImage)
                         {
-                            <h2 class="ad-popup-title">@popupAd.Title</h2>
+                            <img src="@imageUrl" alt="@(currentAd.Title ?? "إعلان منصة خدماوي")" class="popup-img-fullfit" />
                         }
-                        @if (!string.IsNullOrEmpty(popupAd.Description))
+                        else
                         {
-                            <p class="ad-popup-desc">@popupAd.Description</p>
+                            <div class="popup-gradient-canvas @cardClass">
+                                <i class="fa-solid fa-bullhorn popup-canvas-icon"></i>
+                                @if (!string.IsNullOrEmpty(currentAd.Title))
+                                {
+                                    <h2 class="text-white fw-bold mt-3 px-3 text-center">@currentAd.Title</h2>
+                                }
+                            </div>
                         }
-                        <button class="btn btn-light rounded-pill px-4 fw-bold">اكتشف الآن <i class="fa-solid fa-arrow-left ms-2"></i></button>
+
+                        <!-- Lively Shimmer Light Sweep Effect (بريق مرح يمر كل عدة ثوانٍ) -->
+                        <div class="popup-shimmer-sweep"></div>
+                    </div>
+
+                    <!-- Slide Navigation Arrows (when multiple slides) -->
+                    @if (hasMultiple)
+                    {
+                        <button class="popup-arrow prev" type="button" @onclick:stopPropagation="true" @onclick="PrevSlide" title="الشريحة السابقة">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <button class="popup-arrow next" type="button" @onclick:stopPropagation="true" @onclick="NextSlide" title="الشريحة التالية">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                    }
+
+                    <!-- Information & Action Bar (Glassmorphic bottom overlay) -->
+                    <div class="popup-info-overlay" @onclick="() => OnAdClick(currentAd)">
+                        <div class="popup-info-content">
+                            @if (!string.IsNullOrWhiteSpace(currentAd.Title))
+                            {
+                                <h3 class="popup-ad-title">@currentAd.Title</h3>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(currentAd.Description))
+                            {
+                                <p class="popup-ad-desc">@currentAd.Description</p>
+                            }
+                        </div>
+
+                        <div class="popup-action-row">
+                            <button class="btn btn-popup-cta rounded-pill px-4 py-2 fw-bold" @onclick:stopPropagation="true" @onclick="() => OnAdClick(currentAd)">
+                                <span>اكتشف المزيد</span>
+                                <i class="fa-solid fa-arrow-left ms-2 cta-arrow"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Bottom Slide Indicator Pills (when multiple slides) -->
+                @if (hasMultiple)
+                {
+                    <div class="popup-indicators-row">
+                        @for (int i = 0; i < popupAds.Count; i++)
+                        {
+                            var idx = i;
+                            <button class="popup-indicator-dot @(idx == currentIndex ? "active" : "")" 
+                                    type="button"
+                                    @onclick:stopPropagation="true" 
+                                    @onclick="() => GoToSlide(idx)"
+                                    title="شريحة رقم @(idx + 1)">
+                            </button>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
 }
 
 <style>
+    /* Full Overlay with Blur */
     .ad-popup-overlay {
         position: fixed;
         inset: 0;
         z-index: 3000;
-        background: rgba(15, 23, 42, 0.85);
-        backdrop-filter: blur(10px);
+        background: rgba(10, 15, 30, 0.88);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 20px;
+        padding: 16px;
+        box-sizing: border-box;
     }
 
+    /* Ambient Pulsing Glow Aura behind modal */
+    .ad-popup-aura-glow {
+        position: absolute;
+        width: min(520px, 85vw);
+        height: min(520px, 85vh);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(30, 64, 175, 0.45) 0%, rgba(249, 115, 22, 0.25) 50%, transparent 70%);
+        filter: blur(50px);
+        pointer-events: none;
+        animation: popupAuraPulse 6s ease-in-out infinite alternate;
+        z-index: 3001;
+    }
+
+    @@keyframes popupAuraPulse {
+        0% { transform: scale(0.9); opacity: 0.5; }
+        50% { transform: scale(1.15); opacity: 0.85; filter: blur(65px); }
+        100% { transform: scale(0.95); opacity: 0.6; }
+    }
+
+    /* Popup Modal Container */
     .ad-popup-container {
         position: relative;
+        z-index: 3002;
         width: 100%;
-        max-width: 500px;
+        max-width: 540px;
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
     }
 
-    .ad-popup-close {
+    /* Bouncy Joyful Pop-in Animation */
+    .animate-bouncy-pop {
+        animation: bouncyPopEntry 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @@keyframes bouncyPopEntry {
+        0% {
+            opacity: 0;
+            transform: scale(0.65) translateY(45px) rotate(-1.5deg);
+        }
+        65% {
+            opacity: 1;
+            transform: scale(1.03) translateY(-8px) rotate(0.8deg);
+        }
+        85% {
+            transform: scale(0.985) translateY(2px) rotate(-0.3deg);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1) translateY(0) rotate(0deg);
+        }
+    }
+
+    /* Playful Rotating Close Button */
+    .ad-popup-close-btn {
         position: absolute;
-        top: -15px;
-        right: -15px;
-        width: 40px;
-        height: 40px;
-        background: white;
-        border: none;
+        top: -16px;
+        left: -14px;
+        width: 44px;
+        height: 44px;
+        background: #ffffff;
+        color: #1e293b;
+        border: 2px solid rgba(255, 255, 255, 0.8);
         border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.2rem;
+        font-size: 1.25rem;
         cursor: pointer;
-        z-index: 10;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-        transition: transform 0.2s;
+        z-index: 3010;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .ad-popup-close:hover {
-        transform: scale(1.1);
+    .ad-popup-close-btn:hover {
+        background: #ef4444;
+        color: #ffffff;
+        transform: scale(1.18) rotate(90deg);
+        box-shadow: 0 12px 30px rgba(239, 68, 68, 0.45);
     }
 
-    .ad-popup-content {
-        background: white;
-        border-radius: 30px;
+    /* The Main Card Shell */
+    .ad-popup-card {
+        width: 100%;
+        background: #0f172a;
+        border-radius: 28px;
         overflow: hidden;
-        cursor: pointer;
-    }
-
-    .ad-popup-image {
-        min-height: 450px;
-        background-size: cover;
-        background-position: center;
+        border: 1px solid rgba(255, 255, 255, 0.15);
         position: relative;
         display: flex;
         flex-direction: column;
-        justify-content: flex-end;
-        padding: 30px;
     }
 
-    .ad-popup-image::after {
-        content: '';
+    /* Top Progress Bar */
+    .popup-progress-track {
         position: absolute;
-        inset: 0;
-        background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.15);
+        z-index: 3006;
+        overflow: hidden;
     }
 
-    .ad-popup-badge {
+    .popup-progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #6366f1, #ec4899, #f59e0b);
+        width: 0%;
+        animation: progressSlide 5s linear forwards;
+    }
+
+    .popup-progress-bar.paused {
+        animation-play-state: paused;
+    }
+
+    @@keyframes progressSlide {
+        from { width: 0%; }
+        to { width: 100%; }
+    }
+
+    /* Stage */
+    .popup-slide-stage {
+        position: relative;
+        width: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #090d16;
+    }
+
+    /* Ambient Dynamic Blurred Backdrop */
+    .popup-ambient-backdrop {
         position: absolute;
-        top: 20px;
-        left: 20px;
-        background: rgba(255, 255, 255, 0.2);
-        backdrop-filter: blur(5px);
-        color: white;
+        inset: -25px;
+        background-size: cover;
+        background-position: center;
+        filter: blur(36px) brightness(0.6) saturate(1.4);
+        transform: scale(1.2);
+        opacity: 0.75;
+        pointer-events: none;
+        z-index: 0;
+        transition: all 0.7s ease;
+    }
+
+    /* Top Badges */
+    .popup-top-badges {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        z-index: 3005;
+    }
+
+    .popup-featured-pill {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
         font-size: 0.75rem;
-        padding: 5px 15px;
-        border-radius: 20px;
-        z-index: 2;
         font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        animation: badgePulse 3s ease-in-out infinite;
     }
 
-    .ad-popup-info {
+    @@keyframes badgePulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+    }
+
+    .popup-counter-pill {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(8px);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 20px;
+    }
+
+    /* Full-Fit Image Box (Never cropped, never too small) */
+    .popup-img-wrapper {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: 280px;
+        max-height: min(58vh, 500px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 10px;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .popup-img-fullfit {
+        max-width: 100%;
+        max-height: min(56vh, 480px);
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        display: block;
+        border-radius: 18px;
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
+        transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        animation: aliveBreathe 7s ease-in-out infinite alternate;
+    }
+
+    .popup-img-wrapper:hover .popup-img-fullfit {
+        transform: scale(1.035);
+    }
+
+    @@keyframes aliveBreathe {
+        0% { transform: scale(1) translateY(0); }
+        50% { transform: scale(1.025) translateY(-3px); }
+        100% { transform: scale(1.01) translateY(2px); }
+    }
+
+    /* Gradient Canvas for non-image ads */
+    .popup-gradient-canvas {
+        width: 100%;
+        min-height: 320px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border-radius: 18px;
+        padding: 24px;
+        box-sizing: border-box;
+    }
+
+    .popup-canvas-icon {
+        font-size: 3.5rem;
+        color: rgba(255, 255, 255, 0.85);
+        animation: iconFloat 3s ease-in-out infinite alternate;
+    }
+
+    @@keyframes iconFloat {
+        0% { transform: translateY(0) rotate(-5deg); }
+        100% { transform: translateY(-8px) rotate(5deg); }
+    }
+
+    /* Lively Shimmer Sweep Light (حركة لمعان البريق) */
+    .popup-shimmer-sweep {
+        position: absolute;
+        top: -60%;
+        left: -80%;
+        width: 50%;
+        height: 220%;
+        background: linear-gradient(
+            to right,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.35) 50%,
+            rgba(255, 255, 255, 0) 100%
+        );
+        transform: rotate(28deg);
+        pointer-events: none;
+        z-index: 5;
+        animation: shimmerSweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    @@keyframes shimmerSweep {
+        0%, 65% { transform: rotate(28deg) translateX(-180%); }
+        100% { transform: rotate(28deg) translateX(450%); }
+    }
+
+    /* Slide Navigation Arrows */
+    .popup-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        cursor: pointer;
+        z-index: 3005;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .popup-arrow:hover {
+        background: rgba(37, 99, 235, 0.85);
+        border-color: #ffffff;
+        transform: translateY(-50%) scale(1.15);
+        box-shadow: 0 0 20px rgba(37, 99, 235, 0.6);
+    }
+
+    .popup-arrow.prev { right: 12px; }
+    .popup-arrow.next { left: 12px; }
+
+    /* Information Overlay at bottom */
+    .popup-info-overlay {
         position: relative;
         z-index: 2;
-        color: white;
+        width: 100%;
+        background: linear-gradient(to top, rgba(9, 13, 22, 0.96) 0%, rgba(9, 13, 22, 0.85) 60%, transparent 100%);
+        padding: 16px 22px 18px 22px;
+        box-sizing: border-box;
+        cursor: pointer;
     }
 
-    .ad-popup-title {
+    .popup-info-content {
+        margin-bottom: 12px;
+    }
+
+    .popup-ad-title {
+        color: #ffffff;
         font-weight: 800;
-        font-size: 1.8rem;
-        margin-bottom: 10px;
+        font-size: 1.35rem;
+        margin-bottom: 6px;
+        line-height: 1.3;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
-    .ad-popup-desc {
+    .popup-ad-desc {
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 0.88rem;
+        line-height: 1.5;
+        margin-bottom: 0;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .popup-action-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    /* Bouncy CTA Button - Matches Khadamawy Brand */
+    .btn-popup-cta {
+        background: var(--brand-gradient, linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #f97316 100%));
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.25);
         font-size: 0.95rem;
-        opacity: 0.85;
-        margin-bottom: 25px;
-        line-height: 1.6;
+        box-shadow: 0 8px 22px rgba(30, 64, 175, 0.45), 0 3px 10px rgba(249, 115, 22, 0.25);
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+        overflow: hidden;
     }
 
-    /* Gradients for non-image ads */
+    .btn-popup-cta::after {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -60%;
+        width: 25%;
+        height: 200%;
+        background: rgba(255, 255, 255, 0.35);
+        transform: rotate(30deg);
+        transition: all 0.6s ease;
+        pointer-events: none;
+    }
+
+    .btn-popup-cta:hover {
+        background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #ea580c 100%);
+        color: #ffffff;
+        transform: translateY(-2px) scale(1.05);
+        box-shadow: 0 12px 28px rgba(37, 99, 235, 0.55), 0 4px 14px rgba(249, 115, 22, 0.35);
+    }
+
+    .btn-popup-cta:hover::after {
+        left: 140%;
+    }
+
+    .btn-popup-cta:hover .cta-arrow {
+        transform: translateX(-4px);
+    }
+
+    .cta-arrow {
+        transition: transform 0.25s ease;
+    }
+
+    /* Indicators Row */
+    .popup-indicators-row {
+        width: 100%;
+        background: #090d16;
+        padding: 8px 0 12px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        z-index: 3004;
+    }
+
+    .popup-indicator-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.25);
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .popup-indicator-dot:hover {
+        background: rgba(255, 255, 255, 0.6);
+        transform: scale(1.2);
+    }
+
+    .popup-indicator-dot.active {
+        width: 28px;
+        background: var(--brand-gradient, linear-gradient(90deg, #2563eb, #f97316));
+        box-shadow: 0 0 10px rgba(37, 99, 235, 0.7);
+    }
+
+    /* Gradients */
     .hero-gradient-1 { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
     .hero-gradient-2 { background: linear-gradient(135deg, #0ea5e9 0%, #22c55e 100%); }
     .hero-gradient-3 { background: linear-gradient(135deg, #f43f5e 0%, #fb923c 100%); }
     .hero-gradient-4 { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
+
+    /* Mobile Adaptations */
+    @@media (max-width: 576px) {
+        .ad-popup-overlay { padding: 12px; }
+        .ad-popup-card { border-radius: 22px; }
+        .popup-img-wrapper { min-height: 220px; max-height: 48vh; padding: 6px; }
+        .popup-img-fullfit { max-height: 46vh; border-radius: 14px; }
+        .popup-ad-title { font-size: 1.15rem; }
+        .popup-ad-desc { font-size: 0.8rem; }
+        .btn-popup-cta { font-size: 0.85rem; padding: 6px 16px !important; }
+        .popup-arrow { width: 34px; height: 34px; font-size: 0.95rem; }
+        .ad-popup-close-btn { width: 38px; height: 38px; font-size: 1.1rem; top: -12px; left: -10px; }
+    }
 </style>
 
 @code {
     private bool showPopup = false;
-    private EnhancedAdDto? popupAd;
+    private List<EnhancedAdDto> popupAds = new();
+    private int currentIndex = 0;
+    private System.Timers.Timer? timer;
+    private bool isPaused = false;
     private bool _disposed = false;
+
+    private double touchStartX = 0;
+    private double touchEndX = 0;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -160,19 +621,19 @@
             await Task.Delay(2000);
             if (_disposed) return;
 
-            // Check session storage to see if we've shown a popup in this session
-            try {
+            try 
+            {
                 var hasShown = await JS.InvokeAsync<string>("sessionStorage.getItem", "popup_ad_shown");
-                
                 if (string.IsNullOrEmpty(hasShown) && !_disposed)
                 {
-                    await LoadPopupAd();
+                    await LoadPopupAds();
                 }
-            } catch { }
+            } 
+            catch { }
         }
     }
 
-    private async Task LoadPopupAd()
+    private async Task LoadPopupAds()
     {
         if (_disposed) return;
         try
@@ -180,11 +641,19 @@
             var ads = await Api.GetAdsByPlacementAsync("Popup");
             if (ads != null && ads.Any() && !_disposed)
             {
-                popupAd = ads.OrderBy(x => Guid.NewGuid()).FirstOrDefault(); // Random popup
-                if (popupAd != null && !_disposed)
+                // Order by DisplayOrder or active
+                popupAds = ads.OrderBy(a => a.DisplayOrder > 0 ? a.DisplayOrder : 999).ToList();
+                if (popupAds.Any())
                 {
+                    currentIndex = 0;
                     showPopup = true;
-                    _ = Api.TrackAdViewAsync(popupAd.Id); // Track view
+                    _ = Api.TrackAdViewAsync(popupAds[0].Id); // Track view of first ad
+
+                    if (popupAds.Count > 1)
+                    {
+                        StartTimer();
+                    }
+
                     try { await InvokeAsync(StateHasChanged); } catch { }
                     await JS.InvokeVoidAsync("sessionStorage.setItem", "popup_ad_shown", "true");
                 }
@@ -192,35 +661,130 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading popup ad: {ex.Message}");
+            Console.WriteLine($"Error loading popup ads: {ex.Message}");
+        }
+    }
+
+    private void StartTimer()
+    {
+        timer?.Stop();
+        timer?.Dispose();
+        timer = new System.Timers.Timer(5000);
+        timer.Elapsed += async (s, e) =>
+        {
+            if (isPaused || _disposed || !showPopup || popupAds.Count <= 1) return;
+            await InvokeAsync(() =>
+            {
+                currentIndex = (currentIndex + 1) % popupAds.Count;
+                _ = Api.TrackAdViewAsync(popupAds[currentIndex].Id);
+                StateHasChanged();
+            });
+        };
+        timer.AutoReset = true;
+        timer.Enabled = true;
+    }
+
+    private void NextSlide()
+    {
+        if (popupAds.Count <= 1) return;
+        currentIndex = (currentIndex + 1) % popupAds.Count;
+        _ = Api.TrackAdViewAsync(popupAds[currentIndex].Id);
+        ResetTimer();
+    }
+
+    private void PrevSlide()
+    {
+        if (popupAds.Count <= 1) return;
+        currentIndex = (currentIndex - 1 + popupAds.Count) % popupAds.Count;
+        _ = Api.TrackAdViewAsync(popupAds[currentIndex].Id);
+        ResetTimer();
+    }
+
+    private void GoToSlide(int index)
+    {
+        if (index < 0 || index >= popupAds.Count || index == currentIndex) return;
+        currentIndex = index;
+        _ = Api.TrackAdViewAsync(popupAds[currentIndex].Id);
+        ResetTimer();
+    }
+
+    private void ResetTimer()
+    {
+        if (timer != null)
+        {
+            timer.Stop();
+            timer.Start();
+        }
+    }
+
+    private void OnMouseEnter()
+    {
+        isPaused = true;
+    }
+
+    private void OnMouseLeave()
+    {
+        isPaused = false;
+    }
+
+    private void OnTouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length > 0)
+        {
+            touchStartX = e.Touches[0].ClientX;
+        }
+    }
+
+    private void OnTouchEnd(TouchEventArgs e)
+    {
+        if (e.ChangedTouches.Length > 0)
+        {
+            touchEndX = e.ChangedTouches[0].ClientX;
+            var diff = touchStartX - touchEndX;
+            if (Math.Abs(diff) > 40)
+            {
+                if (diff > 0)
+                {
+                    // Swipe left -> Next
+                    NextSlide();
+                }
+                else
+                {
+                    // Swipe right -> Prev
+                    PrevSlide();
+                }
+            }
         }
     }
 
     private void ClosePopup()
     {
         showPopup = false;
+        timer?.Stop();
+        timer?.Dispose();
+        timer = null;
     }
 
-    private void OnAdClick()
+    private void OnAdClick(EnhancedAdDto ad)
     {
-        if (popupAd != null)
+        _ = Api.TrackAdClickAsync(ad.Id);
+        if (ad.ServiceId.HasValue && ad.ServiceId.Value > 0)
         {
-            _ = Api.TrackAdClickAsync(popupAd.Id); // Track click
-            if (popupAd.ServiceId.HasValue && popupAd.ServiceId.Value > 0)
-            {
-                Navigation.NavigateTo($"/service/{popupAd.ServiceId.Value}");
-                ClosePopup();
-            }
-            else if (!string.IsNullOrEmpty(popupAd.TargetUrl))
-            {
-                Navigation.NavigateTo(popupAd.TargetUrl);
-                ClosePopup();
-            }
+            Navigation.NavigateTo($"/service/{ad.ServiceId.Value}");
+            ClosePopup();
+        }
+        else if (!string.IsNullOrEmpty(ad.TargetUrl))
+        {
+            Navigation.NavigateTo(ad.TargetUrl);
+            ClosePopup();
         }
     }
 
     public void Dispose()
     {
         _disposed = true;
+        timer?.Stop();
+        timer?.Dispose();
+        timer = null;
     }
 }

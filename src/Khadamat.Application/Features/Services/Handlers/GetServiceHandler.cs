@@ -35,39 +35,51 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
     {
         var page = request.Page > 0 ? request.Page : 1;
         var pageSize = request.PageSize > 0 ? request.PageSize : 10;
-        var search = request.Search?.Trim().ToLower();
-        var isSearching = !string.IsNullOrWhiteSpace(search);
+        var rawSearch = request.Search?.Trim();
+        var isSearching = !string.IsNullOrWhiteSpace(rawSearch);
         var isFilteringCategory = request.CategoryId.HasValue || request.SubCategoryId.HasValue;
-
-        // تطبيع البحث باللغة العربية (همزات، تاء مربوطة، ياء وألف مقصورة)
-        string? searchVariant1 = null;
-        string? searchVariant2 = null;
-        if (isSearching)
-        {
-            searchVariant1 = search!
-                .Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا')
-                .Replace('ة', 'ه').Replace('ى', 'ي');
-            searchVariant2 = search!
-                .Replace('ا', 'أ')
-                .Replace('ه', 'ة').Replace('ي', 'ى');
-            if (searchVariant1 == search) searchVariant1 = null;
-            if (searchVariant2 == search) searchVariant2 = null;
-        }
 
         // User requirement:
         // الخدمات الحكومية . اجعلها لا تظهر فى الخدمات المقترحة او القريبة او المميزة . هى لا تظهر الا اذا بحث عنها المستخدم
         bool excludeGovernment = request.ExcludeGovernment ?? (!isSearching && !isFilteringCategory);
 
-        Expression<Func<Service, bool>> filter = s => 
+        Expression<Func<Service, bool>>? searchPredicate = null;
+        if (isSearching)
+        {
+            var search = rawSearch!.ToLower();
+            var fullMatcher = BuildTermMatcher(search);
+
+            var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "في", "فى", "من", "عن", "على", "الى", "إلى", "مع", "ب", "أو", "او", "و", "يا", "لا", "هو", "هي", "داخل"
+            };
+
+            var tokens = search.Split(new[] { ' ', '\t', ',', '-', '+', '،' }, StringSplitOptions.RemoveEmptyEntries)
+                               .Select(t => t.Trim())
+                               .Where(t => t.Length > 1 && !stopWords.Contains(t))
+                               .Distinct()
+                               .Take(4)
+                               .ToList();
+
+            if (tokens.Count > 1)
+            {
+                Expression<Func<Service, bool>>? tokensAndExpr = null;
+                foreach (var token in tokens)
+                {
+                    var tokenExpr = BuildTermMatcher(token);
+                    tokensAndExpr = tokensAndExpr == null ? tokenExpr : tokensAndExpr.And(tokenExpr);
+                }
+
+                searchPredicate = tokensAndExpr != null ? fullMatcher.Or(tokensAndExpr) : fullMatcher;
+            }
+            else
+            {
+                searchPredicate = fullMatcher;
+            }
+        }
+
+        Expression<Func<Service, bool>> baseFilter = s => 
             (!request.IsApproved.HasValue || s.Approved == request.IsApproved.Value) &&
-            (string.IsNullOrEmpty(search) || 
-             s.Name.ToLower().Contains(search) || 
-             s.Description.ToLower().Contains(search) || 
-             (s.Specialization != null && s.Specialization.ToLower().Contains(search)) ||
-             (searchVariant1 != null && (s.Name.ToLower().Contains(searchVariant1) || s.Description.ToLower().Contains(searchVariant1) || (s.Specialization != null && s.Specialization.ToLower().Contains(searchVariant1)))) ||
-             (searchVariant2 != null && (s.Name.ToLower().Contains(searchVariant2) || s.Description.ToLower().Contains(searchVariant2) || (s.Specialization != null && s.Specialization.ToLower().Contains(searchVariant2))))
-            ) &&
-            // Fix: If categoryId is provided, also check services through their sub-categories
             (!request.CategoryId.HasValue || s.CategoryId == request.CategoryId || (s.SubCategory != null && s.SubCategory.CategoryId == request.CategoryId)) &&
             (!request.SubCategoryId.HasValue || s.SubCategoryId == request.SubCategoryId) &&
             (!request.CityId.HasValue || s.CityId == request.CityId) &&
@@ -80,6 +92,10 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
                 (s.Category != null && s.Category.Name.Contains("حكوم")) ||
                 (s.SubCategory != null && s.SubCategory.Name.Contains("حكوم"))
             ));
+
+        Expression<Func<Service, bool>> filter = searchPredicate != null 
+            ? baseFilter.And(searchPredicate) 
+            : baseFilter;
         
         // Includes for mapping
         string includes = "Category,Category.MainCategory,SubCategory,SubCategory.Category,SubCategory.Category.MainCategory,City,City.Governorate,Ratings,Likes";
@@ -198,5 +214,74 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
         }
         
         return new PaginatedResult<ServiceDto>(dtos, totalCount, page, pageSize);
+    }
+
+    private static Expression<Func<Service, bool>> BuildTermMatcher(string term)
+    {
+        var t = term.Trim().ToLower();
+        var tNorm1 = t.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ة', 'ه').Replace('ى', 'ي');
+        var tNorm2 = t.Replace('ا', 'أ').Replace('ه', 'ة').Replace('ي', 'ى');
+        var tNoAl = t.StartsWith("ال") && t.Length > 3 ? t.Substring(2) : null;
+        var tWithAl = !t.StartsWith("ال") && t.Length > 2 ? "ال" + t : null;
+
+        return s =>
+            s.Name.ToLower().Contains(t) ||
+            s.Description.ToLower().Contains(t) ||
+            (s.Specialization != null && s.Specialization.ToLower().Contains(t)) ||
+            (s.Address != null && s.Address.ToLower().Contains(t)) ||
+            (s.Notes != null && s.Notes.ToLower().Contains(t)) ||
+            (s.Phone1 != null && s.Phone1.Contains(t)) ||
+            (s.Phone2 != null && s.Phone2.Contains(t)) ||
+            (s.WhatsApp != null && s.WhatsApp.Contains(t)) ||
+            (s.City != null && (s.City.City_Name_AR.ToLower().Contains(t) || s.City.City_Name_EN.ToLower().Contains(t))) ||
+            (s.City != null && s.City.Governorate != null && (s.City.Governorate.Governorate_Name_AR.ToLower().Contains(t) || s.City.Governorate.Governorate_Name_EN.ToLower().Contains(t))) ||
+            (s.Category != null && s.Category.Name.ToLower().Contains(t)) ||
+            (s.Category != null && s.Category.MainCategory != null && s.Category.MainCategory.Name.ToLower().Contains(t)) ||
+            (s.SubCategory != null && s.SubCategory.Name.ToLower().Contains(t)) ||
+            (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.Name.ToLower().Contains(t)) ||
+            // Normalized variant 1
+            s.Name.ToLower().Contains(tNorm1) ||
+            s.Description.ToLower().Contains(tNorm1) ||
+            (s.Specialization != null && s.Specialization.ToLower().Contains(tNorm1)) ||
+            (s.Address != null && s.Address.ToLower().Contains(tNorm1)) ||
+            (s.City != null && s.City.City_Name_AR.ToLower().Contains(tNorm1)) ||
+            (s.City != null && s.City.Governorate != null && s.City.Governorate.Governorate_Name_AR.ToLower().Contains(tNorm1)) ||
+            (s.Category != null && s.Category.Name.ToLower().Contains(tNorm1)) ||
+            (s.SubCategory != null && s.SubCategory.Name.ToLower().Contains(tNorm1)) ||
+            // Normalized variant 2
+            s.Name.ToLower().Contains(tNorm2) ||
+            (s.Specialization != null && s.Specialization.ToLower().Contains(tNorm2)) ||
+            (s.City != null && s.City.City_Name_AR.ToLower().Contains(tNorm2)) ||
+            (s.Category != null && s.Category.Name.ToLower().Contains(tNorm2)) ||
+            // With or without "ال"
+            (tNoAl != null && (s.Name.ToLower().Contains(tNoAl) || (s.City != null && s.City.City_Name_AR.ToLower().Contains(tNoAl)) || (s.City != null && s.City.Governorate != null && s.City.Governorate.Governorate_Name_AR.ToLower().Contains(tNoAl)))) ||
+            (tWithAl != null && (s.Name.ToLower().Contains(tWithAl) || (s.City != null && s.City.City_Name_AR.ToLower().Contains(tWithAl)) || (s.City != null && s.City.Governorate != null && s.City.Governorate.Governorate_Name_AR.ToLower().Contains(tWithAl))));
+    }
+}
+
+internal static class ExpressionHelper
+{
+    public static Expression<Func<T, bool>> And<T>(this Expression<Func<T, bool>> left, Expression<Func<T, bool>> right)
+    {
+        var param = Expression.Parameter(typeof(T), "x");
+        var leftBody = new ReplaceVisitor(left.Parameters[0], param).Visit(left.Body);
+        var rightBody = new ReplaceVisitor(right.Parameters[0], param).Visit(right.Body);
+        return Expression.Lambda<Func<T, bool>>(Expression.AndAlso(leftBody!, rightBody!), param);
+    }
+
+    public static Expression<Func<T, bool>> Or<T>(this Expression<Func<T, bool>> left, Expression<Func<T, bool>> right)
+    {
+        var param = Expression.Parameter(typeof(T), "x");
+        var leftBody = new ReplaceVisitor(left.Parameters[0], param).Visit(left.Body);
+        var rightBody = new ReplaceVisitor(right.Parameters[0], param).Visit(right.Body);
+        return Expression.Lambda<Func<T, bool>>(Expression.OrElse(leftBody!, rightBody!), param);
+    }
+
+    private sealed class ReplaceVisitor : ExpressionVisitor
+    {
+        private readonly Expression _from;
+        private readonly Expression _to;
+        public ReplaceVisitor(Expression from, Expression to) { _from = from; _to = to; }
+        public override Expression? Visit(Expression? node) => node == _from ? _to : base.Visit(node);
     }
 }

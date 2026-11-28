@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Khadamat.Application.Interfaces;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -46,13 +47,16 @@ namespace Khadamat.WebAPI.Controllers;
 public class UploadController : ControllerBase
 {
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly Khadamat.Application.Interfaces.IAnimatedImageService _animatedImageService;
     private readonly IWebHostEnvironment _env;
 
     public UploadController(
         Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        Khadamat.Application.Interfaces.IAnimatedImageService animatedImageService,
         IWebHostEnvironment env)
     {
         _imageStorage = imageStorage;
+        _animatedImageService = animatedImageService;
         _env = env;
     }
 
@@ -228,6 +232,101 @@ public class UploadController : ControllerBase
         {
             Console.WriteLine($"[UploadController] Error saving file: {ex.Message}");
             return StatusCode(500, new { success = false, message = "حدث خطأ أثناء رفع الملف" });
+        }
+    }
+
+    /// <summary>
+    /// Merges multiple images into a high-quality animated WebP ad image with transitions.
+    /// POST /v1/upload/animated-ad
+    /// </summary>
+    [HttpPost("animated-ad")]
+    [AllowAnonymous]
+    public async Task<IActionResult> UploadAnimatedAd(
+        [FromForm] List<IFormFile>? files,
+        [FromQuery] string transition = "fade",
+        [FromQuery] int displaySeconds = 2,
+        [FromQuery] int transitionMs = 500)
+    {
+        var formFiles = (Request?.Form?.Files != null && Request.Form.Files.Count > 0) 
+            ? Request.Form.Files.ToList() 
+            : (files ?? new List<IFormFile>());
+
+        if (formFiles == null || formFiles.Count < 2)
+            return BadRequest(new { success = false, message = "يجب اختيار صورتين على الأقل لتوليد صورة متحركة" });
+
+        if (formFiles.Count > 15)
+            return BadRequest(new { success = false, message = "الحد الأقصى للدمج هو 15 صورة" });
+
+        foreach (var file in formFiles)
+        {
+            if (file.Length > MaxFileSizeBytes)
+                return BadRequest(new { success = false, message = $"حجم إحدى الصور يتجاوز {MaxFileSizeBytes / 1024 / 1024} MB" });
+
+            var ext = Path.GetExtension(file.FileName);
+            if (!AllowedExtensions.Contains(ext))
+                return BadRequest(new { success = false, message = $"صيغة الملف {file.FileName} غير مدعومة" });
+        }
+
+        try
+        {
+            var transType = transition?.ToLowerInvariant() switch
+            {
+                "slide" or "slideleft" => ImageTransitionType.SlideLeft,
+                "slideright" => ImageTransitionType.SlideRight,
+                "zoom" or "zoomfade" => ImageTransitionType.ZoomFade,
+                "flash" or "glow" => ImageTransitionType.FlashGlow,
+                _ => ImageTransitionType.CrossFade
+            };
+
+            var options = new AnimatedImageOptions
+            {
+                Transition = transType,
+                DisplayDurationMs = Math.Clamp(displaySeconds * 1000, 1000, 6000),
+                TransitionDurationMs = Math.Clamp(transitionMs, 300, 1000),
+                MaxWidth = 1200,
+                MaxHeight = 600,
+                Quality = 78
+            };
+
+            var streams = new List<Stream>();
+            try
+            {
+                foreach (var file in formFiles)
+                {
+                    var ms = new MemoryStream();
+                    await file.CopyToAsync(ms);
+                    ms.Position = 0;
+                    streams.Add(ms);
+                }
+
+                var animatedBytes = await _animatedImageService.CreateAnimatedWebpAsync(streams, options);
+
+                var folderPath = _imageStorage.GetFolderPath("ads");
+                var webpName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}.webp";
+                var webpPath = Path.Combine(folderPath, webpName);
+
+                await System.IO.File.WriteAllBytesAsync(webpPath, animatedBytes);
+
+                return Ok(new
+                {
+                    success = true,
+                    filename = webpName,
+                    url = $"/images/ads/{webpName}",
+                    type = "ads",
+                    sizeKb = Math.Round(animatedBytes.Length / 1024.0, 1),
+                    message = "تم دمج الصور وتوليد الصورة المتحركة بنجاح!"
+                });
+            }
+            finally
+            {
+                foreach (var s in streams)
+                    await s.DisposeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UploadController] Error generating animated image: {ex.Message}");
+            return StatusCode(500, new { success = false, message = "حدث خطأ أثناء دمج وتوليد الصورة المتحركة" });
         }
     }
 

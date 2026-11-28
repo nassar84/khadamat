@@ -292,13 +292,16 @@
                         </button>
                     }
 
-                    <!-- Views Count Badge (Top-End Corner) -->
-                    <div class="position-absolute top-0 end-0 m-3 z-3">
-                        <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-3 py-1.5 small shadow-sm d-flex align-items-center gap-1.5" style="backdrop-filter: blur(4px);">
-                            <i class="fa-regular fa-eye text-info"></i>
-                            <span>@service.ViewsCount مشاهدة</span>
-                        </span>
-                    </div>
+                    <!-- Views Count Badge (Top-End Corner) - Visible to Admin only -->
+                    @if (State.IsAdmin || IsAdmin)
+                    {
+                        <div class="position-absolute top-0 end-0 m-3 z-3">
+                            <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-3 py-1.5 small shadow-sm d-flex align-items-center gap-1.5" style="backdrop-filter: blur(4px);" title="عدد المشاهدات (ظاهر للإدارة فقط)">
+                                <i class="fa-regular fa-eye text-info"></i>
+                                <span>@service.ViewsCount مشاهدة</span>
+                            </span>
+                        </div>
+                    }
 
                     <!-- Gallery Carousel -->
                     <div class="w-100 h-100 position-relative" style="min-height: 280px; max-height: 380px;"
@@ -376,7 +379,6 @@
                                 <span class="fw-bold text-dark">@service.Rating.ToString("0.0")</span>
                                 <span class="text-muted small">(@service.RatersCount تقييم)</span>
                             </div>
-                            <span class="text-muted opacity-50">•</span>
                         }
                         else
                         {
@@ -386,13 +388,16 @@
                             <span class="badge bg-light text-muted border rounded-pill px-2.5 py-1 small">
                                 للعرض والاستعلام فقط
                             </span>
-                            <span class="text-muted opacity-50">•</span>
                         }
-                        <div class="d-flex align-items-center gap-1 text-muted small" title="عدد المشاهدات">
-                            <i class="fa-regular fa-eye text-primary"></i>
-                            <span class="fw-semibold text-dark">@service.ViewsCount</span>
-                            <span>مشاهدة</span>
-                        </div>
+                        @if (State.IsAdmin || IsAdmin)
+                        {
+                            <span class="text-muted opacity-50">•</span>
+                            <div class="d-flex align-items-center gap-1 text-muted small" title="عدد المشاهدات (ظاهر للإدارة فقط)">
+                                <i class="fa-regular fa-eye text-primary"></i>
+                                <span class="fw-semibold text-dark">@service.ViewsCount</span>
+                                <span>مشاهدة</span>
+                            </div>
+                        }
                         @if (service.MenuImages != null && service.MenuImages.Any())
                         {
                             <span class="text-muted opacity-50">•</span>
@@ -432,7 +437,9 @@
                     </div>
 
                     <!-- 2. Price or Work Hours -->
-                    <div class="ref-triple-tile tile-schedule">
+                    <div class="ref-triple-tile tile-schedule cursor-pointer" 
+                         @onclick="() => showScheduleModal = true"
+                         title="اضغط لعرض تفاصيل مواعيد وساعات العمل كاملة">
                         <div class="tile-icon-badge icon-schedule">
                             @if (service.Price.HasValue)
                             {
@@ -446,9 +453,29 @@
                         <div class="tile-title">
                             @(service.Price.HasValue ? $"{service.Price:N0} ج.م" : "مواعيد العمل")
                         </div>
-                        <span class="tile-subtitle text-muted" title="@(string.IsNullOrEmpty(service.WorkDays) ? "طوال الأسبوع" : service.WorkDays)">
-                            @GetFormattedShortSchedule(service.WorkDays, service.WorkHours)
-                        </span>
+                        <div class="tile-schedule-body">
+                            @if (!string.IsNullOrWhiteSpace(service.WorkDays))
+                            {
+                                <div class="tile-schedule-days" title="@service.WorkDays">
+                                    @FormatWorkDaysCompact(service.WorkDays)
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(service.WorkHours))
+                            {
+                                <div class="tile-schedule-hours" title="@service.WorkHours">
+                                    <i class="fa-regular fa-clock me-0.5 opacity-75"></i>@FormatWorkHoursCompact(service.WorkHours)
+                                </div>
+                            }
+                            @if (string.IsNullOrWhiteSpace(service.WorkDays) && string.IsNullOrWhiteSpace(service.WorkHours))
+                            {
+                                <div class="tile-schedule-days">
+                                    طوال الأسبوع
+                                </div>
+                                <div class="tile-schedule-hours text-success">
+                                    متاح الآن
+                                </div>
+                            }
+                        </div>
                     </div>
 
                     <!-- 3. Location -->
@@ -651,6 +678,46 @@
                     <div class="ref-description-box text-muted leading-relaxed">
                         @service.Description
                     </div>
+
+                    @if (!string.IsNullOrWhiteSpace(service.WorkDays) || !string.IsNullOrWhiteSpace(service.WorkHours))
+                    {
+                        <div class="pt-3 mt-3 border-top">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-dark">
+                                <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                                <span class="fw-bold small">مواعيد وساعات العمل:</span>
+                            </div>
+                            <div class="row g-2">
+                                @if (!string.IsNullOrWhiteSpace(service.WorkDays))
+                                {
+                                    <div class="@(!string.IsNullOrWhiteSpace(service.WorkHours) ? "col-12 col-sm-6" : "col-12")">
+                                        <div class="p-2.5 rounded-3 bg-light border d-flex align-items-center gap-2.5">
+                                            <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
+                                                <i class="fa-regular fa-calendar-days fs-6"></i>
+                                            </div>
+                                            <div>
+                                                <div class="xx-small text-muted fw-bold">أيام العمل</div>
+                                                <div class="small fw-bold text-dark">@service.WorkDays</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(service.WorkHours))
+                                {
+                                    <div class="@(!string.IsNullOrWhiteSpace(service.WorkDays) ? "col-12 col-sm-6" : "col-12")">
+                                        <div class="p-2.5 rounded-3 bg-light border d-flex align-items-center gap-2.5">
+                                            <div class="rounded-circle bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
+                                                <i class="fa-regular fa-clock fs-6"></i>
+                                            </div>
+                                            <div>
+                                                <div class="xx-small text-muted fw-bold">ساعات العمل</div>
+                                                <div class="small fw-bold text-dark">@service.WorkHours</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
 
                     @if (!string.IsNullOrEmpty(service.Address))
                     {
@@ -1139,6 +1206,50 @@
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+}
+
+<!-- Working Hours Modal -->
+@if (showScheduleModal)
+{
+    <div class="modal-overlay" @onclick="() => showScheduleModal = false">
+        <div class="glass-card p-4 rounded-4 animate-pop" style="max-width:440px;width:95%;overflow:hidden;background:#ffffff !important;box-shadow:0 25px 60px rgba(0,0,0,0.35) !important;" @onclick:stopPropagation="true">
+            <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                        <i class="fa-solid fa-clock fs-6"></i>
+                    </div>
+                    <h5 class="fw-bold mb-0 text-dark fs-6">مواعيد وساعات العمل</h5>
+                </div>
+                <button type="button" class="btn-close shadow-none" @onclick="() => showScheduleModal = false" aria-label="إغلاق"></button>
+            </div>
+
+            <div class="d-flex flex-column gap-2.5 my-3">
+                <div class="p-3 rounded-3 bg-light border d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
+                        <i class="fa-regular fa-calendar-days fs-5"></i>
+                    </div>
+                    <div>
+                        <div class="xx-small text-muted fw-bold mb-0.5">أيام العمل</div>
+                        <div class="fw-bold text-dark fs-6">@(string.IsNullOrWhiteSpace(service?.WorkDays) ? "طوال أيام الأسبوع" : service.WorkDays)</div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
+                        <i class="fa-regular fa-clock fs-5"></i>
+                    </div>
+                    <div>
+                        <div class="xx-small text-muted fw-bold mb-0.5">ساعات العمل</div>
+                        <div class="fw-bold text-dark fs-6">@(string.IsNullOrWhiteSpace(service?.WorkHours) ? "متاح على مدار الساعة" : service.WorkHours)</div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-primary-ref w-100 rounded-pill py-2 fw-bold" @onclick="() => showScheduleModal = false">
+                إغلاق
+            </button>
         </div>
     </div>
 }
@@ -1708,6 +1819,45 @@
         line-height: 1.2;
     }
 
+    .tile-schedule-body {
+        width: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        margin-top: 2px;
+    }
+
+    .tile-schedule-days {
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #475569;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        line-height: 1.25;
+        text-align: center;
+    }
+
+    .tile-schedule-hours {
+        font-size: 0.63rem;
+        font-weight: 700;
+        color: #0284c7;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    .cursor-pointer {
+        cursor: pointer;
+    }
+
     @@media (max-width: 420px) {
         .ref-triple-grid {
             gap: 6px;
@@ -1727,6 +1877,12 @@
         }
         .ref-triple-tile .tile-subtitle {
             font-size: 0.64rem;
+        }
+        .tile-schedule-days {
+            font-size: 0.64rem;
+        }
+        .tile-schedule-hours {
+            font-size: 0.59rem;
         }
     }
 
@@ -2637,6 +2793,7 @@
     private bool showRateModal = false;
     private bool showShareModal = false;
     private bool showReportModal = false;
+    private bool showScheduleModal = false;
     private string reportReason = "بيانات أو أرقام تواصل غير صحيحة";
     private string reportDetails = "";
     private bool isSubmittingReport = false;
@@ -2800,35 +2957,11 @@
     }
 
     private int? lastCardPreparedServiceId;
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (service != null && lastCardPreparedServiceId != service.Id)
-        {
-            lastCardPreparedServiceId = service.Id;
-            var currentServiceId = service.Id;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await Task.Delay(1500);
-                    if (service?.Id != currentServiceId) return;
-
-                    var (success, _) = await Api.GenerateShareCardAsync(currentServiceId);
-                    if (!success)
-                    {
-                        await InvokeAsync(async () =>
-                        {
-                            try
-                            {
-                                await JS.InvokeVoidAsync("uploadShareCardImage", "service-share-card", SharePageUrl, currentServiceId, Api.BaseUrl);
-                            }
-                            catch { }
-                        });
-                    }
-                }
-                catch { }
-            });
-        }
+        // Share card generation and upload are handled on-demand inside OpenShareModal
+        // to prevent unnecessary CPU/network overhead on page load.
+        return Task.CompletedTask;
     }
 
     private async Task LoadServiceDataAsync()
@@ -2837,6 +2970,8 @@
         similarServices = null;
         selectedImage = null;
         activeTab = "details";
+        hasError = false;
+        isLoaded = false;
         StateHasChanged();
 
         try
@@ -2845,58 +2980,86 @@
             if (service == null)
             {
                 hasError = true;
+                isLoaded = true;
+                await InvokeAsync(StateHasChanged);
+                return;
             }
         }
         catch (Exception ex)
         {
             Console.WriteLine($"API Error in ServiceDetails: {ex.Message}");
             hasError = true;
-        }
-        finally
-        {
             isLoaded = true;
-        }
-
-        if (service == null)
-        {
-            // Handle not found or error cases gracefully in production
             await InvokeAsync(StateHasChanged);
             return;
         }
 
-        // Fetch similar services — smart cascading algorithm
-        try
-        {
-            similarServices = await LoadSmartSimilarServicesAsync(service);
-        }
-        catch { similarServices = new(); }
+        // 1. Immediately render the main service details — zero blocking!
+        EnsureRequiredFields();
+        isLoaded = true;
+        StartCarousel();
+        await InvokeAsync(StateHasChanged);
 
-        // Load Menu
+        // 2. Load secondary data asynchronously in background without blocking the UI
+        _ = LoadMenuInBackgroundAsync(Id);
+        _ = LoadSimilarServicesInBackgroundAsync(service);
+        _ = CheckAuthAndFavoritesInBackgroundAsync(service);
+    }
+
+    private async Task LoadMenuInBackgroundAsync(int serviceId)
+    {
         try
         {
-            serviceMenu = await MenuApi.GetMenuAsync(Id);
-            hasMenu = serviceMenu != null && serviceMenu.Categories.Any(c => c.Items.Any());
-            menuItemsCount = serviceMenu?.Categories.Sum(c => c.Items.Count) ?? 0;
-            hasActiveOffers = serviceMenu?.Categories.Any(c => c.Items.Any(i => i.Offer?.IsCurrentlyActive == true)) ?? false;
+            var menu = await MenuApi.GetMenuAsync(serviceId);
+            if (service != null && service.Id == serviceId)
+            {
+                serviceMenu = menu;
+                hasMenu = serviceMenu != null && serviceMenu.Categories.Any(c => c.Items.Any());
+                menuItemsCount = serviceMenu?.Categories.Sum(c => c.Items.Count) ?? 0;
+                hasActiveOffers = serviceMenu?.Categories.Any(c => c.Items.Any(i => i.Offer?.IsCurrentlyActive == true)) ?? false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
         catch
         {
             serviceMenu = null;
             hasMenu = false;
         }
+    }
 
-        // Only fill truly missing fields — never overwrite real API data
-        EnsureRequiredFields();
-        StartCarousel();
-        await InvokeAsync(StateHasChanged);
+    private async Task LoadSimilarServicesInBackgroundAsync(ServiceDto current)
+    {
+        try
+        {
+            // First attempt: single fast call to server similar endpoint
+            var r = await Api.GetSimilarServicesAsync(current.Id, 3);
+            if (r?.Items != null && r.Items.Any())
+            {
+                similarServices = r.Items.ToList();
+                similarServicesLabel = "خدمات مشابهة قد تهمك";
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
 
+            // Fallback: smart cascade if endpoint returned empty
+            similarServices = await LoadSmartSimilarServicesAsync(current);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            similarServices = new();
+        }
+    }
+
+    private async Task CheckAuthAndFavoritesInBackgroundAsync(ServiceDto current)
+    {
         if (State.IsAdmin)
         {
             IsAdmin = true;
             CanEdit = true;
+            await InvokeAsync(StateHasChanged);
         }
 
-        // Auth check — non-blocking
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -2930,12 +3093,12 @@
                     }
                 }
 
-                CanEdit = IsAdmin || (!string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(service?.UserId) && string.Equals(service.UserId, myUserId, StringComparison.OrdinalIgnoreCase));
+                CanEdit = IsAdmin || (!string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(current?.UserId) && string.Equals(current.UserId, myUserId, StringComparison.OrdinalIgnoreCase));
 
                 // Sync favorite status
                 if (State.FavoriteServiceIds.Any())
                 {
-                    service.IsFavorite = State.IsServiceFavorite(service.Id);
+                    current.IsFavorite = State.IsServiceFavorite(current.Id);
                 }
                 else
                 {
@@ -2943,20 +3106,16 @@
                     if (favIds.Any())
                     {
                         State.FavoriteServiceIds = new HashSet<int>(favIds);
-                        service.IsFavorite = State.IsServiceFavorite(service.Id);
+                        current.IsFavorite = State.IsServiceFavorite(current.Id);
                     }
                 }
+
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Auth check error: {ex.Message}");
-        }
-        finally
-        {
-            await InvokeAsync(StateHasChanged);
-            
-            // Note: Share card upload happens inside OpenShareModal when the DOM element is visible
         }
     }
 
@@ -3152,28 +3311,58 @@
 
     private string? shareCardImageUrl;
 
+    private string FormatWorkDaysCompact(string? workDays)
+    {
+        if (string.IsNullOrWhiteSpace(workDays))
+            return "طوال الأسبوع";
+
+        var d = workDays.Trim();
+        if (d.Contains("طوال ايام الاسبوع") || d.Contains("طوال أيام الأسبوع") || 
+            d.Contains("طوال الاسبوع") || d.Contains("طوال الأسبوع") || 
+            d.Contains("يومياً") || d.Contains("يوميا") || d.Contains("كل يوم"))
+        {
+            return "طوال الأسبوع";
+        }
+
+        var cleaned = d;
+        if (cleaned.StartsWith("من ", StringComparison.OrdinalIgnoreCase))
+        {
+            cleaned = cleaned.Substring(3).Trim();
+        }
+        cleaned = cleaned.Replace(" الى ", " - ").Replace(" إلى ", " - ").Replace(" حتى ", " - ").Replace(" لغاية ", " - ");
+
+        return cleaned;
+    }
+
+    private string FormatWorkHoursCompact(string? workHours)
+    {
+        if (string.IsNullOrWhiteSpace(workHours))
+            return "";
+
+        var h = workHours.Trim();
+        if (h.StartsWith("من ", StringComparison.OrdinalIgnoreCase))
+        {
+            h = h.Substring(3).Trim();
+        }
+        h = h.Replace(" الى ", " - ").Replace(" إلى ", " - ").Replace(" حتى ", " - ");
+        return h;
+    }
+
     private string GetFormattedShortSchedule(string? workDays, string? workHours)
     {
-        if (string.IsNullOrWhiteSpace(workDays) && string.IsNullOrWhiteSpace(workHours))
+        var hasDays = !string.IsNullOrWhiteSpace(workDays);
+        var hasHours = !string.IsNullOrWhiteSpace(workHours);
+
+        if (!hasDays && !hasHours)
             return "طوال الأسبوع";
 
-        var days = (workDays ?? "").Trim();
-        if (days.Contains("طوال ايام الاسبوع") || days.Contains("طوال أيام الأسبوع") || days.Contains("طوال الاسبوع") || days.Contains("طوال الأسبوع") || days.Contains("يومياً") || days.Contains("يوميا"))
-        {
-            return "طوال الأسبوع";
-        }
-        
-        if (!string.IsNullOrWhiteSpace(days))
-        {
-            return days.Length > 16 ? days.Substring(0, 14) + ".." : days;
-        }
+        var d = hasDays ? FormatWorkDaysCompact(workDays) : "";
+        var h = hasHours ? FormatWorkHoursCompact(workHours) : "";
 
-        if (!string.IsNullOrWhiteSpace(workHours))
-        {
-            return workHours.Length > 16 ? workHours.Substring(0, 14) + ".." : workHours;
-        }
+        if (hasDays && hasHours)
+            return $"{d} ({h})";
 
-        return "متاح الآن";
+        return hasDays ? d : h;
     }
 
     private string GetCardBadgeLocation()

@@ -174,17 +174,19 @@
     
     private List<EnhancedAdDto>? ads;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
+    {
+        _ = LoadAdsAsync();
+    }
+
+    private async Task LoadAdsAsync()
     {
         try
         {
             ads = await Api.GetAdsByPlacementAsync(Placement);
-            if (ads != null)
+            if (ads != null && ads.Any())
             {
-                foreach (var ad in ads)
-                {
-                    _ = Api.TrackAdViewAsync(ad.Id);
-                }
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (Exception ex)

@@ -35,6 +35,9 @@ public class LocalReminderScheduler : ILocalReminderScheduler
         {
             _platformScheduler.Initialize();
 
+            // Purge cached legacy tester reminders
+            PurgeCachedTesterReminders();
+
             // Request permission quietly if not requested yet
             if (AreRemindersEnabled())
             {
@@ -47,6 +50,36 @@ public class LocalReminderScheduler : ILocalReminderScheduler
         catch (Exception ex)
         {
             Console.WriteLine($"[LocalReminderScheduler] Initialize error: {ex.Message}");
+        }
+    }
+
+    private void PurgeCachedTesterReminders()
+    {
+        try
+        {
+            var cached = GetCachedReminders();
+            var cleaned = cached.Where(r => 
+                !r.Title.Contains("مختبر") && 
+                !r.Title.Contains("المختبرين") && 
+                !r.Title.Contains("Google Play") &&
+                (r.Message == null || (!r.Message.Contains("مختبر") && !r.Message.Contains("المختبرين"))) &&
+                r.Id != 6 && r.Id != 9 && r.Id != 12 && r.Id != 13 && r.Id != 14 && r.Id != 15
+            ).ToList();
+
+            if (cleaned.Count != cached.Count)
+            {
+                var removed = cached.Except(cleaned).ToList();
+                foreach (var rem in removed)
+                {
+                    _platformScheduler.CancelNotification(rem.Id);
+                }
+                var json = JsonSerializer.Serialize(cleaned);
+                Preferences.Default.Set(PrefKeyCachedReminders, json);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[LocalReminderScheduler] Purge error: {ex.Message}");
         }
     }
 
@@ -91,7 +124,7 @@ public class LocalReminderScheduler : ILocalReminderScheduler
         try
         {
             var apiBase = Preferences.Default.Get("ApiBaseUrl", "https://khadamawy.eis-dev.com/").TrimEnd('/') + "/";
-            var url = $"{apiBase}v1/reminders/active?isTester=true&lang=ar";
+            var url = $"{apiBase}v1/reminders/active?isTester=false&lang=ar";
 
             var response = await _httpClient.GetAsync(url);
             if (response.IsSuccessStatusCode)
@@ -124,6 +157,15 @@ public class LocalReminderScheduler : ILocalReminderScheduler
     private void SyncWithPlatform(List<ActiveClientReminderDto> reminders)
     {
         if (!AreRemindersEnabled()) return;
+
+        // Strictly filter out any legacy or tester reminders
+        reminders = reminders.Where(r => 
+            !r.Title.Contains("مختبر") && 
+            !r.Title.Contains("المختبرين") && 
+            !r.Title.Contains("Google Play") &&
+            (r.Message == null || (!r.Message.Contains("مختبر") && !r.Message.Contains("المختبرين"))) &&
+            r.Id != 6 && r.Id != 9 && r.Id != 12 && r.Id != 13 && r.Id != 14 && r.Id != 15
+        ).ToList();
 
         // Reset and schedule fresh to ensure no orphaned alarms exist
         _platformScheduler.CancelAllNotifications();

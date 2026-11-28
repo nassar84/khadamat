@@ -5,13 +5,14 @@
 @inject ApiClient Api
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject Khadamat.BlazorUI.Services.SoundService SoundService
 
 <div class="search-page-wrapper">
 
     <!-- ═══ Sticky Search Header ═══ -->
     <div class="search-sticky-header">
         <div class="search-header-inner px-2 px-sm-3 py-2">
-            <button class="search-back-btn" @onclick="GoBack">
+            <button class="search-back-btn" @onclick="GoBack" title="رجوع">
                 <i class="fa-solid fa-arrow-right"></i>
             </button>
             <div class="search-live-input-wrap @(isSearchFocused ? "focused" : "")">
@@ -19,7 +20,7 @@
                 <input @ref="searchInputRef"
                        type="search"
                        class="search-live-input"
-                       placeholder="ابحث عن خدمة أو مهني..."
+                       placeholder="ابحث بالمهنة، الاسم، المنطقة، التخصص..."
                        @bind="currentQuery"
                        @bind:event="oninput"
                        @onkeydown="HandleKeyDown"
@@ -29,22 +30,175 @@
                        enterkeyhint="search" />
                 @if (!string.IsNullOrWhiteSpace(currentQuery))
                 {
-                    <button class="search-clear-btn" @onclick="ClearSearch">
+                    <button class="search-clear-btn" @onclick="ClearSearch" title="مسح">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 }
             </div>
-            @if (!string.IsNullOrWhiteSpace(currentQuery))
+
+            <!-- Filter Toggle Button with Badge -->
+            <button class="search-filter-btn @(showFilterDrawer || ActiveFiltersCount > 0 ? "active" : "")" 
+                    @onclick="ToggleFilters" 
+                    title="تصفية بالمحافظة والمدينة والتصنيف">
+                <i class="fa-solid fa-sliders"></i>
+                @if (ActiveFiltersCount > 0)
+                {
+                    <span class="filter-count-badge">@ActiveFiltersCount</span>
+                }
+            </button>
+
+            @if (!string.IsNullOrWhiteSpace(currentQuery) || ActiveFiltersCount > 0)
             {
-                <button class="search-do-btn" @onclick="DoSearch">بحث</button>
+                <button class="search-do-btn" @onclick="DoSearch">
+                    @if (isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                    }
+                    else
+                    {
+                        <span>بحث</span>
+                    }
+                </button>
             }
         </div>
+
+        <!-- ═══ Collapsible Smart Filters Drawer ═══ -->
+        @if (showFilterDrawer)
+        {
+            <div class="search-filters-drawer px-3 py-2.5 animate-slide-down">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small fw-bold text-dark d-flex align-items-center gap-1.5">
+                        <i class="fa-solid fa-filter text-primary"></i> فلترة ذكية لنتائج البحث
+                    </span>
+                    @if (ActiveFiltersCount > 0)
+                    {
+                        <button type="button" class="btn btn-link btn-sm text-danger p-0 extra-small text-decoration-none" @onclick="ClearAllFilters">
+                            <i class="fa-solid fa-rotate-left me-1"></i>مسح كل الفلاتر
+                        </button>
+                    }
+                </div>
+
+                <div class="row g-2">
+                    <!-- المحافظة -->
+                    <div class="col-6 col-md-3">
+                        <label class="filter-label">
+                            <i class="fa-solid fa-map-location-dot text-primary me-1"></i> المحافظة
+                        </label>
+                        <select class="form-select form-select-sm filter-select" value="@(selectedGovId?.ToString() ?? "")" @onchange="OnGovernorateChanged">
+                            <option value="">كل المحافظات</option>
+                            @if (governorates != null)
+                            {
+                                @foreach (var gov in governorates)
+                                {
+                                    <option value="@gov.Id">@gov.NameAr</option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- المدينة / المركز -->
+                    <div class="col-6 col-md-3">
+                        <label class="filter-label">
+                            <i class="fa-solid fa-city text-primary me-1"></i> المدينة / المركز
+                        </label>
+                        <select class="form-select form-select-sm filter-select" 
+                                value="@(selectedCityId?.ToString() ?? "")" 
+                                @onchange="OnCityChanged" 
+                                disabled="@(!selectedGovId.HasValue || isLoadingCities)">
+                            <option value="">@(selectedGovId.HasValue ? (isLoadingCities ? "جاري التحميل..." : "كل المدن والمراكز") : "اختر المحافظة أولاً")</option>
+                            @if (availableCities != null)
+                            {
+                                @foreach (var city in availableCities)
+                                {
+                                    <option value="@city.Id">@city.NameAr</option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- التصنيف الرئيسي -->
+                    <div class="col-6 col-md-3">
+                        <label class="filter-label">
+                            <i class="fa-solid fa-layer-group text-primary me-1"></i> التصنيف
+                        </label>
+                        <select class="form-select form-select-sm filter-select" value="@(selectedCategoryId?.ToString() ?? "")" @onchange="OnCategoryChanged">
+                            <option value="">كل التصنيفات</option>
+                            @if (mainCategories != null)
+                            {
+                                @foreach (var cat in mainCategories)
+                                {
+                                    <option value="@cat.Id">@cat.Name</option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    <!-- الترتيب -->
+                    <div class="col-6 col-md-3">
+                        <label class="filter-label">
+                            <i class="fa-solid fa-arrow-down-wide-short text-primary me-1"></i> الترتيب
+                        </label>
+                        <select class="form-select form-select-sm filter-select" value="@selectedSortBy" @onchange="OnSortChanged">
+                            <option value="">المقترح (الافتراضي)</option>
+                            <option value="rating">الأعلى تقييماً ⭐</option>
+                            <option value="latest">الأحدث إضافة 🕒</option>
+                            <option value="price-asc">الأقل سعراً 💰</option>
+                            <option value="price-desc">الأعلى سعراً</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ═══ Active Filter Badges Bar ═══ -->
+        @if (ActiveFiltersCount > 0)
+        {
+            <div class="search-active-chips-bar px-3 py-1.5 d-flex align-items-center gap-1.5 overflow-auto no-scrollbar">
+                <span class="extra-small text-muted fw-bold me-1 flex-shrink-0">
+                    <i class="fa-solid fa-filter me-1"></i>الفلاتر النشطة:
+                </span>
+                @if (selectedGovId.HasValue)
+                {
+                    var gName = governorates?.FirstOrDefault(g => g.Id == selectedGovId.Value)?.NameAr ?? "المحافظة";
+                    <span class="active-chip" @onclick="RemoveGovFilter">
+                        <i class="fa-solid fa-map-pin me-1 text-primary"></i>@gName
+                        <i class="fa-solid fa-xmark ms-1 chip-close"></i>
+                    </span>
+                }
+                @if (selectedCityId.HasValue)
+                {
+                    var cName = availableCities?.FirstOrDefault(c => c.Id == selectedCityId.Value)?.NameAr ?? "المدينة";
+                    <span class="active-chip" @onclick="RemoveCityFilter">
+                        <i class="fa-solid fa-building me-1 text-primary"></i>@cName
+                        <i class="fa-solid fa-xmark ms-1 chip-close"></i>
+                    </span>
+                }
+                @if (selectedCategoryId.HasValue)
+                {
+                    var catName = mainCategories?.FirstOrDefault(c => c.Id == selectedCategoryId.Value)?.Name ?? "التصنيف";
+                    <span class="active-chip" @onclick="RemoveCategoryFilter">
+                        <i class="fa-solid fa-tag me-1 text-primary"></i>@catName
+                        <i class="fa-solid fa-xmark ms-1 chip-close"></i>
+                    </span>
+                }
+                @if (!string.IsNullOrEmpty(selectedSortBy))
+                {
+                    <span class="active-chip" @onclick="RemoveSortFilter">
+                        <i class="fa-solid fa-arrow-down-short-wide me-1 text-primary"></i>@GetSortDisplayName(selectedSortBy)
+                        <i class="fa-solid fa-xmark ms-1 chip-close"></i>
+                    </span>
+                }
+                <button type="button" class="btn-clear-filters-pill ms-auto flex-shrink-0" @onclick="ClearAllFilters">
+                    مسح الكل
+                </button>
+            </div>
+        }
     </div>
 
     <!-- ═══ Content ═══ -->
     <div class="search-page-content px-3 pt-2">
 
-        @if (!hasSearched || string.IsNullOrWhiteSpace(currentQuery))
+        @if (!hasSearched)
         {
             <!-- Quick Suggestions -->
             @if (recentSearches.Any())
@@ -106,19 +260,46 @@
         }
         else
         {
-            <!-- ═══ Results ═══ -->
-            <div class="search-results-section">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+            <!-- ═══ Results Section ═══ -->
+            <div class="search-results-section pb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <div>
-                        <h6 class="fw-bold mb-0">نتائج: <span class="text-primary">"@searchedQuery"</span></h6>
+                        <h6 class="fw-bold mb-0">
+                            @if (!string.IsNullOrWhiteSpace(searchedQuery))
+                            {
+                                <span>نتائج البحث عن: <span class="text-primary">"@searchedQuery"</span></span>
+                            }
+                            else
+                            {
+                                <span>الخدمات المتاحة</span>
+                            }
+
+                            @if (selectedGovId.HasValue)
+                            {
+                                var govName = governorates?.FirstOrDefault(g => g.Id == selectedGovId.Value)?.NameAr;
+                                <span class="text-muted fw-normal ms-1 small">في @govName</span>
+                                @if (selectedCityId.HasValue)
+                                {
+                                    var cityName = availableCities?.FirstOrDefault(c => c.Id == selectedCityId.Value)?.NameAr;
+                                    <span class="text-muted fw-normal small"> - @cityName</span>
+                                }
+                            }
+                        </h6>
                         @if (results != null)
                         {
-                            <small class="text-muted">@results.Count نتيجة</small>
+                            <small class="text-muted">(@results.Count نتيجة متاحة)</small>
                         }
                     </div>
+
+                    @if (ActiveFiltersCount > 0 && results != null)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 extra-small" @onclick="ToggleFilters">
+                            <i class="fa-solid fa-sliders me-1"></i>تعديل الفلاتر
+                        </button>
+                    }
                 </div>
 
-                @if (results == null)
+                @if (isLoading || results == null)
                 {
                     <div class="row g-3">
                         <Khadamat.BlazorUI.Shared.SkeletonLoader Type="card" Count="4" />
@@ -128,18 +309,38 @@
                 {
                     <div class="no-results-card text-center py-5 animate-up">
                         <div class="no-results-icon mb-3">🔍</div>
-                        <h5 class="fw-bold">لا توجد نتائج</h5>
-                        <p class="text-muted small mb-3">لم نجد خدمات مطابقة لـ "@searchedQuery"</p>
+                        <h5 class="fw-bold">لا توجد نتائج مطابقة</h5>
+                        <p class="text-muted small mb-3">
+                            @if (!string.IsNullOrWhiteSpace(searchedQuery))
+                            {
+                                <span>لم نجد خدمات تطابق "@searchedQuery"</span>
+                                @if (selectedGovId.HasValue)
+                                {
+                                    <span> في المحافظة/المدينة المحددة</span>
+                                }
+                            }
+                            else
+                            {
+                                <span>لا توجد خدمات مسجلة في هذا الموقع أو التصنيف حالياً</span>
+                            }
+                        </p>
                         
-                        <div class="mb-4 p-3 rounded-4 bg-light border border-dashed d-inline-block text-center" style="max-width: 420px;">
-                            <p class="small text-muted mb-2">تعرف حد شاطر بيقدم خدمة في هذا المجال؟</p>
-                            <button class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm" @onclick="() => showNominateModal = true">
+                        <!-- Actions when no results -->
+                        <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                            @if (selectedGovId.HasValue || selectedCityId.HasValue)
+                            {
+                                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm" @onclick="ClearLocationFilters">
+                                    <i class="fa-solid fa-globe me-1"></i> البحث في جميع المحافظات
+                                </button>
+                            }
+                            <button type="button" class="btn btn-sm btn-success rounded-pill px-3 shadow-sm" @onclick="() => showNominateModal = true">
                                 <i class="fa-solid fa-user-plus me-1"></i> رشح صاحب خدمة الآن
                             </button>
                         </div>
 
-                        <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
-                            @foreach (var s in trendingSearches.Take(3))
+                        <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+                            <span class="extra-small text-muted w-100 mb-1">عمليات بحث شائعة مقترحة:</span>
+                            @foreach (var s in trendingSearches.Take(4))
                             {
                                 <span class="search-chip" @onclick="() => RunSearch(s)">@s</span>
                             }
@@ -186,11 +387,11 @@
         position: sticky;
         top: 0;
         z-index: 100;
-        background: rgba(248, 247, 255, 0.92);
+        background: rgba(248, 247, 255, 0.94);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
-        border-bottom: 1px solid rgba(99, 102, 241, 0.1);
-        padding-bottom: 2px;
+        border-bottom: 1px solid rgba(37, 99, 235, 0.12);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
     }
 
     .search-header-inner {
@@ -206,9 +407,9 @@
         width: 36px;
         height: 36px;
         border: none;
-        background: rgba(99, 102, 241, 0.08);
+        background: rgba(37, 99, 235, 0.08);
         border-radius: 12px;
-        color: var(--theme-primary, #2563eb);
+        color: var(--theme-primary, #1e40af);
         font-size: 0.95rem;
         display: flex;
         align-items: center;
@@ -255,18 +456,18 @@
         width: 100%;
         font-size: 0.9rem;
         font-weight: 500;
-        color: var(--text-body);
+        color: var(--text-body, #1e293b);
         direction: rtl;
         text-align: right;
     }
 
-    .search-live-input::placeholder { color: var(--text-placeholder); }
+    .search-live-input::placeholder { color: var(--text-placeholder, #94a3b8); }
     .search-live-input::-webkit-search-cancel-button { display: none; }
 
     .search-clear-btn {
         border: none;
         background: rgba(0,0,0,0.08);
-        color: var(--text-muted);
+        color: var(--text-muted, #64748b);
         width: 20px;
         height: 20px;
         border-radius: 50%;
@@ -279,8 +480,50 @@
         transition: all 0.2s;
     }
 
+    /* Filter Toggle Button */
+    .search-filter-btn {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        border: 1.5px solid rgba(37, 99, 235, 0.2);
+        background: white;
+        border-radius: 12px;
+        color: var(--theme-primary, #1e40af);
+        font-size: 0.95rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .search-filter-btn.active {
+        background: var(--theme-primary, #1e40af);
+        color: white;
+        border-color: var(--theme-primary, #1e40af);
+        box-shadow: 0 3px 10px rgba(30, 64, 175, 0.25);
+    }
+
+    .filter-count-badge {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        background: var(--theme-secondary, #f97316);
+        color: white;
+        border-radius: 50%;
+        width: 18px;
+        height: 18px;
+        font-size: 10px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid white;
+    }
+
     .search-do-btn {
-        background: linear-gradient(135deg, var(--theme-primary, #2563eb), var(--theme-secondary, #0ea5e9));
+        background: var(--brand-gradient, linear-gradient(135deg, #1e40af 0%, #2563eb 60%, #f97316 100%));
         color: white;
         border: none;
         border-radius: 12px;
@@ -296,182 +539,290 @@
 
     .search-do-btn:active { transform: scale(0.95); }
 
-    /* ── Sections ── */
-    .search-section { }
+    /* ── Collapsible Filters Drawer ── */
+    .search-filters-drawer {
+        background: rgba(255, 255, 255, 0.96);
+        border-top: 1px solid rgba(37, 99, 235, 0.08);
+        border-bottom: 1px solid rgba(37, 99, 235, 0.12);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+    }
 
+    .filter-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 3px;
+        display: block;
+    }
+
+    .filter-select {
+        border-radius: 10px;
+        font-size: 0.78rem;
+        border-color: rgba(37, 99, 235, 0.2);
+        background-color: #f8fafc;
+        font-weight: 600;
+        color: #1e293b;
+        padding-block: 4px;
+    }
+
+    .filter-select:focus {
+        border-color: var(--theme-primary, #2563eb);
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+        background-color: white;
+    }
+
+    /* ── Active Chips Bar ── */
+    .search-active-chips-bar {
+        background: #f1f5f9;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .active-chip {
+        display: inline-flex;
+        align-items: center;
+        background: white;
+        border: 1px solid rgba(37, 99, 235, 0.25);
+        border-radius: 16px;
+        padding: 3px 10px;
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #1e293b;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s;
+    }
+
+    .active-chip:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #b91c1c;
+    }
+
+    .chip-close {
+        font-size: 0.65rem;
+        color: #94a3b8;
+    }
+
+    .active-chip:hover .chip-close {
+        color: #b91c1c;
+    }
+
+    .btn-clear-filters-pill {
+        border: none;
+        background: transparent;
+        color: #ef4444;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 8px;
+    }
+
+    .btn-clear-filters-pill:hover {
+        background: rgba(239, 68, 68, 0.1);
+    }
+
+    /* ── Sections ── */
     .section-icon {
         width: 28px;
         height: 28px;
         border-radius: 8px;
-        background: rgba(99, 102, 241, 0.1);
+        background: rgba(37, 99, 235, 0.1);
+        color: var(--theme-primary, #2563eb);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
-        color: var(--theme-primary, #6366f1);
+        font-size: 0.82rem;
     }
 
     .section-icon.trending {
-        background: rgba(251, 113, 33, 0.1);
-        color: #f97316;
+        background: rgba(249, 115, 22, 0.12);
+        color: var(--theme-secondary, #f97316);
     }
 
     .btn-clear-all {
-        background: none;
         border: none;
-        color: #94a3b8;
-        font-size: 0.8rem;
+        background: none;
+        color: var(--text-muted, #64748b);
+        font-size: 0.78rem;
         cursor: pointer;
-        padding: 0;
+        padding: 2px 6px;
+        border-radius: 6px;
     }
 
-    /* ── Search chips ── */
+    .btn-clear-all:hover { color: #ef4444; background: rgba(239, 68, 68, 0.08); }
+
     .search-chip {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         background: white;
-        border: 1px solid rgba(99, 102, 241, 0.15);
-        border-radius: 50px;
-        padding: 7px 14px;
-        font-size: 0.85rem;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 20px;
+        padding: 6px 14px;
+        font-size: 0.82rem;
         font-weight: 600;
-        color: #374151;
+        color: var(--text-body, #1e293b);
         cursor: pointer;
         transition: all 0.2s;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
     }
 
-    .search-chip:active, .search-chip:hover {
-        background: var(--theme-primary, #6366f1);
-        color: white;
-        border-color: var(--theme-primary, #6366f1);
-        transform: scale(0.97);
+    .search-chip:hover {
+        border-color: var(--theme-primary, #2563eb);
+        color: var(--theme-primary, #2563eb);
+        background: rgba(37, 99, 235, 0.04);
+        transform: translateY(-1px);
     }
 
-    .chip-icon { font-size: 0.7rem; opacity: 0.6; }
+    .search-chip.recent .chip-icon {
+        font-size: 0.7rem;
+        color: var(--text-muted, #64748b);
+    }
 
     /* ── Trending list ── */
     .trending-list {
         background: white;
         border-radius: 16px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
         overflow: hidden;
-        border: 1px solid rgba(0,0,0,0.05);
-        box-shadow: 0 2px 12px rgba(0,0,0,0.04);
     }
 
     .trending-item {
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 13px 16px;
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.04);
         cursor: pointer;
         transition: background 0.15s;
-        direction: rtl;
-        border-bottom: 1px solid rgba(0,0,0,0.04);
     }
 
     .trending-item:last-child { border-bottom: none; }
-    .trending-item:active { background: rgba(99, 102, 241, 0.05); }
+    .trending-item:hover { background: rgba(37, 99, 235, 0.03); }
 
     .trending-rank {
-        width: 26px;
-        height: 26px;
-        border-radius: 8px;
-        background: rgba(0,0,0,0.05);
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        color: #64748b;
+        font-size: 0.75rem;
+        font-weight: 700;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
-        font-weight: 800;
-        color: var(--text-muted);
         flex-shrink: 0;
     }
 
     .trending-rank.top {
-        background: linear-gradient(135deg, #f97316, #ef4444);
-        color: white;
-        box-shadow: 0 2px 8px rgba(249, 115, 22, 0.35);
+        background: rgba(249, 115, 22, 0.12);
+        color: var(--theme-secondary, #f97316);
     }
 
     .trending-term {
         flex: 1;
-        font-size: 0.92rem;
+        font-size: 0.88rem;
         font-weight: 600;
-        color: var(--text-body);
+        color: var(--text-body, #1e293b);
     }
 
     .trending-arrow {
-        color: #22c55e;
         font-size: 0.75rem;
-        opacity: 0.7;
+        color: #10b981;
     }
 
     /* ── Quick categories ── */
     .quick-cats {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 10px;
+        gap: 8px;
     }
 
     .quick-cat-item {
         background: white;
+        border: 1px solid rgba(0, 0, 0, 0.06);
         border-radius: 14px;
-        padding: 12px 8px;
+        padding: 12px 6px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        border: 1px solid rgba(0,0,0,0.05);
-        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-        transition: all 0.2s;
-        text-align: center;
+        gap: 4px;
     }
 
-    .quick-cat-item:active {
-        transform: scale(0.95);
-        background: rgba(99, 102, 241, 0.05);
+    .quick-cat-item:hover {
+        border-color: var(--theme-primary, #2563eb);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
     }
 
-    .quick-cat-icon { font-size: 1.5rem; }
-
+    .quick-cat-icon { font-size: 1.4rem; }
     .quick-cat-item span {
-        font-size: 0.72rem;
-        font-weight: 700;
-        color: #374151;
-        line-height: 1.2;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-body, #1e293b);
     }
 
-    /* ── No results ── */
+    /* ── Empty state ── */
     .no-results-card {
         background: white;
         border-radius: 20px;
-        border: 1px solid rgba(0,0,0,0.05);
-        padding: 40px 20px;
+        padding: 32px 16px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
     }
 
-    .no-results-icon { font-size: 3.5rem; }
+    .no-results-icon { font-size: 3rem; }
 
-    /* ── Animations ── */
-    .animate-up { animation: slideUp 0.3s ease-out; }
-    @@keyframes slideUp {
+    .animate-slide-down {
+        animation: slideDown 0.25s ease-out forwards;
+    }
+
+    @@keyframes slideDown {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-up {
+        animation: fadeUp 0.35s ease forwards;
+    }
+
+    @@keyframes fadeUp {
         from { opacity: 0; transform: translateY(12px); }
-        to   { opacity: 1; transform: translateY(0); }
+        to { opacity: 1; transform: translateY(0); }
     }
 </style>
 
-@inject Khadamat.BlazorUI.Services.SoundService SoundService
 
 @code {
-    private bool showNominateModal = false;
     private string? currentQuery;
     private string? searchedQuery;
     private List<ServiceDto>? results;
     private List<EnhancedAdDto>? searchAds;
     private bool hasSearched = false;
     private bool isSearchFocused = false;
+    private bool isLoading = false;
+    private bool showNominateModal = false;
     private ElementReference searchInputRef;
+
+    // Smart Filter State
+    private bool showFilterDrawer = false;
+    private int? selectedGovId = null;
+    private int? selectedCityId = null;
+    private int? selectedCategoryId = null;
+    private string selectedSortBy = "";
+
+    private List<GovernorateDto>? governorates;
+    private List<CityDto> availableCities = new();
+    private List<MainCategoryDto>? mainCategories;
+    private bool isLoadingCities = false;
+
+    private int ActiveFiltersCount => 
+        (selectedGovId.HasValue ? 1 : 0) + 
+        (selectedCityId.HasValue ? 1 : 0) + 
+        (selectedCategoryId.HasValue ? 1 : 0) + 
+        (!string.IsNullOrEmpty(selectedSortBy) ? 1 : 0);
 
     private List<string> recentSearches = new() { "سباكة", "كهربائي", "تصميم شعار" };
 
@@ -497,9 +848,45 @@
     [SupplyParameterFromQuery(Name = "q")]
     public string? QueryFromUrl { get; set; }
 
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "govId")]
+    public int? GovIdFromUrl { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "cityId")]
+    public int? CityIdFromUrl { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "catId")]
+    public int? CatIdFromUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var govTask = Api.GetGovernoratesAsync();
+            var catTask = Api.GetMainCategoriesAsync();
+            await Task.WhenAll(govTask, catTask);
+            governorates = govTask.Result;
+            mainCategories = catTask.Result;
+
+            if (GovIdFromUrl.HasValue)
+            {
+                selectedGovId = GovIdFromUrl.Value;
+                availableCities = await Api.GetCitiesAsync(selectedGovId.Value);
+            }
+            if (CityIdFromUrl.HasValue) selectedCityId = CityIdFromUrl.Value;
+            if (CatIdFromUrl.HasValue) selectedCategoryId = CatIdFromUrl.Value;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Search] Init error: {ex.Message}");
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (firstRender && string.IsNullOrEmpty(QueryFromUrl))
         {
             try { await searchInputRef.FocusAsync(); } catch { }
         }
@@ -507,19 +894,149 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!string.IsNullOrEmpty(QueryFromUrl))
+        bool shouldSearch = false;
+        if (!string.IsNullOrEmpty(QueryFromUrl) && QueryFromUrl != currentQuery)
         {
             currentQuery = QueryFromUrl;
+            shouldSearch = true;
+        }
+        if (GovIdFromUrl.HasValue && GovIdFromUrl != selectedGovId)
+        {
+            selectedGovId = GovIdFromUrl;
+            if (selectedGovId.HasValue) availableCities = await Api.GetCitiesAsync(selectedGovId.Value);
+            shouldSearch = true;
+        }
+        if (shouldSearch)
+        {
             await DoSearch();
         }
     }
+
+    private void ToggleFilters()
+    {
+        showFilterDrawer = !showFilterDrawer;
+    }
+
+    private async Task OnGovernorateChanged(ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString();
+        if (int.TryParse(val, out var gId) && gId > 0)
+        {
+            selectedGovId = gId;
+            selectedCityId = null;
+            isLoadingCities = true;
+            StateHasChanged();
+            try
+            {
+                availableCities = await Api.GetCitiesAsync(gId);
+            }
+            finally
+            {
+                isLoadingCities = false;
+            }
+        }
+        else
+        {
+            selectedGovId = null;
+            selectedCityId = null;
+            availableCities.Clear();
+        }
+        await DoSearch();
+    }
+
+    private async Task OnCityChanged(ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString();
+        if (int.TryParse(val, out var cId) && cId > 0)
+        {
+            selectedCityId = cId;
+        }
+        else
+        {
+            selectedCityId = null;
+        }
+        await DoSearch();
+    }
+
+    private async Task OnCategoryChanged(ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString();
+        if (int.TryParse(val, out var catId) && catId > 0)
+        {
+            selectedCategoryId = catId;
+        }
+        else
+        {
+            selectedCategoryId = null;
+        }
+        await DoSearch();
+    }
+
+    private async Task OnSortChanged(ChangeEventArgs e)
+    {
+        selectedSortBy = e.Value?.ToString() ?? "";
+        await DoSearch();
+    }
+
+    private async Task RemoveGovFilter()
+    {
+        selectedGovId = null;
+        selectedCityId = null;
+        availableCities.Clear();
+        await DoSearch();
+    }
+
+    private async Task RemoveCityFilter()
+    {
+        selectedCityId = null;
+        await DoSearch();
+    }
+
+    private async Task RemoveCategoryFilter()
+    {
+        selectedCategoryId = null;
+        await DoSearch();
+    }
+
+    private async Task RemoveSortFilter()
+    {
+        selectedSortBy = "";
+        await DoSearch();
+    }
+
+    private async Task ClearLocationFilters()
+    {
+        selectedGovId = null;
+        selectedCityId = null;
+        availableCities.Clear();
+        await DoSearch();
+    }
+
+    private async Task ClearAllFilters()
+    {
+        selectedGovId = null;
+        selectedCityId = null;
+        selectedCategoryId = null;
+        selectedSortBy = "";
+        availableCities.Clear();
+        await DoSearch();
+    }
+
+    private string GetSortDisplayName(string sort) => sort switch
+    {
+        "rating" => "الأعلى تقييماً",
+        "latest" => "الأحدث",
+        "price-asc" => "الأقل سعراً",
+        "price-desc" => "الأعلى سعراً",
+        _ => "المقترح"
+    };
 
     private void OnSearchFocus() => isSearchFocused = true;
     private void OnSearchBlur()  => isSearchFocused = false;
 
     private async Task HandleKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(currentQuery))
+        if (e.Key == "Enter")
         {
             await DoSearch();
         }
@@ -533,26 +1050,43 @@
 
     private async Task DoSearch()
     {
-        if (string.IsNullOrWhiteSpace(currentQuery)) return;
+        var hasQuery = !string.IsNullOrWhiteSpace(currentQuery);
+        var hasFilters = selectedGovId.HasValue || selectedCityId.HasValue || selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedSortBy);
+
+        if (!hasQuery && !hasFilters)
+        {
+            hasSearched = false;
+            results = null;
+            return;
+        }
 
         _ = SoundService.PlayFindServiceAsync();
 
         searchedQuery = currentQuery;
         hasSearched = true;
+        isLoading = true;
         results = null;
+        StateHasChanged();
 
-        if (!recentSearches.Contains(currentQuery))
+        if (hasQuery && !recentSearches.Contains(currentQuery!))
         {
-            recentSearches.Insert(0, currentQuery);
+            recentSearches.Insert(0, currentQuery!);
             if (recentSearches.Count > 5) recentSearches.RemoveAt(5);
         }
 
         try
         {
-            var searchResultTask = Api.GetServicesAsync(search: currentQuery);
+            var searchResultTask = Api.GetServicesAsync(
+                search: currentQuery, 
+                governorateId: selectedGovId, 
+                cityId: selectedCityId, 
+                categoryId: selectedCategoryId, 
+                sortBy: string.IsNullOrEmpty(selectedSortBy) ? null : selectedSortBy,
+                pageSize: 30
+            );
             var searchAdsTask = Api.GetSearchAdsAsync();
             await Task.WhenAll(searchResultTask, searchAdsTask);
-            results = searchResultTask.Result.Items;
+            results = searchResultTask.Result?.Items ?? new();
             searchAds = searchAdsTask.Result;
         }
         catch (Exception ex)
@@ -560,16 +1094,26 @@
             Console.WriteLine($"Search error: {ex.Message}");
             results = new();
         }
-
-        await InvokeAsync(StateHasChanged);
+        finally
+        {
+            isLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void ClearSearch()
     {
         currentQuery = null;
         searchedQuery = null;
-        results = null;
-        hasSearched = false;
+        if (!selectedGovId.HasValue && !selectedCityId.HasValue && !selectedCategoryId.HasValue)
+        {
+            results = null;
+            hasSearched = false;
+        }
+        else
+        {
+            _ = DoSearch();
+        }
     }
 
     private void GoBack() => Navigation.NavigateTo("/");
@@ -579,4 +1123,3 @@
         Navigation.NavigateTo($"/service/{service.Id}");
     }
 }
-

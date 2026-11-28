@@ -39,6 +39,11 @@ public class UploadResult
     public string? Type { get; set; }
 
     /// <summary>
+    /// حجم الصورة بالكيلوبايت
+    /// </summary>
+    public double? SizeKb { get; set; }
+
+    /// <summary>
     /// رسالة الاستجابة من الخادم
     /// </summary>
     public string? Message { get; set; }

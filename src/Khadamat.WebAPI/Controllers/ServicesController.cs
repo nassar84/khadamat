@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Khadamat.Application.Common.Models;
 using Khadamat.Application.DTOs;
 using Khadamat.Application.Features.Services.Queries;
 using Khadamat.Application.Features.Services.Commands;
@@ -58,40 +59,19 @@ public class ServicesController : ControllerBase
         var result = await _mediator.Send(new GetServiceByIdQuery(id));
         if (result == null) return NotFound();
 
-        // Increment ViewsCount and ensure fresh verification / count data
-        try
-        {
-            var service = await _context.Services
-                .Include(s => s.ProviderProfile)
-                .FirstOrDefaultAsync(s => s.Id == id);
-
-            if (service != null)
-            {
-                service.IncrementViews();
-                await _context.SaveChangesAsync();
-                result.ViewsCount = service.ViewsCount;
-
-                if (service.ProviderProfile != null)
-                {
-                    result.IsProviderVerified = service.ProviderProfile.Verified;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[GetServiceById] Error tracking view/provider: {ex.Message}");
-        }
-
         // Check if current user favorited this service
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!string.IsNullOrEmpty(userId))
         {
-            result.IsFavorite = await _context.Favorites.AnyAsync(f => f.UserId == userId && f.ServiceId == id);
+            try
+            {
+                result.IsFavorite = await _context.Favorites.AnyAsync(f => f.UserId == userId && f.ServiceId == id);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[GetServiceById] Favorite check error: {ex.Message}");
+            }
         }
-
-        // Ensure LikesCount reflects the actual count of favorites / likes
-        int favCount = await _context.Favorites.CountAsync(f => f.ServiceId == id);
-        result.LikesCount = Math.Max(result.LikesCount, favCount);
 
         return Ok(result);
     }
@@ -606,25 +586,96 @@ public class ServicesController : ControllerBase
     [HttpGet("{id}/similar")]
     public async Task<IActionResult> GetSimilarServices(int id, [FromQuery] int count = 4)
     {
-        // For simplicity, using a direct query or MediatR if available.
-        // I'll check if there's a Query for this. If not, I'll create one.
-        // Since I don't want to create too many files, I'll use the existing GetServiceQuery with filters.
-        var service = await _mediator.Send(new GetServiceByIdQuery(id));
+        var service = await _context.Services.AsNoTracking()
+            .Where(s => s.Id == id)
+            .Select(s => new {
+                s.Id,
+                s.CategoryId,
+                s.SubCategoryId,
+                s.CityId,
+                GovernorateId = s.City != null ? (int?)s.City.GovernorateId : null
+            })
+            .FirstOrDefaultAsync();
+
         if (service == null) return NotFound();
 
-        var query = new GetServiceQuery
-        {
-            CategoryId = service.CategoryId,
-            SubCategoryId = service.SubCategoryId,
-            PageSize = count + 5, // extra to account for filtering
-            IsApproved = true,
-            ExcludeGovernment = true
-        };
+        var items = new List<ServiceDto>();
 
-        var result = await _mediator.Send(query);
-        // Exclude current service and government services from suggestions
-        result.Items = result.Items.Where(i => i.Id != id && !i.IsGovernment).Take(count).ToList();
-        return Ok(result);
+        // 1. Same subcategory + same city
+        if (service.SubCategoryId.HasValue && service.CityId.HasValue)
+        {
+            var query = new GetServiceQuery
+            {
+                SubCategoryId = service.SubCategoryId,
+                CityId = service.CityId,
+                PageSize = count + 2,
+                IsApproved = true,
+                ExcludeGovernment = true
+            };
+            var res = await _mediator.Send(query);
+            items.AddRange(res.Items.Where(i => i.Id != id && !i.IsGovernment && items.All(x => x.Id != i.Id)).Take(count - items.Count));
+        }
+
+        // 2. Same category + same city
+        if (items.Count < count && service.CategoryId.HasValue && service.CityId.HasValue)
+        {
+            var query = new GetServiceQuery
+            {
+                CategoryId = service.CategoryId,
+                CityId = service.CityId,
+                PageSize = count + 2,
+                IsApproved = true,
+                ExcludeGovernment = true
+            };
+            var res = await _mediator.Send(query);
+            items.AddRange(res.Items.Where(i => i.Id != id && !i.IsGovernment && items.All(x => x.Id != i.Id)).Take(count - items.Count));
+        }
+
+        // 3. Same subcategory + same governorate
+        if (items.Count < count && service.SubCategoryId.HasValue && service.GovernorateId.HasValue)
+        {
+            var query = new GetServiceQuery
+            {
+                SubCategoryId = service.SubCategoryId,
+                GovernorateId = service.GovernorateId,
+                PageSize = count + 2,
+                IsApproved = true,
+                ExcludeGovernment = true
+            };
+            var res = await _mediator.Send(query);
+            items.AddRange(res.Items.Where(i => i.Id != id && !i.IsGovernment && items.All(x => x.Id != i.Id)).Take(count - items.Count));
+        }
+
+        // 4. Same category + same governorate
+        if (items.Count < count && service.CategoryId.HasValue && service.GovernorateId.HasValue)
+        {
+            var query = new GetServiceQuery
+            {
+                CategoryId = service.CategoryId,
+                GovernorateId = service.GovernorateId,
+                PageSize = count + 2,
+                IsApproved = true,
+                ExcludeGovernment = true
+            };
+            var res = await _mediator.Send(query);
+            items.AddRange(res.Items.Where(i => i.Id != id && !i.IsGovernment && items.All(x => x.Id != i.Id)).Take(count - items.Count));
+        }
+
+        // 5. Fallback: latest
+        if (items.Count < count)
+        {
+            var query = new GetServiceQuery
+            {
+                SortBy = "latest",
+                PageSize = count + 2,
+                IsApproved = true,
+                ExcludeGovernment = true
+            };
+            var res = await _mediator.Send(query);
+            items.AddRange(res.Items.Where(i => i.Id != id && !i.IsGovernment && items.All(x => x.Id != i.Id)).Take(count - items.Count));
+        }
+
+        return Ok(new PaginatedResult<ServiceDto>(items, items.Count, 1, count));
     }
 
     [HttpPost("{id}/request-edit")]

@@ -13,8 +13,13 @@
     }
     else if (ads.Any())
     {
-        <!-- Slider Box: Single Slide Visible with Sliding Carousel Effect -->
-        <div class="ads-slider-box" @ontouchstart="HandleTouchStart" @ontouchend="HandleTouchEnd">
+        <!-- Slider Box: Fluid 3D Carousel with Alive Animations -->
+        <div class="ads-slider-box @(isHovered ? "is-hovered" : "")" 
+             @ontouchstart="HandleTouchStart" 
+             @ontouchend="HandleTouchEnd"
+             @onmouseenter="OnSliderMouseEnter"
+             @onmouseleave="OnSliderMouseLeave">
+            
             @for (int i = 0; i < ads.Count; i++)
             {
                 var ad = ads[i];
@@ -22,16 +27,17 @@
                 var imageUrl = ResolveAdImage(ad.ImageUrl);
                 var isActive = (i == currentIndex);
                 var isPrev = (i == (currentIndex - 1 + ads.Count) % ads.Count);
+                var isNext = (i == (currentIndex + 1) % ads.Count);
 
-                <div class="ad-slide @(isActive ? "active" : (isPrev ? "prev" : ""))" 
+                <div class="ad-slide @(isActive ? "active" : (isPrev ? "prev" : (isNext ? "next" : "hidden")))" 
                      @onclick="() => OnAdClick(ad)">
                     
-                    <!-- Ad Image: Fills the entire available space completely in width and height without any cropping -->
+                    <!-- Ad Image with Ken-Burns live breathing effect -->
                     @if (!string.IsNullOrEmpty(imageUrl))
                     {
                         <img src="@imageUrl" 
                              alt="@(!string.IsNullOrEmpty(ad.Title) ? ad.Title : "إعلان")" 
-                             class="ad-card-main-img" 
+                             class="ad-card-main-img @(isActive ? "kenburns-active" : "")" 
                              onerror="this.src='/images/ads/ad_electrician.jpg';" />
                     }
                     else
@@ -39,19 +45,26 @@
                         <div class="ad-card-gradient-bg"></div>
                     }
 
-                    <!-- No dark overlay over the images -->
+                    <!-- Top Floating Row: Audio Action Circle & Counter Badge -->
+                    <div class="ad-card-top-row">
+                        @if (ads.Count > 1)
+                        {
+                            <div class="ad-counter-glass" title="ترتيب الإعلان الحالي">
+                                <span class="fw-bold">@(currentIndex + 1)</span>
+                                <span class="counter-sep">/</span>
+                                <span class="opacity-75">@ads.Count</span>
+                            </div>
+                        }
 
-                    <!-- Top Floating Row: Audio Action Circle (ONLY shown if ad has video or audio) -->
-                    @if (!string.IsNullOrWhiteSpace(ad.VideoUrl) || ad.AdType == "Video")
-                    {
-                        <div class="ad-card-top-row">
+                        @if (!string.IsNullOrWhiteSpace(ad.VideoUrl) || ad.AdType == "Video")
+                        {
                             <button class="ad-audio-circle-mini" type="button" @onclick:stopPropagation="true" title="صوت">
                                 <i class="fa-solid fa-volume-high"></i>
                             </button>
-                        </div>
-                    }
+                        }
+                    </div>
 
-                    <!-- Bottom Content: Discreet subtle pill "التفاصيل ←" (no large text overlay) -->
+                    <!-- Bottom Content: Discreet subtle pill "التفاصيل ←" -->
                     <div class="ad-card-bottom-row">
                         <span class="ad-discreet-pill">
                             <span>التفاصيل</span>
@@ -60,16 +73,33 @@
                     </div>
                 </div>
             }
+
+            <!-- Floating Navigation Arrows -->
+            @if (ads.Count > 1)
+            {
+                <button class="slider-arrow prev" type="button" @onclick:stopPropagation="true" @onclick="PrevSlide" title="الشريحة السابقة">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+                <button class="slider-arrow next" type="button" @onclick:stopPropagation="true" @onclick="NextSlide" title="الشريحة التالية">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+
+                <!-- Ambient Autoplay Progress Bar -->
+                <div class="slider-progress-track">
+                    <div class="slider-progress-bar @(isHovered ? "paused" : "")" @key="progressKey"></div>
+                </div>
+            }
         </div>
 
         @if (ads.Count > 1)
         {
-            <!-- Centered Indicators Below Cards: • • ▬ • • -->
+            <!-- Dynamic Indicators Bar with Glowing Pills -->
             <div class="ads-indicators-bar">
                 @for (int i = 0; i < ads.Count; i++)
                 {
                     var index = i;
                     <span class="indicator-pill @(i == currentIndex ? "active" : "")" 
+                          title="انتقال للإعلان @(index + 1)"
                           @onclick:stopPropagation="true"
                           @onclick="() => GoToSlide(index)"></span>
                 }
@@ -85,22 +115,7 @@
         margin-bottom: 24px;
     }
 
-    .live-dot-green {
-        display: inline-block;
-        width: 10px;
-        height: 10px;
-        background: #22c55e;
-        border-radius: 50%;
-        box-shadow: 0 0 10px rgba(34, 197, 94, 0.7);
-        animation: pulse-live 2s infinite;
-    }
-
-    @@keyframes pulse-live {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.6; transform: scale(1.2); }
-    }
-
-    /* Slider Container: Single Card visible, stacked slides */
+    /* Slider Box: 3D Stage with Modern Shadow and Subtle Border */
     .ads-slider-box {
         position: relative;
         width: 100%;
@@ -108,17 +123,25 @@
         border-radius: 26px;
         overflow: hidden;
         background: #0f172a;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.4), 0 0 20px rgba(99, 102, 241, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.1);
         user-select: none;
+        perspective: 1200px;
+        transition: box-shadow 0.4s ease, border-color 0.4s ease;
+    }
+
+    .ads-slider-box:hover {
+        box-shadow: 0 20px 42px -8px rgba(0, 0, 0, 0.5), 0 0 28px rgba(99, 102, 241, 0.22);
+        border-color: rgba(255, 255, 255, 0.2);
     }
 
     @@media (min-width: 768px) {
         .ads-slider-box {
-            height: 280px;
+            height: 285px;
         }
     }
 
-    /* Individual Slide: Slides and fades over each other */
+    /* Individual Slide: Fluid 3D Spring-Curve Transitions */
     .ad-slide {
         position: absolute;
         inset: 0;
@@ -132,26 +155,47 @@
         cursor: pointer;
         opacity: 0;
         pointer-events: none;
-        transform: translateX(40px) scale(0.98);
-        transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        transform: translate3d(70px, 0, -50px) scale(0.92);
+        filter: blur(3px);
+        transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
         z-index: 1;
+        will-change: transform, opacity, filter;
     }
 
     .ad-slide.active {
         opacity: 1;
         pointer-events: auto;
-        transform: translateX(0) scale(1);
-        z-index: 2;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0px);
+        z-index: 3;
     }
 
     .ad-slide.prev {
         opacity: 0;
         pointer-events: none;
-        transform: translateX(-40px) scale(0.98);
+        transform: translate3d(-70px, 0, -50px) scale(0.92);
+        filter: blur(3px);
+        z-index: 2;
+    }
+
+    .ad-slide.next {
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(70px, 0, -50px) scale(0.92);
+        filter: blur(3px);
         z-index: 1;
     }
 
-    /* Main Ad Image: Fills 100% of the entire available box area (width & height) without any cropping */
+    .ad-slide.hidden {
+        opacity: 0;
+        pointer-events: none;
+        transform: scale(0.85);
+        z-index: 0;
+    }
+
+    /* Main Ad Image: Full Fill with Dynamic Ken-Burns Breathing */
     .ad-card-main-img {
         position: absolute;
         inset: 0;
@@ -161,11 +205,16 @@
         object-position: center;
         z-index: 1;
         pointer-events: none;
-        transition: transform 0.4s ease;
+        transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .ads-slider-box:hover .ad-slide.active .ad-card-main-img {
-        transform: scale(1.02);
+    .kenburns-active {
+        animation: kenburnsBreathe 8s ease-in-out infinite alternate;
+    }
+
+    @@keyframes kenburnsBreathe {
+        0% { transform: scale(1.0); }
+        100% { transform: scale(1.045); }
     }
 
     .ad-card-gradient-bg {
@@ -175,23 +224,41 @@
         z-index: 0;
     }
 
-    .ad-card-overlay {
-        display: none !important;
-    }
-
-    /* Top Row: Mini Audio button */
+    /* Top Floating Row */
     .ad-card-top-row {
         position: relative;
-        z-index: 3;
+        z-index: 4;
         display: flex;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
         width: 100%;
     }
 
+    /* Glass Counter Badge */
+    .ad-counter-glass {
+        background: rgba(15, 23, 42, 0.65);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        font-size: 0.72rem;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+        direction: ltr;
+    }
+
+    .counter-sep {
+        opacity: 0.45;
+        font-size: 0.65rem;
+    }
+
     .ad-audio-circle-mini {
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
         border-radius: 50%;
         background: rgba(15, 23, 42, 0.65);
         backdrop-filter: blur(8px);
@@ -201,25 +268,23 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.68rem;
+        font-size: 0.72rem;
         cursor: pointer;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
         transition: transform 0.2s ease, background 0.2s ease;
         padding: 0;
+        margin-right: auto;
     }
 
     .ad-audio-circle-mini:hover {
-        background: rgba(15, 23, 42, 0.85);
+        background: rgba(15, 23, 42, 0.9);
         transform: scale(1.1);
     }
-    .ad-audio-circle-mini:active {
-        transform: scale(0.92);
-    }
 
-    /* Bottom Row: Small subtle "التفاصيل" pill */
+    /* Bottom Row: Pill Button */
     .ad-card-bottom-row {
         position: relative;
-        z-index: 3;
+        z-index: 4;
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -228,35 +293,41 @@
     }
 
     .ad-discreet-pill {
-        background: rgba(15, 23, 42, 0.65);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        background: rgba(15, 23, 42, 0.7);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.25);
         color: #ffffff;
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         font-weight: 700;
-        padding: 4px 12px;
+        padding: 5px 14px;
         border-radius: 9999px;
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-        transition: transform 0.2s ease, background 0.2s ease;
+        gap: 6px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         white-space: nowrap;
         cursor: pointer;
     }
 
     .ad-discreet-pill:hover {
-        background: rgba(15, 23, 42, 0.85);
-        transform: scale(1.05);
+        background: rgba(99, 102, 241, 0.85);
+        border-color: rgba(255, 255, 255, 0.5);
+        transform: translateY(-2px) scale(1.05);
+        box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
     }
 
     .ad-discreet-pill i {
-        font-size: 0.65rem;
-    }
+        font-size: 0.68rem;
+        transition: transform 0.2s ease;
     }
 
-    /* Navigation Arrows: semi-transparent, appear on hover/desktop */
+    .ad-discreet-pill:hover i {
+        transform: translateX(-3px);
+    }
+
+    /* Floating Navigation Arrows: semi-transparent, appear smoothly on hover/desktop */
     .slider-arrow {
         position: absolute;
         top: 50%;
@@ -264,26 +335,32 @@
         width: 38px;
         height: 38px;
         border-radius: 50%;
-        background: rgba(15, 23, 42, 0.5);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.25);
         color: #ffffff;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         cursor: pointer;
         z-index: 10;
-        transition: all 0.25s ease;
-        opacity: 0.75;
+        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        opacity: 0.6;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .ads-slider-box:hover .slider-arrow {
+        opacity: 0.9;
     }
 
     .slider-arrow:hover {
-        background: rgba(15, 23, 42, 0.85);
-        opacity: 1;
-        transform: translateY(-50%) scale(1.1);
-        border-color: rgba(255, 255, 255, 0.5);
+        background: rgba(99, 102, 241, 0.9);
+        opacity: 1 !important;
+        transform: translateY(-50%) scale(1.15);
+        border-color: rgba(255, 255, 255, 0.6);
+        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.5);
     }
 
     .slider-arrow.prev {
@@ -294,30 +371,65 @@
         left: 12px;
     }
 
-    /* Indicators underneath the cards: • • ▬ • • */
+    /* Ambient Autoplay Progress Bar */
+    .slider-progress-track {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 3.5px;
+        background: rgba(255, 255, 255, 0.1);
+        z-index: 6;
+        overflow: hidden;
+    }
+
+    .slider-progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+        box-shadow: 0 0 10px rgba(168, 85, 247, 0.8);
+        width: 0%;
+        animation: progressSlide 5s linear forwards;
+    }
+
+    .slider-progress-bar.paused {
+        animation-play-state: paused;
+    }
+
+    @@keyframes progressSlide {
+        0% { width: 0%; }
+        100% { width: 100%; }
+    }
+
+    /* Dynamic Indicators Bar */
     .ads-indicators-bar {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        margin-top: 12px;
+        gap: 7px;
+        margin-top: 14px;
     }
 
     .indicator-pill {
-        width: 7px;
-        height: 7px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         background: rgba(148, 163, 184, 0.35);
         cursor: pointer;
-        transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        position: relative;
+    }
+
+    .indicator-pill:hover {
+        background: rgba(99, 102, 241, 0.6);
+        transform: scale(1.25);
     }
 
     .indicator-pill.active {
-        width: 24px;
-        height: 7px;
-        border-radius: 4px;
-        background: #22c55e;
-        box-shadow: 0 0 10px rgba(34, 197, 94, 0.6);
+        width: 28px;
+        height: 8px;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #6366f1, #a855f7);
+        box-shadow: 0 0 12px rgba(168, 85, 247, 0.7);
     }
 
     .ads-skeleton {
@@ -338,6 +450,8 @@
     private int currentIndex = 0;
     private System.Timers.Timer? timer;
     private double touchStartX = 0;
+    private bool isHovered = false;
+    private int progressKey = 0;
 
     protected override void OnInitialized()
     {
@@ -353,9 +467,9 @@
             if (apiAds != null && apiAds.Any())
             {
                 ads = apiAds;
-                foreach (var ad in ads)
+                if (ads[0].Id > 0)
                 {
-                    _ = Api.TrackAdViewAsync(ad.Id);
+                    _ = Api.TrackAdViewAsync(ads[0].Id);
                 }
             }
             else
@@ -369,9 +483,10 @@
                 timer = new System.Timers.Timer(5000);
                 timer.Elapsed += async (s, e) => 
                 {
-                    if (ads != null && ads.Count > 1)
+                    if (ads != null && ads.Count > 1 && !isHovered)
                     {
                         currentIndex = (currentIndex + 1) % ads.Count;
+                        progressKey++;
                         await InvokeAsync(StateHasChanged);
                     }
                 };
@@ -386,6 +501,16 @@
             ads = GetCuratedFallbackAds();
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    private void OnSliderMouseEnter()
+    {
+        isHovered = true;
+    }
+
+    private void OnSliderMouseLeave()
+    {
+        isHovered = false;
     }
 
     private List<EnhancedAdDto> GetCuratedFallbackAds()
@@ -479,6 +604,7 @@
     {
         if (ads == null || ads.Count <= 1) return;
         currentIndex = (currentIndex + 1) % ads.Count;
+        progressKey++;
         ResetTimer();
     }
 
@@ -486,12 +612,15 @@
     {
         if (ads == null || ads.Count <= 1) return;
         currentIndex = (currentIndex - 1 + ads.Count) % ads.Count;
+        progressKey++;
         ResetTimer();
     }
 
     private void GoToSlide(int index)
     {
+        if (currentIndex == index) return;
         currentIndex = index;
+        progressKey++;
         ResetTimer();
     }
 

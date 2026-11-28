@@ -99,10 +99,17 @@ public class AuthController : ControllerBase
                 return Redirect($"{redirectUrl}?token={result.Data.Token}&refreshToken={result.Data.RefreshToken}");
             }
 
-            return Redirect($"{redirectUrl}?error={Uri.EscapeDataString(result.Message ?? "login_failed")}");
+            var errorDetail = result.Message ?? "login_failed";
+            if (result.Errors != null && result.Errors.Any())
+            {
+                errorDetail += ": " + string.Join(", ", result.Errors);
+            }
+            Serilog.Log.Warning("[ExternalLoginCallback] Auth failed for {Email}: {Error}", email, errorDetail);
+            return Redirect($"{redirectUrl}?error={Uri.EscapeDataString(errorDetail)}");
         }
         catch (System.Exception ex)
         {
+            Serilog.Log.Error(ex, "[ExternalLoginCallback] Unexpected exception: {Message}", ex.Message);
             return Redirect($"{redirectUrl}?error={Uri.EscapeDataString(ex.Message)}");
         }
     }

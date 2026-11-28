@@ -31,28 +31,57 @@
 
     var MATCH_ARABIC_KEYWORDS = [
         'هاتف', 'تليفون', 'موبايل', 'جوال', 'واتس', 'انستاباي',
-        'فودافون', 'محفظة', 'كاش', 'سعر', 'مبلغ', 'رقم'
+        'فودافون', 'محفظة', 'كاش', 'سعر', 'مبلغ'
     ];
 
     function isNumericOrPhoneInput(el) {
         if (!el || el.tagName !== 'INPUT') return false;
 
+        // 1. Explicit exclusions for general text / username / login / search fields
+        if (el.hasAttribute('data-allow-all') || el.hasAttribute('data-text') || 
+            el.classList.contains('allow-all-chars') || el.classList.contains('no-en-numbers')) {
+            return false;
+        }
+
         var type = (el.getAttribute('type') || 'text').toLowerCase();
-        if (type === 'tel' || type === 'number') return true;
-
-        if (el.hasAttribute('data-en-numbers') || el.classList.contains('en-numbers')) return true;
-
-        var inputmode = (el.getAttribute('inputmode') || '').toLowerCase();
-        if (inputmode === 'tel' || inputmode === 'numeric' || inputmode === 'decimal') return true;
+        if (type === 'search' || type === 'email' || type === 'password' || 
+            type === 'file' || type === 'checkbox' || type === 'radio' || type === 'hidden') {
+            return false;
+        }
 
         var id = (el.id || '').toLowerCase();
         var name = (el.name || '').toLowerCase();
         var placeholder = (el.placeholder || '').toLowerCase();
         var ariaLabel = (el.getAttribute('aria-label') || '').toLowerCase();
         var className = (el.className || '').toLowerCase();
+        var autocomplete = (el.getAttribute('autocomplete') || '').toLowerCase();
 
+        // 2. Check if element is a username / login / auth / search box or multi-purpose field:
+        var allCombined = id + ' ' + name + ' ' + className + ' ' + placeholder + ' ' + ariaLabel + ' ' + autocomplete;
+        if (allCombined.indexOf('username') !== -1 || allCombined.indexOf('user_name') !== -1 ||
+            allCombined.indexOf('login') !== -1 || allCombined.indexOf('search') !== -1 ||
+            allCombined.indexOf('بحث') !== -1 || allCombined.indexOf('فلتر') !== -1 || 
+            allCombined.indexOf('filter') !== -1) {
+            return false;
+        }
+
+        // Multi-purpose placeholders (e.g. "اسم المستخدم أو رقم الهاتف", "الاسم، الهاتف، البريد، الخدمة...") are text fields!
+        if (placeholder.indexOf('الاسم') !== -1 || placeholder.indexOf('اسم') !== -1 ||
+            placeholder.indexOf('مستخدم') !== -1 || placeholder.indexOf('البريد') !== -1 ||
+            placeholder.indexOf('email') !== -1 || placeholder.indexOf('خدمة') !== -1 || 
+            placeholder.indexOf('،') !== -1 || placeholder.indexOf('أو') !== -1) {
+            return false;
+        }
+
+        // 3. Explicit numeric types
+        if (type === 'tel' || type === 'number') return true;
+        if (el.hasAttribute('data-en-numbers') || el.classList.contains('en-numbers')) return true;
+
+        var inputmode = (el.getAttribute('inputmode') || '').toLowerCase();
+        if (inputmode === 'tel' || inputmode === 'numeric' || inputmode === 'decimal') return true;
+
+        // 4. Keyword matches for dedicated phone/numeric fields only
         var combined = id + ' ' + name + ' ' + className;
-
         for (var i = 0; i < MATCH_KEYWORDS.length; i++) {
             if (combined.indexOf(MATCH_KEYWORDS[i]) !== -1) return true;
         }
@@ -66,7 +95,12 @@
     }
 
     function configureElement(el) {
-        if (!isNumericOrPhoneInput(el)) return;
+        if (!isNumericOrPhoneInput(el)) {
+            if (el && el.getAttribute && el.getAttribute('inputmode') === 'tel') {
+                el.removeAttribute('inputmode');
+            }
+            return;
+        }
 
         // Force English keyboard layout on mobile devices:
         // Virtual keyboards use lang="en" and dir="ltr" to switch to standard Latin/English keypad
@@ -116,6 +150,8 @@
         if (isNumericOrPhoneInput(e.target)) {
             configureElement(e.target);
             processValueChange(e.target);
+        } else if (e.target && e.target.getAttribute && e.target.getAttribute('inputmode') === 'tel') {
+            e.target.removeAttribute('inputmode');
         }
     }, true);
 
@@ -179,9 +215,14 @@
     function scanAndConfigureAll() {
         var inputs = document.querySelectorAll('input');
         for (var i = 0; i < inputs.length; i++) {
-            if (isNumericOrPhoneInput(inputs[i])) {
-                configureElement(inputs[i]);
-                processValueChange(inputs[i]);
+            var inp = inputs[i];
+            if (isNumericOrPhoneInput(inp)) {
+                configureElement(inp);
+                processValueChange(inp);
+            } else {
+                if (inp.getAttribute('inputmode') === 'tel') {
+                    inp.removeAttribute('inputmode');
+                }
             }
         }
     }
@@ -199,13 +240,20 @@
                 for (var j = 0; j < m.addedNodes.length; j++) {
                     var node = m.addedNodes[j];
                     if (node.nodeType === 1) {
-                        if (node.tagName === 'INPUT' && isNumericOrPhoneInput(node)) {
-                            configureElement(node);
+                        if (node.tagName === 'INPUT') {
+                            if (isNumericOrPhoneInput(node)) {
+                                configureElement(node);
+                            } else if (node.getAttribute('inputmode') === 'tel') {
+                                node.removeAttribute('inputmode');
+                            }
                         } else if (node.querySelectorAll) {
                             var subInputs = node.querySelectorAll('input');
                             for (var k = 0; k < subInputs.length; k++) {
-                                if (isNumericOrPhoneInput(subInputs[k])) {
-                                    configureElement(subInputs[k]);
+                                var sInp = subInputs[k];
+                                if (isNumericOrPhoneInput(sInp)) {
+                                    configureElement(sInp);
+                                } else if (sInp.getAttribute('inputmode') === 'tel') {
+                                    sInp.removeAttribute('inputmode');
                                 }
                             }
                         }

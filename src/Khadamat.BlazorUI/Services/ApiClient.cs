@@ -175,6 +175,47 @@ public class ApiClient
     }
 
     /// <summary>
+    /// دمج عدة صور لتوليد صورة متحركة بصيغة WebP بحركات وانتقالات احترافية للإعلانات
+    /// </summary>
+    public async Task<UploadResult?> GenerateAnimatedAdImageAsync(
+        IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile> files, 
+        string transition = "fade", 
+        int displaySeconds = 2,
+        long maxSizeBytes = 35 * 1024 * 1024)
+    {
+        try
+        {
+            if (files == null || files.Count < 2) return null;
+
+            using var content = new MultipartFormDataContent();
+            foreach (var file in files)
+            {
+                var ms = new MemoryStream();
+                await file.OpenReadStream(maxSizeBytes).CopyToAsync(ms);
+                var fileContent = new ByteArrayContent(ms.ToArray());
+                fileContent.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "image/jpeg" : file.ContentType);
+                content.Add(fileContent, "files", file.Name);
+            }
+
+            var query = $"v1/upload/animated-ad?transition={Uri.EscapeDataString(transition)}&displaySeconds={displaySeconds}";
+            var response = await _http.PostAsync(query, content);
+            if (response.IsSuccessStatusCode)
+            {
+                return await response.Content.ReadFromJsonAsync<UploadResult>();
+            }
+
+            var error = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"[GenerateAnimatedAdImageAsync] Failed: {response.StatusCode} — {error}");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[GenerateAnimatedAdImageAsync] Error: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
     /// رفع صورة Hero للصفحة الرئيسية — POST /v1/upload/hero?slot={slot}
     /// slot=1 → hero_banner1.webp, slot=2 → hero_banner2.webp ...
     /// </summary>
@@ -869,6 +910,20 @@ public class ApiClient
     {
         var response = await _http.DeleteAsync($"v1/ads/{id}");
         return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> ReorderAdsAsync(List<AdOrderDto> orderList)
+    {
+        try
+        {
+            var res = await _http.PutAsJsonAsync("v1/ads/reorder", orderList);
+            return res.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ApiClient] ReorderAdsAsync error: {ex.Message}");
+            return false;
+        }
     }
 
     public async Task TrackAdViewAsync(int adId)

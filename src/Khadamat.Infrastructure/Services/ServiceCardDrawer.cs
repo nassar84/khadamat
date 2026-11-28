@@ -20,6 +20,20 @@ public static class ServiceCardDrawer
     private const int HeaderHeight = 65;
     private const int FooterHeight = 100;
 
+    private static Font CreateSafeFont(string preferredFamily, float size, FontStyle style = FontStyle.Regular)
+    {
+        string[] candidates = { preferredFamily, "Tajawal", "Segoe UI", "Tahoma", "Arial", FontFamily.GenericSansSerif.Name };
+        foreach (var family in candidates)
+        {
+            try
+            {
+                return new Font(family, size, style);
+            }
+            catch { }
+        }
+        return new Font(FontFamily.GenericSansSerif, size, style);
+    }
+
     public static async Task<byte[]> GenerateCardPngBytesAsync(
         Service service,
         string serviceUrl,
@@ -32,7 +46,7 @@ public static class ServiceCardDrawer
         g.SmoothingMode = SmoothingMode.HighQuality;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
         // 1. Festive Background (Warm soft celebration gradient)
         using (var bgBrush = new LinearGradientBrush(
@@ -43,7 +57,11 @@ public static class ServiceCardDrawer
         }
 
         // 2. Ornate Festive Outer Border (Double Gold Ribbon Borders)
-        DrawFestiveOrnateBorder(g, TargetWidth, TargetHeight);
+        try
+        {
+            DrawFestiveOrnateBorder(g, TargetWidth, TargetHeight);
+        }
+        catch { }
 
         // 3. Inner White Card
         int cardW = TargetWidth - (CardMargin * 2);
@@ -77,7 +95,7 @@ public static class ServiceCardDrawer
         }
 
         // Header Title
-        using (var headerFont = new Font("Segoe UI", 18, FontStyle.Bold))
+        using (var headerFont = CreateSafeFont("Segoe UI", 18, FontStyle.Bold))
         using (var whiteBrush = new SolidBrush(Color.White))
         {
             var sf = new StringFormat
@@ -89,8 +107,12 @@ public static class ServiceCardDrawer
             g.DrawString("نرحب بانضمامكم إلى عائلة «مجتمع خدماوي»!", headerFont, whiteBrush, new RectangleF(headerRect.X + 40, headerRect.Y, headerRect.Width - 80, headerRect.Height), sf);
         }
         // Sparkle accents next to header text
-        DrawSparkle(g, CardMargin + 115, CardMargin + 32, 12, Color.FromArgb(254, 240, 138));
-        DrawSparkle(g, CardMargin + cardW - 115, CardMargin + 32, 12, Color.FromArgb(254, 240, 138));
+        try
+        {
+            DrawSparkle(g, CardMargin + 115, CardMargin + 32, 12, Color.FromArgb(254, 240, 138));
+            DrawSparkle(g, CardMargin + cardW - 115, CardMargin + 32, 12, Color.FromArgb(254, 240, 138));
+        }
+        catch { }
 
         // 5. Service Body (Image on Right, Details on Left)
         int bodyY = CardMargin + HeaderHeight;
@@ -99,20 +121,44 @@ public static class ServiceCardDrawer
         int detailsPanelW = cardW - imgPanelW;
 
         // Draw Right Photo Panel
-        await DrawImagePanelAsync(g, service, sourceImagePath, CardMargin + detailsPanelW, bodyY, imgPanelW, bodyH);
+        try
+        {
+            await DrawImagePanelAsync(g, service, sourceImagePath, CardMargin + detailsPanelW, bodyY, imgPanelW, bodyH);
+        }
+        catch { }
 
         // Draw Left Details Panel
-        DrawDetailsPanel(g, service, CardMargin, bodyY, detailsPanelW, bodyH);
+        try
+        {
+            DrawDetailsPanel(g, service, CardMargin, bodyY, detailsPanelW, bodyH);
+        }
+        catch { }
 
         // 6. Bottom Brand Gradient Footer Bar
         int footY = CardMargin + cardH - FooterHeight;
-        DrawFooter(g, serviceUrl, CardMargin, footY, cardW, FooterHeight);
+        try
+        {
+            DrawFooter(g, serviceUrl, CardMargin, footY, cardW, FooterHeight);
+        }
+        catch { }
 
         // 7. Festive Decorations Overlay (Balloons, Fireworks bursts, Confetti, Streamers)
-        DrawFestiveDecorations(g, TargetWidth, TargetHeight);
+        try
+        {
+            DrawFestiveDecorations(g, TargetWidth, TargetHeight);
+        }
+        catch { }
 
         using var ms = new MemoryStream();
-        bmp.Save(ms, ImageFormat.Png);
+        try
+        {
+            bmp.Save(ms, ImageFormat.Png);
+        }
+        catch
+        {
+            using var cloned = new Bitmap(bmp);
+            cloned.Save(ms, ImageFormat.Png);
+        }
         return ms.ToArray();
     }
 
@@ -170,7 +216,7 @@ public static class ServiceCardDrawer
         // Rating Badge (Top-Right on photo)
         using (var rBg = new SolidBrush(Color.FromArgb(230, 15, 23, 42)))
         using (var rPen = new Pen(Color.FromArgb(251, 191, 36), 2))
-        using (var rFont = new Font("Arial", 15, FontStyle.Bold))
+        using (var rFont = CreateSafeFont("Arial", 15, FontStyle.Bold))
         using (var rYellow = new SolidBrush(Color.FromArgb(251, 191, 36)))
         {
             var rRect = new Rectangle(x + w - 120, y + 14, 105, 38);
@@ -182,10 +228,10 @@ public static class ServiceCardDrawer
         // Price Badge (Bottom-Right on photo)
         string priceText = service.Price.HasValue && service.Price.Value > 0
             ? $"{service.Price.Value:N0} ج.م"
-            : "مجاناً";
+            : "حسب الاتفاق";
 
         using (var pBg = new SolidBrush(Color.FromArgb(16, 185, 129)))
-        using (var pFont = new Font("Segoe UI", 15, FontStyle.Bold))
+        using (var pFont = CreateSafeFont("Segoe UI", 15, FontStyle.Bold))
         using (var pWhite = new SolidBrush(Color.White))
         {
             var pRect = new Rectangle(x + 16, y + h - 52, 130, 40);
@@ -211,7 +257,7 @@ public static class ServiceCardDrawer
         var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
         // 1. Service Title (Large Bold Arabic)
-        using (var titleFont = new Font("Segoe UI", 24, FontStyle.Bold))
+        using (var titleFont = CreateSafeFont("Segoe UI", 24, FontStyle.Bold))
         using (var titleBrush = new SolidBrush(Color.FromArgb(15, 23, 42)))
         {
             g.DrawString(service.Name, titleFont, titleBrush, new RectangleF(x + 25, y + 16, w - 50, 55), rtl);
@@ -223,7 +269,7 @@ public static class ServiceCardDrawer
         using (var catBg = new SolidBrush(Color.FromArgb(224, 242, 254)))
         using (var catPen = new Pen(Color.FromArgb(186, 230, 253), 1))
         using (var catTxt = new SolidBrush(Color.FromArgb(3, 105, 161)))
-        using (var catF = new Font("Segoe UI", 12, FontStyle.Bold))
+        using (var catF = CreateSafeFont("Segoe UI", 12, FontStyle.Bold))
         {
             var cRect = new Rectangle(x + w - 310, bY, 285, 38);
             DrawRoundedRectangle(g, catBg, catPen, cRect, 8);
@@ -250,7 +296,7 @@ public static class ServiceCardDrawer
         using (var locBg = new SolidBrush(Color.FromArgb(254, 242, 242)))
         using (var locPen = new Pen(Color.FromArgb(254, 202, 202), 1))
         using (var locTxt = new SolidBrush(Color.FromArgb(185, 28, 28)))
-        using (var locF = new Font("Segoe UI", 12, FontStyle.Bold))
+        using (var locF = CreateSafeFont("Segoe UI", 12, FontStyle.Bold))
         {
             var lRect = new Rectangle(x + 25, bY, 360, 38);
             DrawRoundedRectangle(g, locBg, locPen, lRect, 8);
@@ -267,7 +313,7 @@ public static class ServiceCardDrawer
         using (var dBoxBg = new SolidBrush(Color.FromArgb(248, 250, 252)))
         using (var dBoxPen = new Pen(Color.FromArgb(226, 232, 240), 1))
         using (var dTxt = new SolidBrush(Color.FromArgb(51, 65, 85)))
-        using (var dFont = new Font("Segoe UI", 14, FontStyle.Regular))
+        using (var dFont = CreateSafeFont("Segoe UI", 14, FontStyle.Regular))
         {
             var dRect = new Rectangle(x + 25, descY, w - 50, 105);
             DrawRoundedRectangle(g, dBoxBg, dBoxPen, dRect, 10);
@@ -284,7 +330,7 @@ public static class ServiceCardDrawer
             using var phBg = new SolidBrush(Color.FromArgb(254, 226, 226));
             using var phPen = new Pen(Color.FromArgb(252, 165, 165), 1);
             using var phTxt = new SolidBrush(Color.FromArgb(153, 27, 27));
-            using var cFont = new Font("Segoe UI", 15, FontStyle.Bold);
+            using var cFont = CreateSafeFont("Segoe UI", 15, FontStyle.Bold);
 
             var phRect = new Rectangle(x + w - 325, cY, 300, 44);
             DrawRoundedRectangle(g, phBg, phPen, phRect, 10);
@@ -296,7 +342,7 @@ public static class ServiceCardDrawer
             using var waBg = new SolidBrush(Color.FromArgb(220, 252, 231));
             using var waPen = new Pen(Color.FromArgb(134, 239, 172), 1);
             using var waTxt = new SolidBrush(Color.FromArgb(21, 128, 61));
-            using var cFont = new Font("Segoe UI", 15, FontStyle.Bold);
+            using var cFont = CreateSafeFont("Segoe UI", 15, FontStyle.Bold);
 
             var waRect = new Rectangle(x + 25, cY, 330, 44);
             DrawRoundedRectangle(g, waBg, waPen, waRect, 10);
@@ -335,15 +381,15 @@ public static class ServiceCardDrawer
             }
             g.DrawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
-            using var qFont = new Font("Segoe UI", 12, FontStyle.Bold);
+            using var qFont = CreateSafeFont("Segoe UI", 12, FontStyle.Bold);
             using var wTxt = new SolidBrush(Color.White);
             g.DrawString("امسح الكود\nلتفاصيل الخدمة", qFont, wTxt, new RectangleF(qrX - 140, y + 18, 130, 65), rtl);
         }
         catch { }
 
         // Footer promo text
-        using (var p1Font = new Font("Segoe UI", 16, FontStyle.Bold))
-        using (var p2Font = new Font("Segoe UI", 12, FontStyle.Regular))
+        using (var p1Font = CreateSafeFont("Segoe UI", 16, FontStyle.Bold))
+        using (var p2Font = CreateSafeFont("Segoe UI", 12, FontStyle.Regular))
         using (var wTxt = new SolidBrush(Color.White))
         using (var gTxt = new SolidBrush(Color.FromArgb(226, 232, 240)))
         {
@@ -467,11 +513,12 @@ public static class ServiceCardDrawer
         using (var balloonPath = new GraphicsPath())
         {
             balloonPath.AddEllipse(-w / 2, -h / 2, w, h);
-            using (var brush = new PathGradientBrush(balloonPath))
+            using (var brush = new LinearGradientBrush(
+                new Point(-w / 2, -h / 2),
+                new Point(w / 2, h / 2),
+                highlightColor,
+                baseColor))
             {
-                brush.CenterPoint = new PointF(-w / 6, -h / 6);
-                brush.CenterColor = highlightColor;
-                brush.SurroundColors = new[] { baseColor };
                 g.FillPath(brush, balloonPath);
             }
         }

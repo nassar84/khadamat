@@ -582,8 +582,6 @@
     private bool showNominateModal = false;
     private List<ServiceDto>? featuredServices;
     private List<ServiceDto>? nearbyServices;
-    private List<MainCategoryDto>? mainCategories;
-    private List<MarketplaceItemDto>? latestMarketItems;
     private bool isMauiApp => AppState.IsMobileApp || AppState.IsNativeApp;
     private CancellationTokenSource _cts = new();
     private bool _disposed = false;
@@ -601,8 +599,6 @@
             if (query.ContainsKey("nativeapp")) AppState.IsNativeApp = true;
         }
 
-        Console.WriteLine($"ANTIGRAVITY_LOG: Home Page Initialized. IsMauiApp={isMauiApp}");
-        if (mainCategories == null) Console.WriteLine("ANTIGRAVITY_LOG: mainCategories is null on init");
         _ = LoadDataAsync(_cts.Token);
     }
 
@@ -626,69 +622,66 @@
     {
         try 
         {
-            // 1. Instant Load from Cache (Offline-First) - Parallelized
-            var cacheServicesTask = OfflineData.GetServicesAsync();
-            var cacheCatsTask = OfflineData.GetMainCategoriesAsync();
-            
-            await Task.WhenAll(cacheServicesTask, cacheCatsTask);
-            
-            var cachedServices = cacheServicesTask.Result;
-            var cachedCats = cacheCatsTask.Result;
-            
-            if (cachedServices != null && cachedServices.Any())
+            // 1. Instant Load from Cache (Offline-First) - Instant 0ms render
+            try
             {
-                var validCached = cachedServices.Where(s => !s.IsGovernment).ToList();
-                featuredServices = validCached.Take(6).ToList();
-                nearbyServices = validCached.Skip(1).Take(4).ToList();
+                var cachedServices = await OfflineData.GetServicesAsync();
+                if (cachedServices != null && cachedServices.Any())
+                {
+                    var validCached = cachedServices.Where(s => !s.IsGovernment).ToList();
+                    featuredServices = validCached.Take(6).ToList();
+                    nearbyServices = validCached.Skip(1).Take(4).ToList();
+                    await InvokeAsync(StateHasChanged);
+                }
             }
-            if (cachedCats != null && cachedCats.Any())
-            {
-                mainCategories = cachedCats;
-            }
-            
-            // Show cached data immediately if we have it
-            if (featuredServices != null || mainCategories != null)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            catch { }
 
             if (ct.IsCancellationRequested) return;
 
-            // 2. Parallel loading of fresh data from API
-            // ── خدمات مميزة: بدون فلتر مدينة دائماً (استثناء الخدمات الحكومية)
-            var servicesTask    = Api.GetServicesAsync(pageSize: 10, excludeGovernment: true);
-            var categoriesTask  = Api.GetMainCategoriesAsync();
-            var marketTask      = Api.GetLatestMarketplaceItemsAsync(6);
+            // 2. Start parallel API tasks for Featured Services and Nearby Services
+            var servicesTask = Api.GetServicesAsync(pageSize: 10, excludeGovernment: true);
 
-            await Task.WhenAll(servicesTask, categoriesTask, marketTask);
+            Task<PaginatedResult<ServiceDto>>? nearbyTask = null;
+            if (AppState.IsLoggedIn && AppState.CityId.HasValue)
+            {
+                nearbyTask = Api.GetServicesAsync(cityId: AppState.CityId, pageSize: 5, excludeGovernment: true);
+            }
 
+            // 3. Process Featured Services as soon as ready (Progressive Render)
+            var servicesResult = await servicesTask;
             if (ct.IsCancellationRequested) return;
-
-            var servicesResult = servicesTask.Result;
-            latestMarketItems  = marketTask.Result;
-            mainCategories     = categoriesTask.Result ?? mainCategories;
 
             if (servicesResult?.Items != null && servicesResult.Items.Any())
             {
                 featuredServices = servicesResult.Items.Where(s => !s.IsGovernment).Take(6).ToList();
-                await OfflineData.SaveServicesAsync(servicesResult.Items);
+                _ = OfflineData.SaveServicesAsync(servicesResult.Items);
+            }
+            else
+            {
+                featuredServices ??= new List<ServiceDto>();
             }
 
-            // ── الخدمات القريبة: مفلترة بمدينة/محافظة المستخدم إذا كان مسجلاً (استثناء الخدمات الحكومية)
-            if (AppState.IsLoggedIn && AppState.CityId.HasValue)
+            // If not logged in, nearby services can be quickly sliced from the general services list
+            if (nearbyTask == null)
             {
-                // أولاً: حاول بالمدينة
-                var byCityResult = await Api.GetServicesAsync(cityId: AppState.CityId, pageSize: 5, excludeGovernment: true);
+                nearbyServices = servicesResult?.Items?.Where(s => !s.IsGovernment).Skip(1).Take(4).ToList() ?? new List<ServiceDto>();
+                nearbyLocationName = null;
+            }
+
+            await InvokeAsync(StateHasChanged);
+
+            // 4. If logged in, process Nearby Services
+            if (nearbyTask != null)
+            {
+                var byCityResult = await nearbyTask;
                 var validCity = byCityResult?.Items?.Where(s => !s.IsGovernment).ToList();
                 if (validCity != null && validCity.Any())
                 {
                     nearbyServices = validCity;
-                    // اسم المدينة من أول خدمة
                     nearbyLocationName = validCity.FirstOrDefault()?.CityName;
                 }
                 else if (AppState.GovernorateId.HasValue)
                 {
-                    // ثانياً: إذا لا توجد نتائج في المدينة، جرب المحافظة
                     var byGovResult = await Api.GetServicesAsync(governorateId: AppState.GovernorateId, pageSize: 5, excludeGovernment: true);
                     nearbyServices = byGovResult?.Items?.Where(s => !s.IsGovernment).ToList() ?? new List<ServiceDto>();
                     nearbyLocationName = byGovResult?.Items?.FirstOrDefault()?.GovernorateName;
@@ -698,20 +691,8 @@
                     nearbyServices = new List<ServiceDto>();
                     nearbyLocationName = null;
                 }
-            }
-            else
-            {
-                // غير مسجل: أظهر خدمات عامة
-                nearbyServices     = servicesResult?.Items?.Where(s => !s.IsGovernment).Skip(1).Take(4).ToList() ?? new List<ServiceDto>();
-                nearbyLocationName = null;
-            }
-            if (mainCategories != null)
-                await OfflineData.SaveMainCategoriesAsync(mainCategories);
 
-            if (featuredServices == null)
-            {
-                featuredServices = new List<ServiceDto>();
-                nearbyServices ??= new List<ServiceDto>();
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (OperationCanceledException)
@@ -723,7 +704,6 @@
             Console.WriteLine($"API Error: {ex.Message}");
             featuredServices ??= new List<ServiceDto>();
             nearbyServices ??= new List<ServiceDto>();
-            mainCategories ??= new List<MainCategoryDto>();
         }
         finally
         {
@@ -737,8 +717,6 @@
     }
 
     private void OnServiceSelected(ServiceDto service) => Navigation.NavigateTo($"/service/{service.Id}");
-
-    private void OnCategorySelected(MainCategoryDto cat) => Navigation.NavigateTo($"/explore/main/{cat.Id}/{Uri.EscapeDataString(cat.Name)}");
 
     private void GoToRegisterProvider()
     {

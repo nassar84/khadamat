@@ -22,6 +22,7 @@ namespace Khadamat.Infrastructure.Identity;
 public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole>? _roleManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IConfiguration _configuration;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -31,6 +32,7 @@ public class AuthService : IAuthService
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole> roleManager,
         SignInManager<ApplicationUser> signInManager,
         IConfiguration configuration,
         IHttpContextAccessor httpContextAccessor,
@@ -39,6 +41,7 @@ public class AuthService : IAuthService
         Khadamat.Application.Interfaces.IImageStorageService imageStorage)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _httpContextAccessor = httpContextAccessor;
@@ -486,10 +489,10 @@ public class AuthService : IAuthService
                 {
                     UserName = username,
                     Email = email,
-                    FullName = name,
+                    FullName = !string.IsNullOrWhiteSpace(name) ? name : email.Split('@')[0],
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
-                    Role = UserRole.Client,
+                    Role = UserRole.User,
                     EmailConfirmed = true,
                     ProfileImageUrl = imageUrl,
                     IsVerified = true // External providers usually verify email
@@ -501,7 +504,13 @@ public class AuthService : IAuthService
                     return ApiResponse<AuthResponse>.Fail("فشل إنشاء مستخدم من خلال تسجيل الدخول الاجتماعي", createResult.Errors.Select(e => e.Description).ToList());
                 }
                 
-                await _userManager.AddToRoleAsync(user, UserRole.Client.ToString());
+                // Ensure default User role exists and assign it
+                var defaultRole = UserRole.User.ToString();
+                if (_roleManager != null && !await _roleManager.RoleExistsAsync(defaultRole))
+                {
+                    await _roleManager.CreateAsync(new IdentityRole(defaultRole));
+                }
+                await _userManager.AddToRoleAsync(user, defaultRole);
             }
             else
             {

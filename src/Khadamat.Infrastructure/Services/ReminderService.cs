@@ -285,12 +285,24 @@ public class ReminderService : IReminderService
         var lang = string.IsNullOrWhiteSpace(language) ? "ar" : language.Trim().ToLowerInvariant();
 
         var query = _context.ReminderCampaigns.AsNoTracking()
-            .Where(r => !r.IsDeleted && r.IsActive && r.Status == ReminderStatus.Active);
+            .Where(r => !r.IsDeleted && r.IsActive && r.Status == ReminderStatus.Active &&
+                        r.TargetAudience != ReminderTargetAudience.Testers &&
+                        !r.Title.Contains("مختبر") &&
+                        !r.Title.Contains("المختبرين") &&
+                        !r.Title.Contains("Google Play") &&
+                        (r.InternalDescription == null || !r.InternalDescription.Contains("الاختبار المغلق")));
 
         var list = await query.ToListAsync();
 
         var eligible = list.Where(r =>
         {
+            // Strictly exclude tester remnants
+            if (r.Title.Contains("مختبر") || r.Title.Contains("المختبرين") || r.Title.Contains("Google Play") ||
+                (r.Message != null && (r.Message.Contains("مختبر") || r.Message.Contains("المختبرين"))))
+            {
+                return false;
+            }
+
             // Date checks
             if (nowUtc < r.StartDate) return false;
             if (r.EndDate.HasValue && nowUtc > r.EndDate.Value) return false;

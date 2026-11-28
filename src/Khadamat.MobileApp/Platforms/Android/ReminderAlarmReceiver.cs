@@ -33,12 +33,55 @@ public class ReminderAlarmReceiver : BroadcastReceiver
         var ticks = intent.GetLongExtra("scheduled_time_ticks", 0);
         var intervalVal = intent.GetIntExtra("interval_value", 1);
 
+        // Permanently filter out legacy tester reminders (Google Play testing phase has ended)
+        bool isTesterReminder = title.Contains("مختبر") || 
+                                title.Contains("المختبرين") || 
+                                title.Contains("Google Play") || 
+                                message.Contains("مختبر") || 
+                                message.Contains("المختبرين") ||
+                                message.Contains("Google Play") ||
+                                id == 6 || id == 9 || id == 12 || id == 13 || id == 14 || id == 15;
+
+        if (isTesterReminder)
+        {
+            Console.WriteLine($"[ReminderAlarmReceiver] Permanently silenced legacy tester reminder ID {id}: '{title}'. Cancelling alarm.");
+            CancelAlarmAndDismiss(context, id);
+            return; // Terminate early: do NOT show notification and do NOT schedule next occurrence!
+        }
+
         Console.WriteLine($"[ReminderAlarmReceiver] Firing reminder ID {id}: '{title}'");
 
         ShowNotification(context, id, title, message, actionRoute);
 
         // Schedule next occurrence if recurring
         ScheduleNextOccurrence(context, intent, id, recurrence, ticks, intervalVal);
+    }
+
+    private static void CancelAlarmAndDismiss(Context context, int id)
+    {
+        try
+        {
+            var alarmManager = (AlarmManager?)context.GetSystemService(global::Android.Content.Context.AlarmService);
+            var intent = new Intent(context, Java.Lang.Class.FromType(typeof(ReminderAlarmReceiver)));
+            var pendingIntent = PendingIntent.GetBroadcast(
+                context,
+                id,
+                intent,
+                PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
+
+            if (pendingIntent != null && alarmManager != null)
+            {
+                alarmManager.Cancel(pendingIntent);
+                pendingIntent.Cancel();
+            }
+
+            var notificationManager = (NotificationManager?)context.GetSystemService(global::Android.Content.Context.NotificationService);
+            notificationManager?.Cancel(id);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ReminderAlarmReceiver] Error cancelling reminder ID {id}: {ex.Message}");
+        }
     }
 
     private void ShowNotification(Context context, int id, string title, string message, string actionRoute)

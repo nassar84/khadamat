@@ -18,6 +18,9 @@
             <button class="btn btn-primary-premium rounded-pill px-3 py-1.5 flex-grow-1 flex-lg-grow-0 fw-bold" @onclick="OpenAddModal">
                 <i class="fa-solid fa-plus me-1"></i> إعلان جديد
             </button>
+            <button class="btn btn-outline-success rounded-pill btn-sm px-3 flex-grow-1 flex-lg-grow-0 fw-bold" @onclick="OpenReorderSliderModal" title="التحكم في ترتيب ظهور شرائح الإعلانات في السلايدر">
+                <i class="fa-solid fa-arrow-down-up-across-line me-1"></i> ترتيب السلايدر
+            </button>
             <button class="btn btn-outline-secondary rounded-pill btn-sm px-3 flex-grow-1 flex-lg-grow-0" @onclick='() => Navigation.NavigateTo("/admin/ad-analytics")'>
                 <i class="fa-solid fa-chart-line me-1"></i> الإحصائيات
             </button>
@@ -311,7 +314,13 @@
                                      style="height: 180px; @(ad.ImageUrl?.StartsWith("hero-gradient") != true && !string.IsNullOrEmpty(ad.ImageUrl) ? $"background-image: url('{Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(ad.ImageUrl))}'); background-size: cover; background-position: center;" : "")">
                                 </div>
                             }
-                            <div class="ad-actions position-absolute top-0 end-0 p-2 d-flex gap-2">
+                            <div class="ad-actions position-absolute top-0 end-0 p-2 d-flex gap-2 align-items-center">
+                                @if (ad.Placement == "Slider")
+                                {
+                                    <span class="badge bg-primary bg-opacity-90 rounded-pill shadow-sm px-2 py-1" style="font-size: 0.72rem;" title="ترتيب العرض في السلايدر">
+                                        #@(ad.DisplayOrder > 0 ? ad.DisplayOrder.ToString() : "—")
+                                    </span>
+                                }
                                 <button class="btn btn-white btn-sm rounded-circle shadow-sm" @onclick="() => EditAd(ad)"><i class="fa-solid fa-pen text-primary"></i></button>
                                 <button class="btn btn-white btn-sm rounded-circle shadow-sm" @onclick="() => DeleteAd(ad)"><i class="fa-solid fa-trash text-danger"></i></button>
                             </div>
@@ -404,38 +413,175 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-bold">تحميل صورة الإعلان أو رابط</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control rounded-start-pill" @bind="currentAd.ImageUrl" placeholder="رابط خارجي أو اسم الصورة...">
-                            <label class="btn btn-primary rounded-end-pill mb-0 position-relative overflow-hidden cursor-pointer @(isUploadingImage ? "disabled" : "")" title="رفع صورة من الجهاز">
-                                @if (isUploadingImage)
-                                {
-                                    <span class="spinner-border spinner-border-sm me-1"></span>
-                                    <span class="small">جاري الرفع...</span>
-                                }
-                                else
-                                {
-                                    <i class="fa-solid fa-cloud-arrow-up me-1"></i>
-                                    <span class="small">رفع صورة</span>
-                                }
-                                <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
-                                           style="z-index: 5;"
-                                           OnChange="HandleFileSelected"
-                                           disabled="@isUploadingImage"
-                                           accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp,.heic,.heif,.avif" />
-                            </label>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0">صورة الإعلان</label>
+                            <button type="button" class="btn btn-sm @(showAnimatedUploadPanel ? "btn-primary" : "btn-outline-primary") rounded-pill py-0 px-2 extra-small"
+                                    @onclick="() => showAnimatedUploadPanel = !showAnimatedUploadPanel">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1 text-warning"></i>
+                                @(showAnimatedUploadPanel ? "رفع صورة عادية" : "✨ دمج صور متحركة")
+                            </button>
                         </div>
-                        <div class="form-text extra-small mt-1 text-primary">
-                            <i class="fa-solid fa-circle-info me-1"></i>
-                            <strong>الأبعاد الموصى بها:</strong> للسلايدر (1200×400 بكسل نسبة 3:1) | للجانبي (800×800 بكسل 1:1) | الهيرو (1920×1080 بكسل).
-                            <span class="text-muted d-block mt-0.5">يدعم JPG, PNG, WEBP, JFIF حتى 35MB وتُضغط تلقائياً.</span>
-                        </div>
+
+                        @if (!showAnimatedUploadPanel)
+                        {
+                            <div class="input-group">
+                                <input type="text" class="form-control rounded-start-pill" @bind="currentAd.ImageUrl" placeholder="رابط خارجي أو اسم الصورة...">
+                                <label class="btn btn-primary rounded-end-pill mb-0 position-relative overflow-hidden cursor-pointer @(isUploadingImage ? "disabled" : "")" title="رفع صورة من الجهاز">
+                                    @if (isUploadingImage)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                        <span class="small">جاري الرفع...</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-cloud-arrow-up me-1"></i>
+                                        <span class="small">رفع صورة</span>
+                                    }
+                                    <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                               style="z-index: 5;"
+                                               OnChange="HandleFileSelected"
+                                               disabled="@isUploadingImage"
+                                               accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp,.heic,.heif,.avif" />
+                                </label>
+                            </div>
+                            <div class="form-text extra-small mt-1 text-primary">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                <strong>الأبعاد الموصى بها:</strong> للسلايدر (1200×400 بكسل 3:1) | للجانبي والبوب أب (800×800 بكسل 1:1).
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Multi-image Animated Generator Panel -->
+                            <div class="card border-primary border-opacity-25 rounded-4 p-3 bg-light shadow-sm">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="small fw-bold text-primary">
+                                        <i class="fa-solid fa-film me-1"></i> دمج عدة صور في صورة متحركة واحدة
+                                    </span>
+                                    <span class="badge bg-primary text-white rounded-pill px-2 extra-small">WebP Animated</span>
+                                </div>
+
+                                <!-- Multi-file picker -->
+                                <div class="position-relative border-2 border-dashed border-primary rounded-3 p-3 text-center bg-white cursor-pointer hover-shadow">
+                                    <i class="fa-solid fa-images fs-3 text-primary mb-1"></i>
+                                    <div class="small fw-bold text-dark">اضغط لاختيار عدة صور (2 إلى 15 صورة)</div>
+                                    <div class="extra-small text-muted">اختر كل الصور التي تريد دمجها في هذا الإعلان</div>
+                                    <InputFile class="position-absolute top-0 start-0 w-100 h-100 opacity-0 cursor-pointer"
+                                               style="z-index: 15; cursor: pointer;"
+                                               OnChange="HandleMultiFilesSelected"
+                                               multiple
+                                               disabled="@(isGeneratingAnimation || isLoadingMultiFiles)"
+                                               accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.bmp" />
+                                </div>
+
+                                @if (isLoadingMultiFiles)
+                                {
+                                    <div class="mt-2 p-2 bg-light rounded text-center small text-primary d-flex align-items-center justify-content-center gap-2">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        <span>جاري قراءة الصور المختارة...</span>
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrEmpty(animationErrorMsg))
+                                {
+                                    <div class="alert alert-danger py-1.5 px-3 rounded-pill mt-2 extra-small d-flex align-items-center gap-2">
+                                        <i class="fa-solid fa-circle-exclamation text-danger"></i>
+                                        <span>@animationErrorMsg</span>
+                                    </div>
+                                }
+
+                                @if (selectedMultiFiles.Any())
+                                {
+                                    <!-- Thumbnails List -->
+                                    <div class="mt-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="extra-small fw-bold text-dark">الصور المختارة (@selectedMultiFiles.Count):</span>
+                                            <button type="button" class="btn btn-link btn-sm text-danger p-0 extra-small" @onclick="() => { selectedMultiFiles.Clear(); multiFilePreviews.Clear(); animationErrorMsg = null; }">مسح الكل</button>
+                                        </div>
+                                        <div class="d-flex gap-2 overflow-auto pb-1" style="-webkit-overflow-scrolling: touch;">
+                                            @for (int i = 0; i < selectedMultiFiles.Count; i++)
+                                            {
+                                                var idx = i;
+                                                <div class="position-relative flex-shrink-0 rounded-2 overflow-hidden border shadow-xs bg-light" style="width: 55px; height: 55px;">
+                                                    @if (idx < multiFilePreviews.Count)
+                                                    {
+                                                        <img src="@multiFilePreviews[idx]" class="w-100 h-100" style="object-fit: cover;" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted">
+                                                            <span class="spinner-border spinner-border-sm" style="width: 14px; height: 14px;"></span>
+                                                        </div>
+                                                    }
+                                                    <button type="button" class="btn btn-dark btn-sm position-absolute top-0 end-0 p-0 rounded-circle d-flex align-items-center justify-content-center"
+                                                            style="width: 18px; height: 18px; font-size: 10px; z-index: 5;"
+                                                            @onclick="() => RemoveSelectedMultiFile(idx)">
+                                                        <i class="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                    <span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 start-0 extra-small px-1" style="font-size: 9px; z-index: 5;">@(idx + 1)</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <!-- Animation Settings -->
+                                    <div class="row g-2 mt-2 pt-2 border-top">
+                                        <div class="col-7">
+                                            <label class="form-label extra-small fw-bold mb-1">تأثير الحركة والانتقال</label>
+                                            <select class="form-select form-select-sm rounded-pill" @bind="selectedTransition">
+                                                <option value="fade">🌟 تلاشي سينمائي (Cross-Fade)</option>
+                                                <option value="slide">➡️ انزلاق ديناميكي (Slide Left)</option>
+                                                <option value="slideright">⬅️ انزلاق معاكس (Slide Right)</option>
+                                                <option value="zoom">🔍 تكبير وتلاشي (Zoom & Fade)</option>
+                                                <option value="flash">⚡ وميض عصري (Flash & Glow)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-5">
+                                            <label class="form-label extra-small fw-bold mb-1">مدة كل صورة</label>
+                                            <select class="form-select form-select-sm rounded-pill" @bind="selectedDisplaySeconds">
+                                                <option value="1">سريع (1.5 ثانية)</option>
+                                                <option value="2">متوسط (2 ثوانٍ)</option>
+                                                <option value="3">هادئ (3 ثوانٍ)</option>
+                                                <option value="4">طويل (4 ثوانٍ)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Action Button -->
+                                    <div class="mt-3">
+                                        <button type="button" class="btn btn-primary w-100 rounded-pill py-2 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                                                disabled="@(isGeneratingAnimation || selectedMultiFiles.Count < 2)"
+                                                @onclick="GenerateAnimatedAd">
+                                            @if (isGeneratingAnimation)
+                                            {
+                                                <span class="spinner-border spinner-border-sm"></span>
+                                                <span>جاري دمج الصور وتوليد الحركة...</span>
+                                            }
+                                            else
+                                            {
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                                <span class="fw-bold">✨ دمج وتوليد الصورة المتحركة</span>
+                                            }
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(animationSuccessMsg))
+                        {
+                            <div class="alert alert-success py-1.5 px-3 rounded-pill mt-2 extra-small d-flex align-items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check text-success"></i>
+                                <span>@animationSuccessMsg</span>
+                            </div>
+                        }
+
                         @if (!string.IsNullOrEmpty(imagePreview))
                         {
                             <div class="mt-2 p-2 border rounded-3 bg-light text-center position-relative">
-                                <img src="@imagePreview" class="rounded shadow-sm" style="max-height: 90px; max-width: 100%; object-fit: contain;" />
-                                <div class="mt-1">
-                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" @onclick="() => { imagePreview = null; currentAd.ImageBase64 = null; currentAd.ImageUrl = null; }">
+                                <img src="@imagePreview" class="rounded shadow-sm" style="max-height: 120px; max-width: 100%; object-fit: contain;" />
+                                <div class="mt-1 d-flex justify-content-center align-items-center gap-2">
+                                    <span class="badge bg-success rounded-pill extra-small"><i class="fa-solid fa-eye me-1"></i>معاينة مباشرة</span>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-0 extra-small" @onclick="() => { imagePreview = null; currentAd.ImageBase64 = null; currentAd.ImageUrl = null; animationSuccessMsg = null; }">
                                         <i class="fa-solid fa-trash me-1"></i>حذف الصورة
                                     </button>
                                 </div>
@@ -455,18 +601,232 @@
                         </div>
                     </div>
 
-                    <div class="col-12 col-md-6">
-                        <label class="form-label small fw-bold">الخدمة المرتبطة (اختياري)</label>
-                        <select class="form-select rounded-pill" value="@(currentAd.ServiceId ?? 0)" @onchange="OnLinkedServiceChanged">
-                            <option value="0">-- بدون ربط بخدمة --</option>
-                            @foreach (var svc in availableServices)
+                    <div class="col-12">
+                        <div class="card border rounded-4 shadow-sm p-3 bg-light bg-opacity-50">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <label class="form-label small fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                                    <i class="fa-solid fa-link text-primary"></i>
+                                    الخدمة المرتبطة بالإعلان (ربط ذكي)
+                                </label>
+                                @if (currentAd.ServiceId.HasValue && currentAd.ServiceId > 0)
+                                {
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill extra-small">
+                                        <i class="fa-solid fa-check me-1"></i> تم الربط بخدمة
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary px-2 py-1 rounded-pill extra-small">
+                                        بدون ربط بخدمة
+                                    </span>
+                                }
+                            </div>
+
+                            @if (currentAd.ServiceId.HasValue && currentAd.ServiceId > 0)
                             {
-                                <option value="@svc.Id">[@svc.Id] @svc.Title (@(string.IsNullOrEmpty(svc.ProviderName) ? "بدون مزود" : svc.ProviderName))</option>
+                                var linkedSvc = availableServices.FirstOrDefault(s => s.Id == currentAd.ServiceId.Value);
+                                <div class="p-3 bg-white border border-primary-subtle rounded-3 shadow-sm d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3 mb-2">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0"
+                                             style="width: 48px; height: 48px; font-size: 1.25rem;">
+                                            <i class="fa-solid fa-briefcase"></i>
+                                        </div>
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="badge bg-primary text-white rounded-pill px-2 py-0.5 extra-small">#@currentAd.ServiceId</span>
+                                                <span class="fw-bold text-dark">@(linkedSvc?.Title ?? $"الخدمة #{currentAd.ServiceId}")</span>
+                                            </div>
+                                            <div class="text-muted extra-small mt-1 d-flex flex-wrap gap-2">
+                                                @if (!string.IsNullOrEmpty(linkedSvc?.ProviderName))
+                                                {
+                                                    <span><i class="fa-solid fa-user-tie me-1 text-primary"></i>المزود: <strong>@linkedSvc.ProviderName</strong></span>
+                                                }
+                                                @if (!string.IsNullOrEmpty(linkedSvc?.MainCategoryName) || !string.IsNullOrEmpty(linkedSvc?.CategoryName))
+                                                {
+                                                    <span><i class="fa-solid fa-layer-group me-1 text-info"></i>القسم: @(linkedSvc?.MainCategoryName ?? linkedSvc?.CategoryName)</span>
+                                                }
+                                                @if (!string.IsNullOrEmpty(linkedSvc?.CityName))
+                                                {
+                                                    <span><i class="fa-solid fa-location-dot me-1 text-danger"></i>@linkedSvc.CityName</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2 w-100 w-sm-auto justify-content-end">
+                                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3"
+                                                @onclick="() => isServicePickerExpanded = !isServicePickerExpanded">
+                                            <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> تغيير الخدمة
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3"
+                                                @onclick="UnlinkService" title="إلغاء ربط الإعلان بأي خدمة">
+                                            <i class="fa-solid fa-unlink me-1"></i> إلغاء الربط
+                                        </button>
+                                    </div>
+                                </div>
                             }
-                        </select>
-                        <div class="form-text extra-small mt-1 text-success">
-                            <i class="fa-solid fa-circle-info me-1"></i>
-                            عند اختيار خدمة، يتم تحديد الرابط والمزود تلقائياً.
+                            else if (!isServicePickerExpanded)
+                            {
+                                <div class="p-3 bg-white border border-dashed rounded-3 text-center">
+                                    <p class="text-muted small mb-2">لم يتم ربط هذا الإعلان بأي خدمة بعد. يمكنك ربطه لتوجيه العملاء فوراً لصفحة الخدمة وتعبئة بيانات الإعلان تلقائياً.</p>
+                                    <button type="button" class="btn btn-primary rounded-pill btn-sm px-4 shadow-sm"
+                                            @onclick="() => isServicePickerExpanded = true">
+                                        <i class="fa-solid fa-magnifying-glass me-1"></i> بحث واختيار خدمة لربطها بالإعلان
+                                    </button>
+                                </div>
+                            }
+
+                            @if (isServicePickerExpanded || (!currentAd.ServiceId.HasValue && isServicePickerExpanded))
+                            {
+                                <div class="bg-white border rounded-3 p-3 shadow-sm mt-2">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="small fw-bold text-dark">
+                                            <i class="fa-solid fa-filter me-1 text-primary"></i> فلتر وبحث ذكي عن الخدمات
+                                        </span>
+                                        @if (currentAd.ServiceId.HasValue && currentAd.ServiceId > 0)
+                                        {
+                                            <button type="button" class="btn-close" style="font-size: 0.75rem;" @onclick="() => isServicePickerExpanded = false"></button>
+                                        }
+                                    </div>
+
+                                    <!-- Filters row -->
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-12 col-md-5">
+                                            <div class="input-group input-group-sm">
+                                                <span class="input-group-text bg-light border-end-0">
+                                                    <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                                                </span>
+                                                <input type="text" class="form-control border-start-0 ps-0"
+                                                       placeholder="ابحث بالاسم، كود الخدمة (#12)، أو المزود..."
+                                                       value="@serviceSearchText"
+                                                       @oninput="(e) => serviceSearchText = e.Value?.ToString() ?? string.Empty" />
+                                                @if (!string.IsNullOrEmpty(serviceSearchText))
+                                                {
+                                                    <button class="btn btn-outline-secondary" type="button" @onclick="() => serviceSearchText = string.Empty">
+                                                        <i class="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                }
+                                                <button class="btn btn-primary px-2" type="button" @onclick="SearchServicesOnServer" disabled="@isSearchingServicesOnServer" title="بحث متقدم في قاعدة البيانات">
+                                                    @if (isSearchingServicesOnServer)
+                                                    {
+                                                        <span class="spinner-border spinner-border-sm"></span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <i class="fa-solid fa-cloud-arrow-down"></i>
+                                                    }
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-6 col-md-4">
+                                            <select class="form-select form-select-sm" value="@serviceCategoryFilter" @onchange="(e) => int.TryParse(e.Value?.ToString(), out serviceCategoryFilter)">
+                                                <option value="0">📂 جميع الأقسام الرئيسية</option>
+                                                @foreach (var cat in mainCategories)
+                                                {
+                                                    <option value="@cat.Id">@cat.Name</option>
+                                                }
+                                            </select>
+                                        </div>
+
+                                        <div class="col-6 col-md-3">
+                                            <select class="form-select form-select-sm" @bind="serviceProviderFilter">
+                                                <option value="">👤 جميع المزودين</option>
+                                                @foreach (var u in availableUsers.Where(u => u.IsProvider || u.Role == "Provider"))
+                                                {
+                                                    <option value="@u.Id">@u.FullName</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Results Counter & Controls -->
+                                    <div class="d-flex align-items-center justify-content-between px-1 mb-2 extra-small text-muted border-bottom pb-1">
+                                        <span>
+                                            عُثر على <strong>@FilteredServices.Count()</strong> خدمة مطابقة
+                                            @if (serviceCategoryFilter > 0 || !string.IsNullOrEmpty(serviceProviderFilter) || !string.IsNullOrEmpty(serviceSearchText))
+                                            {
+                                                <button type="button" class="btn btn-link p-0 extra-small text-danger ms-2"
+                                                        @onclick="() => { serviceSearchText = string.Empty; serviceCategoryFilter = 0; serviceProviderFilter = string.Empty; }">
+                                                    إلغاء الفلاتر
+                                                </button>
+                                            }
+                                        </span>
+                                        <span class="text-primary">
+                                            انقر على الخدمة لاختيارها فوراً
+                                        </span>
+                                    </div>
+
+                                    <!-- Services List -->
+                                    <div class="overflow-auto border rounded-3 p-1 bg-light" style="max-height: 220px; -webkit-overflow-scrolling: touch;">
+                                        @if (!FilteredServices.Any())
+                                        {
+                                            <div class="text-center py-4 text-muted small">
+                                                <i class="fa-solid fa-magnifying-glass-chart fs-3 d-block mb-2 text-secondary opacity-50"></i>
+                                                لم يتم العثور على خدمات مطابقة للفلاتر المحددة.
+                                                <div class="mt-2">
+                                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill extra-small px-3"
+                                                            @onclick="SearchServicesOnServer" disabled="@isSearchingServicesOnServer">
+                                                        <i class="fa-solid fa-cloud-arrow-down me-1"></i> بحث مباشر في قاعدة البيانات بالخادم
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex flex-column gap-1">
+                                                @foreach (var svc in FilteredServices)
+                                                {
+                                                    var isSelected = currentAd.ServiceId == svc.Id;
+                                                    <div class="p-2 rounded-3 border bg-white d-flex align-items-center justify-content-between gap-2 hover-service-row @(isSelected ? "border-primary bg-primary bg-opacity-10" : "")"
+                                                         style="cursor: pointer; transition: all 0.2s;"
+                                                         @onclick="() => SelectService(svc)">
+                                                        <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                                            <span class="badge @(isSelected ? "bg-primary" : "bg-secondary-subtle text-dark") px-2 py-1 rounded-pill extra-small flex-shrink-0">
+                                                                #@svc.Id
+                                                            </span>
+                                                            <div class="text-truncate">
+                                                                <div class="fw-bold small text-dark text-truncate">@svc.Title</div>
+                                                                <div class="extra-small text-muted text-truncate d-flex gap-2">
+                                                                    <span><i class="fa-solid fa-user-tag me-1 text-primary"></i>@(string.IsNullOrEmpty(svc.ProviderName) ? "بدون مزود" : svc.ProviderName)</span>
+                                                                    @if (!string.IsNullOrEmpty(svc.MainCategoryName) || !string.IsNullOrEmpty(svc.CategoryName))
+                                                                    {
+                                                                        <span>• @(svc.MainCategoryName ?? svc.CategoryName)</span>
+                                                                    }
+                                                                    @if (!string.IsNullOrEmpty(svc.CityName))
+                                                                    {
+                                                                        <span>• @svc.CityName</span>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="flex-shrink-0">
+                                                            @if (isSelected)
+                                                            {
+                                                                <span class="badge bg-primary text-white rounded-pill px-3 py-1 extra-small">
+                                                                    <i class="fa-solid fa-check me-1"></i> تم الاختيار
+                                                                </span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill extra-small px-3 py-0.5">
+                                                                    اختيار
+                                                                </button>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+
+                            <div class="form-text extra-small mt-2 text-success">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                عند اختيار أي خدمة، يقوم النظام تلقائياً بتحديد الرابط <code>/service/{id}</code> وتعيين صاحب الإعلان (المزود) والعنوان.
+                            </div>
                         </div>
                     </div>
 
@@ -722,6 +1082,122 @@
         </div>
     }
 
+    @if (showReorderModal)
+    {
+        <div class="modal-overlay" @onclick="CloseReorderModal">
+            <div class="glass-panel rounded-4 rounded-md-5 p-3 p-md-4 shadow-2xl animate-pop position-relative"
+                 style="max-width: 680px; width: 95%; max-height: 90vh; overflow-y: auto;"
+                 @onclick:stopPropagation="true" dir="rtl">
+                
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-success text-white rounded-circle p-2 d-flex align-items-center justify-content-center shadow-sm" style="width: 38px; height: 38px;">
+                            <i class="fa-solid fa-arrow-down-up-across-line"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-0 text-dark fs-6 fs-md-5">إعادة ترتيب شرائح السلايدر الرئيسي</h5>
+                            <small class="text-muted">تحكم في الترتيب الذي تظهر به الإعلانات في واجهة المستخدم</small>
+                        </div>
+                    </div>
+                    <button class="btn-close" @onclick="CloseReorderModal"></button>
+                </div>
+
+                @if (isReordering)
+                {
+                    <div class="text-center p-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="text-muted mt-2 small">جارٍ حفظ الترتيب الجديد للسلايدر...</p>
+                    </div>
+                }
+                else if (sliderAdsForReorder == null || !sliderAdsForReorder.Any())
+                {
+                    <div class="text-center p-4 text-muted">
+                        <i class="fa-solid fa-images fs-1 mb-2 opacity-50"></i>
+                        <p>لا توجد إعلانات سلايدر نشطة حالياً لإعادة ترتيبها.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info py-2 px-3 rounded-3 small mb-3 d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-circle-info fs-5 text-primary"></i>
+                        <span>استخدم أزرار <strong>للأعلى (▲)</strong> و <strong>للأسفل (▼)</strong> لنقل الإعلان وتغيير ترتيب عرضه.</span>
+                    </div>
+
+                    <div class="d-flex flex-column gap-2 mb-3">
+                        @for (int i = 0; i < sliderAdsForReorder.Count; i++)
+                        {
+                            var index = i;
+                            var item = sliderAdsForReorder[i];
+                            var isFirst = (index == 0);
+                            var isLast = (index == sliderAdsForReorder.Count - 1);
+
+                            <div class="card border rounded-3 p-2 px-3 shadow-2xs d-flex flex-row align-items-center justify-content-between gap-2 bg-white transition-all">
+                                <div class="d-flex align-items-center gap-2.5 overflow-hidden">
+                                    <div class="badge @(index == 0 ? "bg-warning text-dark" : "bg-primary-subtle text-primary") rounded-pill px-2.5 py-1.5 fw-bold fs-6 flex-shrink-0">
+                                        #@(index + 1)
+                                    </div>
+
+                                    <div class="rounded-3 overflow-hidden bg-light flex-shrink-0 border" style="width: 58px; height: 40px;">
+                                        @if (!string.IsNullOrEmpty(item.ImageUrl) && !item.ImageUrl.StartsWith("hero-gradient"))
+                                        {
+                                            <img src="@Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(item.ImageUrl))" class="w-100 h-100 object-fit-cover" onerror="this.src='/images/ads/ad_electrician.jpg';" />
+                                        }
+                                        else
+                                        {
+                                            <div class="w-100 h-100 @(item.ImageUrl ?? "hero-gradient-1")"></div>
+                                        }
+                                    </div>
+
+                                    <div class="text-truncate" style="max-width: 320px;">
+                                        <div class="fw-bold text-dark text-truncate small">@(!string.IsNullOrWhiteSpace(item.Title) ? item.Title : "بدون عنوان")</div>
+                                        <div class="d-flex align-items-center gap-2 extra-small text-muted">
+                                            <span class="badge @(item.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary") py-0 px-1.5">
+                                                @(item.IsActive ? "نشط" : "موقوف")
+                                            </span>
+                                            @if (item.ServiceId.HasValue)
+                                            {
+                                                <span><i class="fa-solid fa-link me-1"></i>خدمة #@item.ServiceId</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                    <button class="btn btn-outline-primary btn-sm rounded-circle p-0 d-flex align-items-center justify-content-center"
+                                            style="width: 32px; height: 32px;"
+                                            disabled="@isFirst"
+                                            title="تحريك لأعلى"
+                                            @onclick="() => MoveSliderAdUp(index)">
+                                        <i class="fa-solid fa-chevron-up"></i>
+                                    </button>
+                                    <button class="btn btn-outline-primary btn-sm rounded-circle p-0 d-flex align-items-center justify-content-center"
+                                            style="width: 32px; height: 32px;"
+                                            disabled="@isLast"
+                                            title="تحريك لأسفل"
+                                            @onclick="() => MoveSliderAdDown(index)">
+                                        <i class="fa-solid fa-chevron-down"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="text-muted extra-small">
+                            إجمالي شرائح السلايدر: <strong>@(sliderAdsForReorder?.Count ?? 0)</strong>
+                        </span>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-light rounded-pill px-3" @onclick="CloseReorderModal">إلغاء</button>
+                            <button type="button" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm" disabled="@(isReordering || sliderAdsForReorder == null || !sliderAdsForReorder.Any())" @onclick="SaveSliderOrder">
+                                <i class="fa-solid fa-floppy-disk me-1"></i> حفظ الترتيب
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
 <style>
     .ads-management-container {
         width: 100%;
@@ -791,6 +1267,12 @@
             width: 40px; height: 30px;
         }
     }
+
+    .hover-service-row:hover {
+        background-color: #f1f5f9 !important;
+        border-color: #6366f1 !important;
+        transform: translateX(-2px);
+    }
 </style>
 
 @code {
@@ -805,6 +1287,15 @@
     private int selectedSubCategoryId = 0;
     private int selectedDeepSubCategoryId = 0;
     private string? imagePreview;
+    private bool showAnimatedUploadPanel = false;
+    private List<Microsoft.AspNetCore.Components.Forms.IBrowserFile> selectedMultiFiles = new();
+    private List<string> multiFilePreviews = new();
+    private string selectedTransition = "fade";
+    private int selectedDisplaySeconds = 2;
+    private bool isGeneratingAnimation = false;
+    private bool isLoadingMultiFiles = false;
+    private string? animationSuccessMsg = null;
+    private string? animationErrorMsg = null;
     private bool showModal = false;
     private EnhancedAdDto currentAd = new();
     private string searchText = "";
@@ -817,6 +1308,13 @@
     private List<string> selectedDays = new();
 
     private bool isUploadingImage = false;
+
+    // Smart Service Selector state
+    private string serviceSearchText = "";
+    private int serviceCategoryFilter = 0;
+    private string serviceProviderFilter = "";
+    private bool isSearchingServicesOnServer = false;
+    private bool isServicePickerExpanded = false;
 
     // Hero banner upload state
     private List<Khadamat.Application.DTOs.HeroItemDto> heroImages = new();
@@ -929,7 +1427,7 @@
             await LoadAds();
             await LoadHeroImagesAsync();
             mainCategories = await Api.GetMainCategoriesAsync();
-            var svcResult = await Api.GetServicesAsync(isApproved: true, pageSize: 200);
+            var svcResult = await Api.GetServicesAsync(isApproved: true, pageSize: 500);
             availableServices = svcResult?.Items ?? new();
 
             try
@@ -1030,6 +1528,128 @@
         }
     }
 
+    private async Task HandleMultiFilesSelected(InputFileChangeEventArgs e)
+    {
+        animationErrorMsg = null;
+        animationSuccessMsg = null;
+        errorMessage = null;
+
+        IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile>? files = null;
+        try
+        {
+            files = e.GetMultipleFiles(20);
+        }
+        catch (Exception ex)
+        {
+            animationErrorMsg = "تم اختيار عدد كبير من الصور، يرجى اختيار حتى 15 صورة كحد أقصى.";
+            StateHasChanged();
+            return;
+        }
+
+        if (files == null || files.Count == 0) return;
+
+        selectedMultiFiles.Clear();
+        multiFilePreviews.Clear();
+
+        foreach (var file in files)
+        {
+            if (file.Size > 35 * 1024 * 1024) continue;
+            selectedMultiFiles.Add(file);
+        }
+
+        if (selectedMultiFiles.Count < 2)
+        {
+            animationErrorMsg = "يرجى اختيار صورتين على الأقل للدمج.";
+        }
+
+        isLoadingMultiFiles = true;
+        StateHasChanged();
+
+        try
+        {
+            var filesToProcess = selectedMultiFiles.ToList();
+            foreach (var file in filesToProcess)
+            {
+                try
+                {
+                    var resized = await file.RequestImageFileAsync("image/jpeg", 200, 200);
+                    using var ms = new MemoryStream();
+                    using var s = resized.OpenReadStream(10 * 1024 * 1024);
+                    await s.CopyToAsync(ms);
+                    multiFilePreviews.Add($"data:image/jpeg;base64,{Convert.ToBase64String(ms.ToArray())}");
+                    StateHasChanged();
+                }
+                catch (Exception pEx)
+                {
+                    Console.WriteLine($"[AdsManagement] Preview load error: {pEx.Message}");
+                }
+            }
+        }
+        finally
+        {
+            isLoadingMultiFiles = false;
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveSelectedMultiFile(int index)
+    {
+        if (index >= 0 && index < selectedMultiFiles.Count)
+        {
+            selectedMultiFiles.RemoveAt(index);
+            if (index < multiFilePreviews.Count)
+                multiFilePreviews.RemoveAt(index);
+            if (selectedMultiFiles.Count < 2)
+                animationErrorMsg = "يرجى اختيار صورتين على الأقل للدمج.";
+            else
+                animationErrorMsg = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task GenerateAnimatedAd()
+    {
+        if (selectedMultiFiles.Count < 2)
+        {
+            animationErrorMsg = "يرجى اختيار صورتين على الأقل للدمج";
+            return;
+        }
+
+        isGeneratingAnimation = true;
+        errorMessage = null;
+        animationErrorMsg = null;
+        animationSuccessMsg = null;
+        StateHasChanged();
+
+        try
+        {
+            var res = await Api.GenerateAnimatedAdImageAsync(selectedMultiFiles, selectedTransition, selectedDisplaySeconds);
+            if (res != null && res.Success && !string.IsNullOrEmpty(res.Filename))
+            {
+                currentAd.ImageUrl = res.Filename;
+                currentAd.ImageBase64 = null;
+                imagePreview = Api.GetAbsoluteUrl(res.Url ?? Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(res.Filename));
+                animationSuccessMsg = $"تم دمج الصور وتوليد الصورة المتحركة بنجاح! ({res.SizeKb} KB)";
+                showAnimatedUploadPanel = false;
+            }
+            else
+            {
+                animationErrorMsg = "تعذر توليد الصورة المتحركة. يرجى المحاولة مرة أخرى.";
+                errorMessage = animationErrorMsg;
+            }
+        }
+        catch (Exception ex)
+        {
+            animationErrorMsg = $"خطأ أثناء توليد الصورة المتحركة: {ex.Message}";
+            errorMessage = animationErrorMsg;
+        }
+        finally
+        {
+            isGeneratingAnimation = false;
+            StateHasChanged();
+        }
+    }
+
     private async Task ToggleAdStatus(EnhancedAdDto ad)
     {
         ad.IsActive = !ad.IsActive;
@@ -1099,12 +1719,32 @@
         subCategories.Clear();
         deepSubCategories.Clear();
         selectedDays = allDays.Keys.ToList(); // All days selected by default
+        
+        // Reset Smart Service Selector
+        serviceSearchText = string.Empty;
+        serviceCategoryFilter = 0;
+        serviceProviderFilter = string.Empty;
+        isServicePickerExpanded = false;
+
+        showAnimatedUploadPanel = false;
+        selectedMultiFiles.Clear();
+        multiFilePreviews.Clear();
+        animationSuccessMsg = null;
+        animationErrorMsg = null;
+        isLoadingMultiFiles = false;
+
         showModal = true;
     }
 
     private async Task EditAd(EnhancedAdDto ad)
     {
         imagePreview = null;
+        showAnimatedUploadPanel = false;
+        selectedMultiFiles.Clear();
+        multiFilePreviews.Clear();
+        animationSuccessMsg = null;
+        animationErrorMsg = null;
+        isLoadingMultiFiles = false;
         if (!string.IsNullOrEmpty(ad.ImageUrl) && !ad.ImageUrl.StartsWith("hero-gradient"))
         {
             imagePreview = Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.ImagePathResolver.Ad(ad.ImageUrl));
@@ -1142,6 +1782,29 @@
             CreatedBy = ad.CreatedBy,
             AdvertiserName = ad.AdvertiserName
         };
+
+        // Reset Smart Service Selector
+        serviceSearchText = string.Empty;
+        serviceCategoryFilter = 0;
+        serviceProviderFilter = string.Empty;
+        isServicePickerExpanded = false;
+
+        // Ensure linked service details are in cache
+        if (ad.ServiceId.HasValue && ad.ServiceId.Value > 0)
+        {
+            if (!availableServices.Any(s => s.Id == ad.ServiceId.Value))
+            {
+                try
+                {
+                    var s = await Api.GetServiceByIdAsync(ad.ServiceId.Value);
+                    if (s != null)
+                    {
+                        availableServices.Add(s);
+                    }
+                }
+                catch { }
+            }
+        }
 
         if (int.TryParse(currentAd.TargetCategories, out int cid)) 
         {
@@ -1227,6 +1890,108 @@
         }
     }
 
+    private IEnumerable<ServiceDto> FilteredServices
+    {
+        get
+        {
+            var query = availableServices.AsEnumerable();
+
+            // Filter by category
+            if (serviceCategoryFilter > 0)
+            {
+                query = query.Where(s => s.MainCategoryId == serviceCategoryFilter || s.CategoryId == serviceCategoryFilter);
+            }
+
+            // Filter by provider
+            if (!string.IsNullOrEmpty(serviceProviderFilter))
+            {
+                query = query.Where(s => s.UserId == serviceProviderFilter);
+            }
+
+            // Search by text (Title, Id, ProviderName, SubCategoryName, CategoryName, Specialization, CityName)
+            if (!string.IsNullOrWhiteSpace(serviceSearchText))
+            {
+                var term = serviceSearchText.Trim();
+                var termClean = term.TrimStart('#');
+                bool isId = int.TryParse(termClean, out int searchId);
+
+                query = query.Where(s =>
+                    (isId && s.Id == searchId) ||
+                    (!string.IsNullOrEmpty(s.Title) && s.Title.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(s.ProviderName) && s.ProviderName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(s.CategoryName) && s.CategoryName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(s.SubCategoryName) && s.SubCategoryName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(s.Specialization) && s.Specialization.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(s.CityName) && s.CityName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                );
+            }
+
+            return query;
+        }
+    }
+
+    private void SelectService(ServiceDto svc)
+    {
+        currentAd.ServiceId = svc.Id;
+        currentAd.TargetUrl = $"/service/{svc.Id}";
+        if (string.IsNullOrWhiteSpace(currentAd.Title))
+            currentAd.Title = svc.Title;
+        if (string.IsNullOrWhiteSpace(currentAd.Description))
+            currentAd.Description = svc.Description;
+        if (!string.IsNullOrEmpty(svc.UserId))
+            currentAd.CreatedBy = svc.UserId;
+
+        isServicePickerExpanded = false;
+        StateHasChanged();
+    }
+
+    private void UnlinkService()
+    {
+        currentAd.ServiceId = null;
+        if (currentAd.TargetUrl != null && currentAd.TargetUrl.StartsWith("/service/"))
+        {
+            currentAd.TargetUrl = null;
+        }
+        isServicePickerExpanded = false;
+        StateHasChanged();
+    }
+
+    private async Task SearchServicesOnServer()
+    {
+        if (isSearchingServicesOnServer) return;
+        isSearchingServicesOnServer = true;
+        StateHasChanged();
+        try
+        {
+            int? catId = serviceCategoryFilter > 0 ? serviceCategoryFilter : null;
+            var res = await Api.GetServicesAsync(
+                search: string.IsNullOrWhiteSpace(serviceSearchText) ? null : serviceSearchText.Trim(),
+                categoryId: catId,
+                isApproved: true,
+                pageSize: 50
+            );
+            if (res?.Items != null && res.Items.Count > 0)
+            {
+                foreach (var s in res.Items)
+                {
+                    if (!availableServices.Any(x => x.Id == s.Id))
+                    {
+                        availableServices.Add(s);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error searching services on server: {ex.Message}");
+        }
+        finally
+        {
+            isSearchingServicesOnServer = false;
+            StateHasChanged();
+        }
+    }
+
     private async Task DeleteAd(EnhancedAdDto ad)
     {
         if (await JS.InvokeAsync<bool>("confirm", $"هل أنت متأكد من حذف الإعلان: {ad.Title}؟"))
@@ -1238,6 +2003,108 @@
                 FilterAds(); // refresh filteredAds too
                 StateHasChanged();
             }
+        }
+    }
+
+    private bool showReorderModal = false;
+    private bool isReordering = false;
+    private List<EnhancedAdDto> sliderAdsForReorder = new();
+
+    private void OpenReorderSliderModal()
+    {
+        if (ads != null)
+        {
+            sliderAdsForReorder = ads
+                .Where(a => a.Placement == "Slider")
+                .OrderBy(a => a.DisplayOrder)
+                .ThenBy(a => a.Id)
+                .Select(a => new EnhancedAdDto
+                {
+                    Id = a.Id,
+                    Title = a.Title,
+                    ImageUrl = a.ImageUrl,
+                    Placement = a.Placement,
+                    DisplayOrder = a.DisplayOrder,
+                    IsActive = a.IsActive,
+                    ServiceId = a.ServiceId
+                })
+                .ToList();
+        }
+        else
+        {
+            sliderAdsForReorder = new();
+        }
+        showReorderModal = true;
+    }
+
+    private void CloseReorderModal()
+    {
+        showReorderModal = false;
+    }
+
+    private void MoveSliderAdUp(int index)
+    {
+        if (index > 0 && index < sliderAdsForReorder.Count)
+        {
+            var item = sliderAdsForReorder[index];
+            sliderAdsForReorder.RemoveAt(index);
+            sliderAdsForReorder.Insert(index - 1, item);
+        }
+    }
+
+    private void MoveSliderAdDown(int index)
+    {
+        if (index >= 0 && index < sliderAdsForReorder.Count - 1)
+        {
+            var item = sliderAdsForReorder[index];
+            sliderAdsForReorder.RemoveAt(index);
+            sliderAdsForReorder.Insert(index + 1, item);
+        }
+    }
+
+    private async Task SaveSliderOrder()
+    {
+        if (sliderAdsForReorder == null || !sliderAdsForReorder.Any()) return;
+
+        isReordering = true;
+        try
+        {
+            var orderList = new List<AdOrderDto>();
+            for (int i = 0; i < sliderAdsForReorder.Count; i++)
+            {
+                orderList.Add(new AdOrderDto
+                {
+                    Id = sliderAdsForReorder[i].Id,
+                    DisplayOrder = i + 1
+                });
+            }
+
+            var success = await Api.ReorderAdsAsync(orderList);
+            if (success)
+            {
+                foreach (var ord in orderList)
+                {
+                    var existing = ads?.FirstOrDefault(a => a.Id == ord.Id);
+                    if (existing != null)
+                    {
+                        existing.DisplayOrder = ord.DisplayOrder;
+                    }
+                }
+                FilterAds();
+                showReorderModal = false;
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", "فشل حفظ الترتيب. يرجى المحاولة مرة أخرى.");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", $"حدث خطأ: {ex.Message}");
+        }
+        finally
+        {
+            isReordering = false;
         }
     }
 }

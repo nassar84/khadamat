@@ -419,6 +419,29 @@ public class AdsController : ControllerBase
         return Ok(ApiResponse<bool>.Succeed(true));
     }
 
+    [HttpPut("reorder")]
+    [Authorize(Policy = "RequireAdmin")]
+    public async Task<IActionResult> ReorderAds([FromBody] List<AdOrderDto> orderList)
+    {
+        if (orderList == null || !orderList.Any())
+            return BadRequest(ApiResponse<bool>.Fail("قائمة الترتيب فارغة"));
+
+        var adIds = orderList.Select(o => o.Id).ToList();
+        var ads = await _context.Ads.Where(a => adIds.Contains(a.Id) && !a.IsDeleted).ToListAsync();
+
+        foreach (var item in orderList)
+        {
+            var ad = ads.FirstOrDefault(a => a.Id == item.Id);
+            if (ad != null)
+            {
+                ad.SetDisplayOrder(item.DisplayOrder);
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(ApiResponse<bool>.Succeed(true, "تم حفظ ترتيب الإعلانات بنجاح"));
+    }
+
     [HttpPost("{id}/track-view")]
     public async Task<IActionResult> TrackView(int id)
     {

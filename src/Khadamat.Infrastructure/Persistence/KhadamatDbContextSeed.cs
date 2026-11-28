@@ -875,7 +875,7 @@ public static class KhadamatDbContextSeed
 
     private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)
     {
-        string[] roles = { "SuperAdmin", "SystemAdmin", "User", "Provider" };
+        string[] roles = { "SuperAdmin", "SystemAdmin", "User", "Provider", "Client" };
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))

@@ -77,7 +77,12 @@ public class ReminderBackgroundWorker : BackgroundService
 
         // 1. Fetch currently active campaigns (lightweight query - excluding testers)
         var activeCampaigns = await db.ReminderCampaigns
-            .Where(r => r.IsActive && r.Status == ReminderStatus.Active && !r.IsDeleted && r.TargetAudience != ReminderTargetAudience.Testers)
+            .Where(r => r.IsActive && r.Status == ReminderStatus.Active && !r.IsDeleted && 
+                        r.TargetAudience != ReminderTargetAudience.Testers &&
+                        !r.Title.Contains("مختبر") &&
+                        !r.Title.Contains("المختبرين") &&
+                        !r.Title.Contains("Google Play") &&
+                        (r.InternalDescription == null || !r.InternalDescription.Contains("الاختبار المغلق")))
             .ToListAsync(cancellationToken);
 
         if (activeCampaigns.Count == 0) return;
