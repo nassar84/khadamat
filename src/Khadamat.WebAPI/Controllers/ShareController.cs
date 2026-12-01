@@ -11,6 +11,8 @@ using System.IO;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using Microsoft.EntityFrameworkCore;
+using Khadamat.Infrastructure.Services;
 
 namespace Khadamat.WebAPI.Controllers;
 
@@ -26,17 +28,20 @@ public class ShareController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _env;
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly Khadamat.Application.Interfaces.IServiceCardService _serviceCardService;
 
     public ShareController(
         IMediator mediator,
         IConfiguration configuration,
         IWebHostEnvironment env,
-        Khadamat.Application.Interfaces.IImageStorageService imageStorage)
+        Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        Khadamat.Application.Interfaces.IServiceCardService serviceCardService)
     {
         _mediator = mediator;
         _configuration = configuration;
         _env = env;
         _imageStorage = imageStorage;
+        _serviceCardService = serviceCardService;
     }
 
     /// <summary>
@@ -795,19 +800,118 @@ public class ShareController : ControllerBase
         if (baseUrl.Contains("localhost") || baseUrl.Contains("127.0.0.1"))
             baseUrl = _configuration["ApiSettings:WebAppBaseUrl"]?.TrimEnd('/') ?? "https://khadamawy.eis-dev.com";
 
-        var webRoot      = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var cardRelPath  = $"images/share_cards/card_{id}.png";
-        var cardFullPath = Path.Combine(webRoot, cardRelPath);
+        var cardRelPath = await _serviceCardService.GenerateCardAsync(id, force: false);
+        if (!string.IsNullOrEmpty(cardRelPath))
+        {
+            return Ok(new { success = true, cardExists = true, imageUrl = $"{baseUrl}/{cardRelPath}" });
+        }
 
-        // 1. Pre-generated card exists → return it
+        var webRoot      = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var directPath   = $"images/share_cards/card_{id}.png";
+        var cardFullPath = Path.Combine(webRoot, directPath);
+
+        // Pre-generated card exists → return it
         if (System.IO.File.Exists(cardFullPath))
         {
             var ts = System.IO.File.GetLastWriteTimeUtc(cardFullPath).Ticks;
-            return Ok(new { success = true, cardExists = true, imageUrl = $"{baseUrl}/{cardRelPath}?v={ts}" });
+            return Ok(new { success = true, cardExists = true, imageUrl = $"{baseUrl}/{directPath}?v={ts}" });
         }
 
-        // 2. Card does NOT exist yet → return success: false so client captures and uploads it
         return Ok(new { success = false, cardExists = false, imageUrl = (string?)null, message = "Card not generated yet" });
+    }
+
+    /// <summary>
+    /// Force-regenerates fresh share card image on demand.
+    /// POST /share/service/{id}/regenerate-card
+    /// </summary>
+    [HttpPost("service/{id:int}/regenerate-card")]
+    public async Task<IActionResult> RegenerateCard(int id)
+    {
+        var cardRelPath = await _serviceCardService.GenerateCardAsync(id, force: true);
+        if (string.IsNullOrEmpty(cardRelPath))
+            return BadRequest(new { success = false, message = "Failed to regenerate card" });
+
+        var scheme  = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme;
+        var host    = Request.Headers["X-Forwarded-Host"].FirstOrDefault()  ?? Request.Host.ToString();
+        string baseUrl = $"{scheme}://{host}".TrimEnd('/');
+        if (baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            baseUrl = "https://" + baseUrl[7..];
+        if (baseUrl.Contains("localhost") || baseUrl.Contains("127.0.0.1"))
+            baseUrl = _configuration["ApiSettings:WebAppBaseUrl"]?.TrimEnd('/') ?? "https://khadamawy.eis-dev.com";
+
+        return Ok(new { success = true, cardExists = true, imageUrl = $"{baseUrl}/{cardRelPath}" });
+    }
+
+    [HttpGet("service/{id:int}/card-diagnostic")]
+    public async Task<IActionResult> GetCardDiagnostic(int id)
+    {
+        var logs = new System.Collections.Generic.List<string>();
+        try
+        {
+            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+            var logoCandidate = Path.Combine(webRoot, "images", "logo.png");
+            logs.Add($"webRoot={webRoot}, logoExists={System.IO.File.Exists(logoCandidate)}");
+
+            var db = HttpContext.RequestServices.GetRequiredService<Khadamat.Infrastructure.Persistence.KhadamatDbContext>();
+            var domainService = await db.Services
+                .Include(s => s.Category)
+                .Include(s => s.SubCategory)
+                .Include(s => s.City).ThenInclude(c => c!.Governorate)
+                .Include(s => s.ProviderProfile)
+                .Include(s => s.Images)
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            if (domainService == null) return NotFound(new { error = "Domain service not found", logs });
+
+            logs.Add($"Domain service loaded: Id={domainService.Id}, Name={domainService.Name}");
+
+            string? sourceFile = null;
+            var firstImg = domainService.ImageUrl ?? domainService.Images?.FirstOrDefault()?.ImageUrl;
+            logs.Add($"firstImg={firstImg}");
+            if (!string.IsNullOrEmpty(firstImg) && !firstImg.Contains("/gen/") && !firstImg.Contains("/placeholders/"))
+            {
+                var cleanName = firstImg.TrimStart('/').Replace("images/services/", "").Replace("images/", "");
+                var testPath = _imageStorage.GetFilePath("services", cleanName);
+                if (System.IO.File.Exists(testPath)) sourceFile = testPath;
+            }
+            if (sourceFile == null && !string.IsNullOrEmpty(domainService.SubCategory?.ImageUrl))
+            {
+                var cleanName = domainService.SubCategory.ImageUrl.TrimStart('/').Replace("images/subcategories/", "");
+                var testPath = _imageStorage.GetFilePath("subcategories", cleanName);
+                if (System.IO.File.Exists(testPath)) sourceFile = testPath;
+                else
+                {
+                    var fallback = Path.Combine(webRoot, "images", "subcategories", cleanName);
+                    if (System.IO.File.Exists(fallback)) sourceFile = fallback;
+                }
+            }
+            logs.Add($"sourceFile={sourceFile}, exists={(sourceFile != null && System.IO.File.Exists(sourceFile))}");
+
+            logs.Add("Calling ServiceCardDrawer.GenerateCardPngBytesAsync...");
+            var bytes = await ServiceCardDrawer.GenerateCardPngBytesAsync(
+                domainService,
+                $"https://khadamawy.eis-dev.com/share/service/{id}",
+                sourceFile,
+                System.IO.File.Exists(logoCandidate) ? logoCandidate : null
+            );
+            logs.Add($"SUCCESS! Generated bytes length = {bytes.Length}");
+
+            if (Request.Query.ContainsKey("json"))
+            {
+                return Ok(new { success = true, bytesLength = bytes.Length, logs });
+            }
+
+            return File(bytes, "image/png");
+        }
+        catch (Exception ex)
+        {
+            logs.Add($"EXCEPTION: {ex.GetType().FullName}: {ex.Message}\n{ex.StackTrace}");
+            if (ex.InnerException != null)
+            {
+                logs.Add($"INNER EXCEPTION: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}\n{ex.InnerException.StackTrace}");
+            }
+            return Ok(new { success = false, logs });
+        }
     }
 
     /// <summary>
@@ -830,6 +934,17 @@ public class ShareController : ControllerBase
         {
             return PhysicalFile(fallbackCardPath, "image/png");
         }
+
+        // Try generating on the fly using ServiceCardService
+        try
+        {
+            await _serviceCardService.GenerateCardAsync(id, force: false);
+            if (System.IO.File.Exists(cardPath))
+            {
+                return PhysicalFile(cardPath, "image/png");
+            }
+        }
+        catch { }
 
         // 2. If a cached contained OG image exists, serve it
         var cachedOgPath = _imageStorage.GetFilePath("share_cards", $"og_contained_{id}.jpg");

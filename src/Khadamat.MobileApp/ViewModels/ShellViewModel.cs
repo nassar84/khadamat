@@ -85,6 +85,14 @@ public partial class ShellViewModel : ObservableObject
     private bool isProvider = false;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClient))]
+    [NotifyPropertyChangedFor(nameof(IsProviderActive))]
+    [NotifyPropertyChangedFor(nameof(IsAdminActive))]
+    [NotifyPropertyChangedFor(nameof(CurrentModeDisplayName))]
+    [NotifyPropertyChangedFor(nameof(ModeToggleLabel))]
+    private string activeAdminMode = "Admin"; // "Admin", "Provider", "Client"
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsClientMode))]
     [NotifyPropertyChangedFor(nameof(IsClient))]
     [NotifyPropertyChangedFor(nameof(IsProviderActive))]
@@ -92,13 +100,49 @@ public partial class ShellViewModel : ObservableObject
 
     public bool IsClientMode => !IsProviderMode;
 
-    public bool IsClient => IsAuthenticated && !IsAdmin && (!IsProvider || !IsProviderMode);
-    public bool IsProviderActive => IsAuthenticated && !IsAdmin && IsProvider && IsProviderMode;
-    public bool IsAdminActive => IsAuthenticated && IsAdmin;
+    public bool IsClient => IsAuthenticated && (
+        (!IsAdmin && (!IsProvider || !IsProviderMode)) ||
+        (IsAdmin && ActiveAdminMode == "Client")
+    );
+
+    public bool IsProviderActive => IsAuthenticated && (
+        (!IsAdmin && IsProvider && IsProviderMode) ||
+        (IsAdmin && ActiveAdminMode == "Provider")
+    );
+
+    public bool IsAdminActive => IsAuthenticated && (
+        IsAdmin && ActiveAdminMode == "Admin"
+    );
+
+    public bool CanSwitchMode => IsAdmin || IsProvider;
+
+    public string CurrentModeDisplayName => IsAdmin ? (
+        ActiveAdminMode == "Admin" ? (IsSuperAdmin ? "مدير خارق 🛡️" : "مدير نظام 🛡️") :
+        ActiveAdminMode == "Provider" ? "وضع مقدم خدمة ⭐️" : "وضع مستخدم عادي 👤"
+    ) : (
+        IsProviderActive ? "صاحب خدمة ⭐️" : "عميل 👤"
+    );
+
+    public string ModeToggleLabel => IsAdmin ? (
+        ActiveAdminMode == "Admin" ? "وضع مقدم خدمة 🔄" :
+        ActiveAdminMode == "Provider" ? "وضع مستخدم عادي 🔄" : "وضع الإدارة 🔄"
+    ) : "تبديل الوضع 🔄";
 
     [RelayCommand]
     private async Task ToggleMode()
     {
+        if (IsAdmin)
+        {
+            string nextMode = ActiveAdminMode switch
+            {
+                "Admin" => "Provider",
+                "Provider" => "Client",
+                _ => "Admin"
+            };
+            await SwitchAdminMode(nextMode);
+            return;
+        }
+
         if (!IsProvider) return;
         IsProviderMode = !IsProviderMode;
         Preferences.Default.Set("IsProviderMode", IsProviderMode);
@@ -132,6 +176,49 @@ public partial class ShellViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    public async Task SwitchAdminMode(string targetMode)
+    {
+        ActiveAdminMode = targetMode;
+        Preferences.Default.Set("ActiveAdminMode", targetMode);
+        Shell.Current.FlyoutIsPresented = false;
+
+        AuthChanged?.Invoke(this, EventArgs.Empty);
+
+        string targetRoute = targetMode switch
+        {
+            "Admin" => "admin",
+            "Provider" => "provider/dashboard",
+            _ => ""
+        };
+
+        try
+        {
+            var currentPage = Shell.Current.CurrentPage;
+            if (currentPage is NavigationPage navPage) currentPage = navPage.CurrentPage;
+
+            if (currentPage is Views.WebContainerPage webPage)
+            {
+                Console.WriteLine($"ANTIGRAVITY_LOG: SwitchAdminMode ({targetMode}) - navigating inside WebView to: /{targetRoute}");
+                await webPage.NavigateToInternalRoute(targetRoute);
+            }
+            else
+            {
+                string targetTab = targetMode switch
+                {
+                    "Admin" => "//Admin_Dashboard",
+                    "Provider" => "//Provider_Dashboard",
+                    _ => "//Client_Home"
+                };
+                await Shell.Current.GoToAsync(targetTab);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ANTIGRAVITY_LOG: Error switching admin mode: {ex.Message}");
+        }
+    }
+
     public static event EventHandler? AuthChanged;
 
     public void SetAuthenticated(bool value, string? name = null, string? image = null, bool admin = false, bool provider = false, bool superAdmin = false)
@@ -149,7 +236,8 @@ public partial class ShellViewModel : ObservableObject
         {
             if (!wasAuthenticated || !wasProvider)
             {
-                IsProviderMode = Preferences.Default.Get("IsProviderMode", true);
+                IsProviderMode = true;
+                Preferences.Default.Set("IsProviderMode", true);
             }
             // If already authenticated and already provider, keep current user-chosen IsProviderMode!
         }
@@ -198,6 +286,9 @@ public partial class ShellViewModel : ObservableObject
         {
             prefs.Remove("UserName");
             prefs.Remove("UserImage");
+            prefs.Remove("IsProviderMode");
+            prefs.Remove("ActiveAdminMode");
+            ActiveAdminMode = "Admin";
             UnreadNotificationsCount = 0;
         }
     }
@@ -225,6 +316,7 @@ public partial class ShellViewModel : ObservableObject
         isAuthenticated = prefs.Get("IsAuthenticated", false);
         isAdmin = prefs.Get("IsAdmin", false);
         isProvider = prefs.Get("IsProvider", false);
+        activeAdminMode = prefs.Get("ActiveAdminMode", "Admin");
         
         // Listen to PushNotificationBridge to immediately update badge count when push arrives
         PushNotificationBridge.OnNotificationReceived += _ =>

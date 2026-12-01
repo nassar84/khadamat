@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Khadamat.Domain.Common;
+using Khadamat.Domain.Enums;
 using Khadamat.Domain.Exceptions;
 
 namespace Khadamat.Domain.Entities;
@@ -46,6 +47,7 @@ public class Service : BaseEntity
     public int? SpecializationId { get; private set; }
     public string? UserCreated { get; private set; }
     public int ViewsCount { get; private set; }
+    public ServiceInteractionMode? InteractionMode { get; private set; }
     
     // Navigation Properties
     public virtual Category? Category { get; private set; }

@@ -4,7 +4,45 @@
 @implements IDisposable
 
 <nav class="bottom-nav">
-@if (State.IsProviderMode)
+@if (State.IsAdmin && State.IsAdminMode)
+{
+    <button class="nav-item @GetActiveClass("/admin")" @onclick='() => Navigate("/admin")'>
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>اللوحة</span>
+    </button>
+    
+    <button class="nav-item @GetActiveClass("/admin/approvals")" @onclick='() => Navigate("/admin/approvals")'>
+        <i class="fa-solid fa-shield-halved text-warning"></i>
+        <span>الموافقات</span>
+    </button>
+
+    <button class="nav-item home-nav-btn @GetActiveClass("/")" @onclick='() => Navigate("/")'>
+        <div class="home-icon-container">
+            <i class="fa-solid fa-house"></i>
+        </div>
+        <span>الرئيسية</span>
+    </button>
+
+    <button class="nav-item @GetActiveClass("/admin/complaints")" @onclick='() => Navigate("/admin/complaints")'>
+        <i class="fa-solid fa-headset text-danger"></i>
+        <span>الشكاوى</span>
+    </button>
+    
+    <button class="nav-item @GetActiveClass("/profile")" @onclick='ToggleUserMenu'>
+        <div class="nav-avatar-wrapper">
+            @if (!string.IsNullOrEmpty(State.UserImageUrl))
+            {
+                <img src="@State.GetAbsoluteUrl(State.UserImageUrl)" class="nav-user-avatar" alt="User" onerror="this.style.display='none';" />
+            }
+            else
+            {
+                <i class="fa-solid fa-shield-halved text-danger"></i>
+            }
+        </div>
+        <span>الإدارة</span>
+    </button>
+}
+else if (State.IsProviderMode)
 {
     <button class="nav-item @GetActiveClass("/provider/dashboard")" @onclick='() => Navigate("/provider/dashboard")'>
         <i class="fa-solid fa-gauge-high"></i>
@@ -110,7 +148,7 @@ else
             }
             <div class="popover-user-info">
                 <span class="popover-name">@(string.IsNullOrWhiteSpace(State.UserName) ? "مستخدم" : State.UserName)</span>
-                <span class="popover-badge">@(State.IsProviderMode ? "مقدم خدمة" : "حساب نشط")</span>
+                <span class="popover-badge">@(State.IsAdmin && State.IsAdminMode ? (State.IsSuperAdmin ? "مدير خارق" : "مدير نظام") : State.IsProviderMode ? "مقدم خدمة" : "مستخدم عادي")</span>
             </div>
         </div>
 
@@ -118,6 +156,42 @@ else
 
         <!-- Links -->
         <div class="popover-body">
+            @if (State.IsAdmin)
+            {
+                <div class="popover-mode-switch px-2 py-2 mb-2" style="background: rgba(0,0,0,0.03); border-radius: 12px;">
+                    <div class="text-muted fw-bold mb-2 px-1" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-arrows-rotate me-1 text-primary"></i>وضع العرض الحالي:
+                    </div>
+                    <div class="d-flex flex-column gap-1">
+                        <button class="btn btn-sm text-start py-1.5 px-2 d-flex align-items-center justify-content-between @(State.IsAdminMode ? "btn-danger text-white fw-bold shadow-sm" : "btn-light text-dark")" style="font-size: 0.75rem; border-radius: 8px;" @onclick="SwitchToAdminMode">
+                            <span><i class="fa-solid fa-shield-halved me-2"></i> وضع الإدارة (المدير)</span>
+                            @if (State.IsAdminMode) { <i class="fa-solid fa-check"></i> }
+                        </button>
+                        <button class="btn btn-sm text-start py-1.5 px-2 d-flex align-items-center justify-content-between @(State.IsProviderMode ? "btn-warning text-dark fw-bold shadow-sm" : "btn-light text-dark")" style="font-size: 0.75rem; border-radius: 8px;" @onclick="SwitchToProviderMode">
+                            <span><i class="fa-solid fa-briefcase me-2"></i> وضع مقدم الخدمة</span>
+                            @if (State.IsProviderMode) { <i class="fa-solid fa-check"></i> }
+                        </button>
+                        <button class="btn btn-sm text-start py-1.5 px-2 d-flex align-items-center justify-content-between @(State.IsClientMode ? "btn-primary text-white fw-bold shadow-sm" : "btn-light text-dark")" style="font-size: 0.75rem; border-radius: 8px;" @onclick="SwitchToClientMode">
+                            <span><i class="fa-solid fa-user me-2"></i> وضع مستخدم عادي</span>
+                            @if (State.IsClientMode) { <i class="fa-solid fa-check"></i> }
+                        </button>
+                    </div>
+                </div>
+            }
+            else if (State.IsProvider)
+            {
+                <button class="popover-item" @onclick="ToggleMode">
+                    <div class="popover-icon-box" style="background: rgba(16, 185, 129, 0.1); color: #10b981;">
+                        <i class="fa-solid @(State.IsProviderMode ? "fa-user" : "fa-briefcase")"></i>
+                    </div>
+                    <div class="popover-text">
+                        <span class="title">@(State.IsProviderMode ? "التبديل إلى وضع العميل" : "التبديل إلى وضع صاحب الخدمة")</span>
+                        <span class="sub">@(State.IsProviderMode ? "تصفح وطلب الخدمات كعميل" : "إدارة خدماتك وطلباتك")</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-left arrow"></i>
+                </button>
+            }
+
             <button class="popover-item" @onclick="HandleProfileClick">
                 <div class="popover-icon-box profile-icon">
                     <i class="fa-solid fa-user"></i>
@@ -636,11 +710,33 @@ else
 
     private void ToggleMode()
     {
-        State.IsProviderMode = !State.IsProviderMode;
+        CloseUserMenu();
+        State.ToggleProviderModeByUser();
         if (State.IsProviderMode)
             Navigate("/provider/dashboard");
         else
             Navigate("/");
+    }
+
+    private void SwitchToAdminMode()
+    {
+        CloseUserMenu();
+        State.SwitchMode(AppState.UserAppMode.Admin);
+        Navigate("/admin");
+    }
+
+    private void SwitchToProviderMode()
+    {
+        CloseUserMenu();
+        State.SwitchMode(AppState.UserAppMode.Provider);
+        Navigate("/provider/dashboard");
+    }
+
+    private void SwitchToClientMode()
+    {
+        CloseUserMenu();
+        State.SwitchMode(AppState.UserAppMode.Client);
+        Navigate("/");
     }
 
     private string GetFirstName(string fullName)

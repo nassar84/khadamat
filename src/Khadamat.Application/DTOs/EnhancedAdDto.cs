@@ -51,6 +51,10 @@ public class EnhancedAdDto
     public decimal AmountPaid { get; set; }
     public double CTR => ViewCount > 0 ? (double)ClickCount / ViewCount * 100 : 0;
     
+    // خيارات العرض - Display Options
+    public bool ShowText { get; set; } = false; // إظهار النص فوق صورة الإعلان (الافتراضي: لا يظهر)
+    public bool ShowImage { get; set; } = true;
+    
     // البيانات الوصفية - Metadata
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CreatedBy { get; set; }

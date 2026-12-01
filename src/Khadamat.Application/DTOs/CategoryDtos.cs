@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Khadamat.Domain.Enums;
 
 namespace Khadamat.Application.DTOs;
 
@@ -10,6 +11,7 @@ public class MainCategoryDto
     public string? ImageUrl { get; set; }
     public string Color { get; set; } = string.Empty;
     public int DisplayOrder { get; set; }
+    public ServiceInteractionMode? DefaultInteractionMode { get; set; }
 }
 
 public class CategoryDto
@@ -21,6 +23,7 @@ public class CategoryDto
     public string? ImageUrl { get; set; }
     public string? MainCategoryImageUrl { get; set; }
     public int DisplayOrder { get; set; }
+    public ServiceInteractionMode? DefaultInteractionMode { get; set; }
 }
 
 public class SubCategoryDto

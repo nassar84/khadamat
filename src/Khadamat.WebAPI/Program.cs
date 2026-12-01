@@ -237,6 +237,16 @@ try
                     ALTER TABLE [AppSettings] ADD [FacebookPageAccessToken] NVARCHAR(MAX) NULL;
                 END
 
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'FacebookPageId2')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [FacebookPageId2] NVARCHAR(100) NULL;
+                END
+
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'FacebookPageAccessToken2')
+                BEGIN
+                    ALTER TABLE [AppSettings] ADD [FacebookPageAccessToken2] NVARCHAR(MAX) NULL;
+                END
+
                 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AppSettings]') AND name = 'MinSupportedMobileVersion')
                 BEGIN
                     ALTER TABLE [AppSettings] ADD [MinSupportedMobileVersion] NVARCHAR(MAX) NULL;
@@ -384,6 +394,26 @@ try
                     CREATE INDEX [IX_MenuItems_MenuCategoryId_SortOrder] ON [dbo].[MenuItems]([MenuCategoryId], [SortOrder]);
                 END
 
+                IF COL_LENGTH('dbo.MenuItems', 'SizesJson') IS NULL
+                BEGIN
+                    ALTER TABLE [dbo].[MenuItems] ADD [SizesJson] NVARCHAR(MAX) NULL;
+                END
+
+                IF COL_LENGTH('dbo.MainCategories', 'DefaultInteractionMode') IS NULL
+                BEGIN
+                    ALTER TABLE [dbo].[MainCategories] ADD [DefaultInteractionMode] INT NULL;
+                END
+
+                IF COL_LENGTH('dbo.Categories', 'DefaultInteractionMode') IS NULL
+                BEGIN
+                    ALTER TABLE [dbo].[Categories] ADD [DefaultInteractionMode] INT NULL;
+                END
+
+                IF COL_LENGTH('dbo.Services', 'InteractionMode') IS NULL
+                BEGIN
+                    ALTER TABLE [dbo].[Services] ADD [InteractionMode] INT NULL;
+                END
+
                 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'MenuItemOffers')
                 BEGIN
                     CREATE TABLE [dbo].[MenuItemOffers] (
@@ -460,6 +490,61 @@ try
         catch (Exception ex)
         {
             Log.Warning(ex, "Could not ensure Menu and Order tables via raw SQL.");
+        }
+
+        // Sync existing users' UserName to their normalized PhoneNumber if not already set
+        try
+        {
+            var usersToSync = await context.Users
+                .Where(u => !u.IsDeleted && !string.IsNullOrEmpty(u.PhoneNumber))
+                .ToListAsync();
+
+            var takenUserNames = new HashSet<string>(
+                await context.Users
+                    .Where(u => u.NormalizedUserName != null)
+                    .Select(u => u.NormalizedUserName!)
+                    .ToListAsync(),
+                StringComparer.OrdinalIgnoreCase);
+
+            int updatedUserNamesCount = 0;
+            foreach (var u in usersToSync)
+            {
+                var normPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(u.PhoneNumber);
+                if (string.IsNullOrWhiteSpace(normPhone)) continue;
+
+                var targetNorm = normPhone.ToUpperInvariant();
+                if (string.Equals(u.UserName, normPhone, StringComparison.Ordinal) &&
+                    string.Equals(u.NormalizedUserName, targetNorm, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (takenUserNames.Contains(targetNorm) && !string.Equals(u.NormalizedUserName, targetNorm, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(u.NormalizedUserName))
+                {
+                    takenUserNames.Remove(u.NormalizedUserName);
+                }
+
+                u.UserName = normPhone;
+                u.NormalizedUserName = targetNorm;
+                u.PhoneNumber = normPhone;
+                takenUserNames.Add(targetNorm);
+                updatedUserNamesCount++;
+            }
+
+            if (updatedUserNamesCount > 0)
+            {
+                await context.SaveChangesAsync();
+                Log.Information("Synced UserName to PhoneNumber for {Count} existing users.", updatedUserNamesCount);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not sync UserName to PhoneNumber for existing users.");
         }
 
         // Ensure "الفنون والتصميم الإبداعي" (Arts & Creative Design) category exists idempotently

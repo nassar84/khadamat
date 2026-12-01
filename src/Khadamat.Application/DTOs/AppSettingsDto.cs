@@ -60,6 +60,8 @@ public class AppSettingsDto
     public bool FacebookAutoPostEnabled { get; set; } = true;
     public string FacebookPageId { get; set; } = string.Empty;
     public string FacebookPageAccessToken { get; set; } = string.Empty;
+    public string FacebookPageId2 { get; set; } = string.Empty;
+    public string FacebookPageAccessToken2 { get; set; } = string.Empty;
 
     // Legal
     public string TermsAndConditions { get; set; } = string.Empty;

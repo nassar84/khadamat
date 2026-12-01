@@ -77,7 +77,9 @@ public class Ad : BaseEntity
         int? categoryId = null,
         int? subCategoryId = null,
         int? serviceId = null,
-        string? userCreated = null)
+        string? userCreated = null,
+        bool showText = false,
+        bool showImage = true)
     {
         if (endDate <= startDate)
             throw new ArgumentException("End date must be after start date.");
@@ -98,8 +100,8 @@ public class Ad : BaseEntity
         DisplayOrder = 0;
         Views = 0;
         Clicks = 0;
-        ShowImage = true;
-        ShowText = true;
+        ShowImage = showImage;
+        ShowText = showText; // Default is FALSE: do not show text over the image
     }
 
     public void UpdateDetails(

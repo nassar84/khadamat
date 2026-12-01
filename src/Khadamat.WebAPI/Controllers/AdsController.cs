@@ -58,7 +58,9 @@ public class AdsController : ControllerBase
                 EndDate = a.EndDate,
                 IsActive = true,
                 ViewCount = a.Views,
-                ClickCount = a.Clicks
+                ClickCount = a.Clicks,
+                ShowText = a.ShowText,
+                ShowImage = a.ShowImage
             })
             .ToListAsync();
         
@@ -115,7 +117,9 @@ public class AdsController : ControllerBase
                              TargetDeepSubCategories = a.TargetDeepSubCategories,
                              AmountPaid = a.AmountPaid,
                              CreatedBy = a.UserCreated,
-                             AdvertiserName = u != null ? u.FullName : (s != null ? s.Name : null)
+                             AdvertiserName = u != null ? u.FullName : (s != null ? s.Name : null),
+                             ShowText = a.ShowText,
+                             ShowImage = a.ShowImage
                          }).ToListAsync();
 
         return Ok(ApiResponse<List<EnhancedAdDto>>.Succeed(ads));
@@ -168,7 +172,9 @@ public class AdsController : ControllerBase
             TargetDeepSubCategories = ad.TargetDeepSubCategories,
             AmountPaid = ad.AmountPaid,
             CreatedBy = ad.UserCreated,
-            AdvertiserName = advertiserName
+            AdvertiserName = advertiserName,
+            ShowText = ad.ShowText,
+            ShowImage = ad.ShowImage
         };
 
         return Ok(ApiResponse<EnhancedAdDto>.Succeed(dto));
@@ -247,9 +253,19 @@ public class AdsController : ControllerBase
         }
 
         ad.SetOwner(ownerId);
+        ad.SetDisplayOptions(dto.ShowImage, dto.ShowText);
 
         if (dto.IsActive) ad.Approve(); else ad.Reject();
-        ad.SetDisplayOrder(dto.DisplayOrder);
+
+        int orderToSet = dto.DisplayOrder;
+        if (orderToSet <= 0)
+        {
+            var maxExisting = await _context.Ads
+                .Where(a => !a.IsDeleted && a.Placement == dto.Placement)
+                .MaxAsync(a => (int?)a.DisplayOrder) ?? 0;
+            orderToSet = maxExisting + 1;
+        }
+        ad.SetDisplayOrder(orderToSet);
         
         _context.Ads.Add(ad);
         await _context.SaveChangesAsync(); // Save first to get ad.Id
@@ -394,6 +410,7 @@ public class AdsController : ControllerBase
         }
 
         ad.SetDisplayOrder(dto.DisplayOrder);
+        ad.SetDisplayOptions(dto.ShowImage, dto.ShowText);
 
         if (dto.IsActive)
             ad.Approve();
@@ -487,7 +504,9 @@ public class AdsController : ControllerBase
                 ViewCount = a.Views,
                 ClickCount = a.Clicks,
                 AmountPaid = a.AmountPaid,
-                CreatedAt = a.CreatedAt
+                CreatedAt = a.CreatedAt,
+                ShowText = a.ShowText,
+                ShowImage = a.ShowImage
             })
             .ToListAsync();
 

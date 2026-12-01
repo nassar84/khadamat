@@ -26,13 +26,13 @@
         }
 
         <div class="form-group">
-            <label>اسم المستخدم أو رقم الهاتف</label>
+            <label>رقم التليفون</label>
             <InputText @bind-Value="loginRequest.UserName" 
-                       class="form-control glass-input allow-all-chars" 
-                       placeholder="اسم المستخدم أو رقم الهاتف أو البريد" 
+                       class="form-control glass-input allow-all-chars text-start" 
+                       placeholder="أدخل رقم التليفون (مثال: 01012345678)" 
                        autocomplete="username" 
-                       inputmode="text" 
-                       dir="auto" 
+                       inputmode="tel" 
+                       dir="ltr" 
                        data-allow-all="true" />
             <ValidationMessage For="@(() => loginRequest.UserName)" />
         </div>
@@ -328,20 +328,19 @@
 
     private bool isBiometricAvailable = false;
     private bool hasBiometricSaved = false;
+    private string? returnUrl;
 
     protected override async Task OnInitializedAsync()
     {
-        if (AppState.IsAuthenticated)
-        {
-            Navigation.NavigateTo("/");
-            return;
-        }
-
-        // Parse query string for errors (e.g. from social login redirection on mobile/web)
+        // Parse query string for returnUrl and errors
         try
         {
             var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
             var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            if (query.TryGetValue("returnUrl", out var retVal) && !string.IsNullOrWhiteSpace(retVal))
+            {
+                returnUrl = retVal.ToString();
+            }
             if (query.TryGetValue("error", out var errVal))
             {
                 var errStr = errVal.ToString();
@@ -358,6 +357,27 @@
         catch (Exception ex)
         {
             Console.WriteLine($"Query string parsing error: {ex.Message}");
+        }
+
+        if (AppState.IsAuthenticated)
+        {
+            if (!string.IsNullOrEmpty(returnUrl))
+            {
+                Navigation.NavigateTo(returnUrl);
+            }
+            else if (AppState.IsAdmin && AppState.IsAdminMode)
+            {
+                Navigation.NavigateTo("/admin");
+            }
+            else if (AppState.IsProvider && !AppState.IsAdmin && AppState.IsProviderMode)
+            {
+                Navigation.NavigateTo("/provider/dashboard");
+            }
+            else
+            {
+                Navigation.NavigateTo("/");
+            }
+            return;
         }
 
         try
@@ -465,7 +485,22 @@
                     if (!string.IsNullOrEmpty(result.Token))
                     {
                         var success = await AuthService.LoginWithToken(result.Token, result.RefreshToken ?? "");
-                        if (success) Navigation.NavigateTo("/");
+                        if (success)
+                        {
+                            if (AppState.IsAdmin && AppState.IsAdminMode)
+                            {
+                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/admin");
+                            }
+                            else if (AppState.IsProvider && !AppState.IsAdmin)
+                            {
+                                AppState.IsProviderMode = true;
+                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/provider/dashboard");
+                            }
+                            else
+                            {
+                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/");
+                            }
+                        }
                         else errorMessage = "فشل التحقق من البيانات";
                     }
                     else if (!string.IsNullOrEmpty(result.Error) && result.Error != "user_cancelled")
@@ -502,13 +537,26 @@
                 AppState.CityId = result.CityId;
                 AppState.GovernorateId = result.GovernorateId;
                 AppState.PhoneNumber = result.PhoneNumber;
-                AppState.UserRole = result.Roles.FirstOrDefault() switch
+                var roleName = result.Roles.FirstOrDefault();
+                AppState.UserRole = roleName switch
                 {
                     "SuperAdmin" => "مدير خارق",
                     "SystemAdmin" => "مدير نظام",
                     _ => result.IsProvider ? "مقدم خدمة" : "عميل"
                 };
                 AppState.IsProvider = result.IsProvider;
+                if (AppState.IsAdmin)
+                {
+                    AppState.SwitchMode(AppState.UserAppMode.Admin);
+                }
+                else if (result.IsProvider)
+                {
+                    AppState.IsProviderMode = true;
+                }
+                else
+                {
+                    AppState.IsProviderMode = false;
+                }
 
                 // Save or clear remembered credentials
                 if (loginRequest.RememberMe)
@@ -529,7 +577,22 @@
                     await SecureStorage.SaveAsync("bio_password", loginRequest.Password);
                 }
 
-                Navigation.NavigateTo("/");
+                if (!string.IsNullOrEmpty(returnUrl))
+                {
+                    Navigation.NavigateTo(returnUrl);
+                }
+                else if (AppState.IsAdmin && AppState.IsAdminMode)
+                {
+                    Navigation.NavigateTo("/admin");
+                }
+                else if (AppState.IsProviderMode)
+                {
+                    Navigation.NavigateTo("/provider/dashboard");
+                }
+                else
+                {
+                    Navigation.NavigateTo("/");
+                }
             }
             else
             {

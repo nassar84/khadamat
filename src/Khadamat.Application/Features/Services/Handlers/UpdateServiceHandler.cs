@@ -16,19 +16,22 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
     private readonly IGenericRepository<Category> _categoryRepository;
     private readonly IGenericRepository<SubCategory> _subCategoryRepository;
     private readonly IGenericRepository<ServiceImage> _imageRepository;
+    private readonly IServiceCardService _serviceCardService;
 
     public UpdateServiceHandler(
         IGenericRepository<Service> serviceRepository,
         IGenericRepository<ProviderProfile> providerRepository,
         IGenericRepository<Category> categoryRepository,
         IGenericRepository<SubCategory> subCategoryRepository,
-        IGenericRepository<ServiceImage> imageRepository)
+        IGenericRepository<ServiceImage> imageRepository,
+        IServiceCardService serviceCardService)
     {
         _serviceRepository = serviceRepository;
         _providerRepository = providerRepository;
         _categoryRepository = categoryRepository;
         _subCategoryRepository = subCategoryRepository;
         _imageRepository = imageRepository;
+        _serviceCardService = serviceCardService;
     }
 
     public async Task<bool> Handle(Commands.UpdateServiceCommand request, CancellationToken cancellationToken)
@@ -137,6 +140,16 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         }
 
         await _serviceRepository.UpdateAsync(service);
+
+        // Regenerate and invalidate stale share cards so social posts always reflect new data & images
+        try
+        {
+            await _serviceCardService.GenerateCardAsync(service.Id, force: true, cancellationToken);
+        }
+        catch (Exception exCard)
+        {
+            Console.WriteLine($"[UpdateServiceHandler] Warning regenerating card: {exCard.Message}");
+        }
         
         return true;
     }

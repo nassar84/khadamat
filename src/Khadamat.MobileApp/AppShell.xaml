@@ -197,13 +197,13 @@
                                         <Label Text="إدارة النظام 🛡️" TextColor="White" FontSize="11" FontAttributes="Bold" />
                                     </Border>
                                     
-                                    <!-- Mode Toggle button for Providers -->
-                                    <Border BackgroundColor="White" StrokeThickness="0" Padding="8,2" IsVisible="{Binding IsProvider}">
+                                    <!-- Mode Toggle button for Providers and Admins -->
+                                    <Border BackgroundColor="White" StrokeThickness="0" Padding="8,2" IsVisible="{Binding CanSwitchMode}">
                                         <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
                                         <Border.GestureRecognizers>
                                             <TapGestureRecognizer Command="{Binding ToggleModeCommand}" />
                                         </Border.GestureRecognizers>
-                                        <Label Text="تبديل الوضع 🔄" TextColor="{DynamicResource Primary}" FontSize="11" FontAttributes="Bold" />
+                                        <Label Text="{Binding ModeToggleLabel}" TextColor="{DynamicResource Primary}" FontSize="11" FontAttributes="Bold" />
                                     </Border>
                                 </HorizontalStackLayout>
                             </VerticalStackLayout>
@@ -318,6 +318,17 @@
                     <!-- 2. CLIENT CONTENT                          -->
                     <!-- ────────────────────────────────────────── -->
                     <VerticalStackLayout IsVisible="{Binding IsClient}" Spacing="0" Margin="0,16,0,0">
+                        <!-- Mode Switch Banner for Admin when in Client mode -->
+                        <Border BackgroundColor="#dbeafe" StrokeThickness="0" Margin="0,0,0,12" Padding="14,10" IsVisible="{Binding IsAdmin}">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleModeCommand}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="أنت في وضع مستخدم عادي (اضغط للتبديل) 🔄" TextColor="#1e40af" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="تبديل" TextColor="#1e40af" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
                         <!-- Provider Banner for Clients -->
                         <Border BackgroundColor="#f5f3ff" StrokeThickness="1" Stroke="#ddd6fe" Margin="0,0,0,12">
                             <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
@@ -448,7 +459,7 @@
                                 <TapGestureRecognizer Command="{Binding ToggleModeCommand}" />
                             </Border.GestureRecognizers>
                             <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="أنت في وضع صاحب الخدمة (اضغط للتبديل كعميل) 🔄" TextColor="{DynamicResource Primary}" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                                <Label Text="أنت في وضع صاحب الخدمة (اضغط للتبديل) 🔄" TextColor="{DynamicResource Primary}" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
                                 <Label Grid.Column="1" Text="تبديل" TextColor="{DynamicResource Primary}" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
                             </Grid>
                         </Border>
@@ -590,6 +601,18 @@
                     <!-- 4. SYSTEM ADMIN CONTENT                    -->
                     <!-- ────────────────────────────────────────── -->
                     <VerticalStackLayout IsVisible="{Binding IsAdminActive}" Spacing="0" Margin="0,16,0,0">
+                        <!-- Mode Switch Banner for Admin -->
+                        <Border BackgroundColor="#fee2e2" StrokeThickness="0" Margin="0,0,0,12" Padding="14,10">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleModeCommand}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="أنت في وضع الإدارة (اضغط للتبديل) 🔄" TextColor="#b91c1c" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="تبديل" TextColor="#b91c1c" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+
                         <Label Text="إدارة المنصة والنظام" FontSize="12" TextColor="#dc2626" FontAttributes="Bold" Margin="8,0,8,8" />
 
                         <!-- لوحة التحكم -->

@@ -8,10 +8,11 @@ public class FacebookPostResult
     public bool Success { get; set; }
     public string? PostId { get; set; }
     public string? PhotoId { get; set; }
+    public string? Message { get; set; }
     public string? ErrorMessage { get; set; }
 
-    public static FacebookPostResult Succeeded(string postId, string? photoId = null) =>
-        new() { Success = true, PostId = postId, PhotoId = photoId };
+    public static FacebookPostResult Succeeded(string postId, string? photoId = null, string? message = null) =>
+        new() { Success = true, PostId = postId, PhotoId = photoId, Message = message };
 
     public static FacebookPostResult Failed(string errorMessage) =>
         new() { Success = false, ErrorMessage = errorMessage };

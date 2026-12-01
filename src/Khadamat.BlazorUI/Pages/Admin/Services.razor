@@ -1,5 +1,6 @@
 @page "/admin/services"
 @using Khadamat.Application.DTOs
+@using Khadamat.Application.Interfaces
 @using Khadamat.Application.Common.Models
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.Services.Admin
@@ -22,6 +23,9 @@
             <p class="text-muted small mb-0">تصفح الخدمات حسب الفئات — التحميل عند الحاجة</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-info rounded-pill px-3 shadow-sm" @onclick="BatchRegenerateCardsPrompt" title="تحديث كروت المشاركة لفيسبوك والتواصل">
+                <i class="fa-solid fa-id-card me-1"></i>تحديث كروت الخدمات
+            </button>
             <a href="/admin/requests" class="btn btn-outline-warning rounded-pill px-3 shadow-sm text-dark">
                 <i class="fa-solid fa-inbox me-1 text-warning"></i>طلبات الخدمات
             </a>
@@ -261,6 +265,33 @@
                     <i class="fa-solid fa-circle-info me-1"></i>
                     <strong>شروط الربط:</strong> يجب أن يتوفر للمستخدم رقم هاتف للتواصل وموقع (محافظة ومدينة) مسجل.
                 </div>
+            </div>
+
+            <!-- زر الإنشاء والربط التلقائي السريع -->
+            <div class="card border-0 bg-success-subtle text-success-emphasis p-3 rounded-4 mb-3 d-flex flex-row align-items-center justify-content-between flex-shrink-0">
+                <div class="me-2">
+                    <div class="fw-bold mb-1">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1 text-success"></i>
+                        الربط والإنشاء التلقائي السريع (موصى به)
+                    </div>
+                    <div class="small opacity-90">
+                        يقوم النظام بالبحث التلقائي برقم هاتف الخدمة؛ إذا وُجد حساب يتم ربطه فوراً، وإن لم يوجد يتم إنشاء حساب جديد وكلمة مرور وتفعيله بضغطة واحدة.
+                    </div>
+                </div>
+                <button class="btn btn-success fw-bold text-nowrap px-3 rounded-pill" 
+                        @onclick="() => AutoAssignOwner(serviceToChangeOwner!)" 
+                        disabled="@isSavingOwner">
+                    @if (isSavingOwner)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                        <span>جاري المعالجة...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-bolt me-1"></i>
+                        <span>إنشاء / ربط تلقائي</span>
+                    }
+                </button>
             </div>
 
             <!-- حقل البحث والفلترة -->
@@ -899,10 +930,15 @@
                         @onclick="() => OpenEditService(svc)">
                     <i class="fa-solid fa-pen x-small"></i>
                 </button>
-                <button class="btn btn-sm btn-light border text-secondary" title="ربط بمستخدم"
+                <button class="btn btn-sm btn-light border text-secondary" title="ربط بمستخدم مسجل"
                         @onclick:stopPropagation="true"
                         @onclick="() => OpenChangeOwner(svc)">
                     <i class="fa-solid fa-user-gear x-small"></i>
+                </button>
+                <button class="btn btn-sm btn-light border text-success" title="⚡ إنشاء أو ربط حساب للمزود تلقائياً من رقم الهاتف"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => AutoAssignOwner(svc)">
+                    <i class="fa-solid fa-wand-magic-sparkles x-small"></i>
                 </button>
                 @if (!svc.IsApproved)
                 {
@@ -920,6 +956,11 @@
                         <i class="fa-solid fa-xmark x-small"></i>
                     </button>
                 }
+                <button class="btn btn-sm btn-light border text-info" title="🎴 تحديث وإعادة توليد كارت المشاركة لفيسبوك والتواصل"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => RegenerateCard(svc)">
+                    <i class="fa-solid fa-id-card x-small"></i>
+                </button>
                 <button class="btn btn-sm btn-light border text-primary" title="نشر على صفحة فيسبوك"
                         @onclick:stopPropagation="true"
                         @onclick="() => PostToFacebook(svc)">
@@ -974,6 +1015,82 @@
         catch (Exception ex)
         {
             await JS.InvokeVoidAsync("alert", $"خطأ أثناء النشر: {ex.Message}");
+        }
+    }
+
+    private async Task AutoAssignOwner(ServiceNode node)
+    {
+        if (node == null) return;
+        if (!await JS.InvokeAsync<bool>("confirm", $"هل تريد إنشاء أو ربط حساب للمزود تلقائياً برقم هاتف خدمة '{node.Name}' وتفعيلها؟")) return;
+
+        isSavingOwner = true;
+        try
+        {
+            var res = await Api.PostAsync<ApiResponse<ServiceAssignmentResultDto>>($"v1/admin/services/{node.Id}/auto-assign-owner", new { });
+            if (res != null && res.Success && res.Data != null)
+            {
+                showChangeOwnerModal = false;
+                assignedSuccessDetails = res.Data;
+                showAssignedSuccessModal = true;
+                node.IsApproved = true;
+                StateHasChanged();
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", res?.Message ?? "تعذر إنشاء أو ربط الحساب تلقائياً");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "خطأ أثناء الربط التلقائي: " + ex.Message);
+        }
+        finally
+        {
+            isSavingOwner = false;
+        }
+    }
+
+    private async Task RegenerateCard(ServiceNode node)
+    {
+        if (node == null) return;
+        try
+        {
+            var res = await Api.PostAsync<ApiResponse<string>>($"v1/admin/services/{node.Id}/regenerate-card", new { });
+            if (res != null && res.Success)
+            {
+                await JS.InvokeVoidAsync("alert", $"تم تحديث وإعادة توليد كارت المشاركة بنجاح! 🎴🎉\nرابط الكارت المحدث:\n{res.Data}");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", res?.Message ?? "تعذر تحديث كارت المشاركة");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "خطأ في تحديث كارت المشاركة: " + ex.Message);
+        }
+    }
+
+    private async Task BatchRegenerateCardsPrompt()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "هل تريد فحص وتحديث كروت المشاركة للخدمات التي تم تعديلها مؤخراً؟")) return;
+
+        try
+        {
+            var res = await Api.PostAsync<ApiResponse<BatchCardRegenResultDto>>("v1/admin/services/batch-regenerate-cards?maxCount=50&onlyStale=true", new { });
+            if (res != null && res.Success && res.Data != null)
+            {
+                var summary = string.Join("\n", res.Data.Messages);
+                await JS.InvokeVoidAsync("alert", $"اكتمل التحديث بنجاح! 🎴\n{summary}");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", res?.Message ?? "تعذر إكمال التحديث الدفعي للكروت");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "خطأ: " + ex.Message);
         }
     }
 

@@ -517,6 +517,8 @@
             clone.dir = 'rtl';
             clone.style.direction = 'rtl';
             clone.style.textAlign = 'right';
+            clone.style.fontFeatureSettings = '"liga" 1, "calt" 1';
+            clone.style.textRendering = 'geometricPrecision';
             document.body.appendChild(clone);
 
             // Regenerate QR in clone
@@ -677,8 +679,7 @@
 
             // 1. Native mobile app (MAUI): pass intent with image + text
             if (isNative) {
-                let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || '');
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || shareUrl || '');
                 if (fallbackImageUrl) shareUri += '&image=' + encodeURIComponent(fallbackImageUrl);
                 window.location.href = shareUri;
                 return 'native';
@@ -756,8 +757,7 @@
 
             // 1. Native mobile app (MAUI): pass intent with image + text
             if (isNative) {
-                let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || '');
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
+                let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(inviteText || shareUrl || '');
                 if (fallbackImageUrl) shareUri += '&image=' + encodeURIComponent(fallbackImageUrl);
                 window.location.href = shareUri;
                 return 'native';
@@ -816,16 +816,15 @@
                              sessionStorage.getItem('nativeapp') === '1';
 
             if (isNative) {
-                const fullText = (shareText ? shareText + '\n\n' : '') + (shareUrl || '');
+                const fullText = shareText ? shareText : (shareUrl || '');
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent(title || 'منصة خدماوي') + '&text=' + encodeURIComponent(fullText);
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 window.location.href = shareUri;
                 return 'native';
             }
 
             if (navigator.share) {
                 try {
-                    await navigator.share({ title: title || 'منصة خدماوي', text: shareText || '', url: shareUrl });
+                    await navigator.share({ title: title || 'منصة خدماوي', text: shareText ? shareText : (shareUrl || '') });
                     return 'shared';
                 } catch (e) {
                     if (e.name === 'AbortError') return 'cancelled';
@@ -852,16 +851,17 @@
 
             // In native mobile app: immediately trigger native system share dialog with image
             if (isNative) {
-                const fullText = (shareText ? shareText + '\n\n' : '') + (shareUrl || '');
+                const fullText = shareText ? shareText : (shareUrl || '');
                 let shareUri = 'khadamat://share?title=' + encodeURIComponent('منصة خدماوي') + '&text=' + encodeURIComponent(fullText);
-                if (shareUrl) shareUri += '&url=' + encodeURIComponent(shareUrl);
                 if (imageUrl) shareUri += '&image=' + encodeURIComponent(imageUrl);
                 window.location.href = shareUri;
                 return 'native';
             }
 
-            // Web Share API (Mobile browsers and modern desktop browsers)
-            if (navigator.share) {
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+            // Web Share API on mobile browsers:
+            if (isMobile && navigator.share) {
                 try {
                     let file = null;
                     if (navigator.canShare) {

@@ -35,8 +35,44 @@ public class AppState
         set { if (_userRole != value) { _userRole = value; NotifyStateChanged(); } } 
     }
 
-    public bool IsAdmin => _userRole == "SystemAdmin" || _userRole == "SuperAdmin" || _userRole == "Admin";
-    public bool IsSuperAdmin => _userRole == "SuperAdmin";
+    public bool IsAdmin => _userRole == "SystemAdmin" || _userRole == "SuperAdmin" || _userRole == "Admin" || _userRole == "مدير خارق" || _userRole == "مدير نظام";
+    public bool IsSuperAdmin => _userRole == "SuperAdmin" || _userRole == "مدير خارق";
+
+    public enum UserAppMode
+    {
+        Admin,
+        Provider,
+        Client
+    }
+
+    private UserAppMode _activeMode = UserAppMode.Admin;
+    public UserAppMode ActiveMode
+    {
+        get
+        {
+            if (IsAdmin)
+            {
+                return _activeMode;
+            }
+            if (IsProvider)
+            {
+                return _isProviderMode ? UserAppMode.Provider : UserAppMode.Client;
+            }
+            return UserAppMode.Client;
+        }
+        set
+        {
+            if (_activeMode != value)
+            {
+                _activeMode = value;
+                _isProviderMode = (value == UserAppMode.Provider);
+                NotifyStateChanged();
+            }
+        }
+    }
+
+    public bool IsAdminMode => IsAdmin && ActiveMode == UserAppMode.Admin;
+    public bool IsClientMode => ActiveMode == UserAppMode.Client;
 
     private string _userId = string.Empty;
     public string UserId 
@@ -59,11 +95,70 @@ public class AppState
         set { if (_isProvider != value) { _isProvider = value; NotifyStateChanged(); } } 
     }
 
+    private bool _userExplicitlySwitchedMode = false;
+    public bool UserExplicitlySwitchedMode => _userExplicitlySwitchedMode;
+
     private bool _isProviderMode;
     public bool IsProviderMode 
     { 
-        get => _isProviderMode; 
-        set { if (_isProviderMode != value) { _isProviderMode = value; NotifyStateChanged(); } } 
+        get => ActiveMode == UserAppMode.Provider; 
+        set 
+        { 
+            if (IsAdmin)
+            {
+                _activeMode = value ? UserAppMode.Provider : UserAppMode.Admin;
+                _isProviderMode = value;
+                NotifyStateChanged();
+            }
+            else
+            {
+                if (_isProviderMode != value) 
+                { 
+                    _isProviderMode = value; 
+                    NotifyStateChanged(); 
+                } 
+            }
+        } 
+    }
+
+    public void SwitchMode(UserAppMode mode)
+    {
+        _userExplicitlySwitchedMode = true;
+        _activeMode = mode;
+        _isProviderMode = (mode == UserAppMode.Provider);
+        NotifyStateChanged();
+    }
+
+    public void ToggleProviderModeByUser()
+    {
+        _userExplicitlySwitchedMode = true;
+        if (IsAdmin)
+        {
+            var nextMode = ActiveMode switch
+            {
+                UserAppMode.Admin => UserAppMode.Provider,
+                UserAppMode.Provider => UserAppMode.Client,
+                _ => UserAppMode.Admin
+            };
+            SwitchMode(nextMode);
+        }
+        else
+        {
+            IsProviderMode = !IsProviderMode;
+        }
+    }
+
+    public void SetProviderModeByUser(bool isProviderMode)
+    {
+        _userExplicitlySwitchedMode = true;
+        if (IsAdmin)
+        {
+            SwitchMode(isProviderMode ? UserAppMode.Provider : UserAppMode.Admin);
+        }
+        else
+        {
+            IsProviderMode = isProviderMode;
+        }
     }
     
     private int _notificationCount = 0;
@@ -94,7 +189,7 @@ public class AppState
     public string AppShareText { get; set; } = "📲 تطبيق خدماوي — كل خدماتك في مكان واحد!\nتواصل مع أفضل الحرفيين والمهنيين بكل سهولة وأمان.\n\n🔗 حمل التطبيق الآن:";
     public string AppStoreUrl { get; set; } = "";
     public string GooglePlayUrl { get; set; } = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
-    public string FacebookUrl { get; set; } = "https://www.facebook.com/share/1bpy2Jh2NF/";
+    public string FacebookUrl { get; set; } = "https://www.facebook.com/1449319534921261";
 
     // Contact Visibility Controls
     public bool ShowContactNumbers { get; set; } = false;
@@ -167,6 +262,13 @@ public class AppState
         IsProvider = isProvider;
         UserImageUrl = imageUrl;
         UserId = userId;
+
+        // Default to provider mode for service providers unless user explicitly switched
+        if (isProvider && !IsAdmin && !_userExplicitlySwitchedMode)
+        {
+            _isProviderMode = true;
+        }
+
         NotifyStateChanged();
     }
 
@@ -179,6 +281,8 @@ public class AppState
         _userImageUrl = string.Empty;
         _isProvider = false;
         _isProviderMode = false;
+        _activeMode = UserAppMode.Admin;
+        _userExplicitlySwitchedMode = false;
         CityId = null;
         GovernorateId = null;
         PhoneNumber = null;
@@ -194,6 +298,10 @@ public class AppState
         if (IsProvider != isProvider)
         {
             IsProvider = isProvider;
+            if (isProvider && !IsAdmin && !_userExplicitlySwitchedMode)
+            {
+                _isProviderMode = true;
+            }
             NotifyStateChanged();
         }
     }

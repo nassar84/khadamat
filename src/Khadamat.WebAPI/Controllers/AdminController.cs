@@ -29,6 +29,7 @@ public class AdminController : ControllerBase
     private readonly INotificationService _notificationService;
 
     private readonly Khadamat.Application.Interfaces.IImageStorageService _imageStorage;
+    private readonly Khadamat.Application.Interfaces.IServiceCardService _serviceCardService;
     private readonly IServiceScopeFactory _scopeFactory;
 
     public AdminController(
@@ -37,6 +38,7 @@ public class AdminController : ControllerBase
         MediatR.IMediator mediator,
         INotificationService notificationService,
         Khadamat.Application.Interfaces.IImageStorageService imageStorage,
+        Khadamat.Application.Interfaces.IServiceCardService serviceCardService,
         IServiceScopeFactory scopeFactory)
     {
         _userManager = userManager;
@@ -44,6 +46,7 @@ public class AdminController : ControllerBase
         _mediator = mediator;
         _notificationService = notificationService;
         _imageStorage = imageStorage;
+        _serviceCardService = serviceCardService;
         _scopeFactory = scopeFactory;
     }
 
@@ -712,7 +715,7 @@ public class AdminController : ControllerBase
             var result = await fbService.PostServiceWelcomeAsync(id);
             if (result.Success)
             {
-                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", "تم نشر كارت وترحيب الخدمة على صفحة فيسبوك بنجاح!"));
+                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", result.Message ?? "تم نشر كارت وترحيب الخدمة على فيسبوك بنجاح!"));
             }
             return BadRequest(ApiResponse<string>.Fail(result.ErrorMessage ?? "فشل النشر على صفحة فيسبوك"));
         }
@@ -732,7 +735,7 @@ public class AdminController : ControllerBase
             var result = await fbService.TestPostAsync(request?.Message ?? string.Empty);
             if (result.Success)
             {
-                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", "تم نشر المنشور التجريبي على صفحة فيسبوك بنجاح!"));
+                return Ok(ApiResponse<string>.Succeed(result.PostId ?? "success", result.Message ?? "تم نشر المنشور التجريبي على فيسبوك بنجاح!"));
             }
             return BadRequest(ApiResponse<string>.Fail(result.ErrorMessage ?? "فشل اختبار النشر على صفحة فيسبوك"));
         }
@@ -1076,7 +1079,320 @@ public class AdminController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
+
+        // Regenerate and invalidate share card so social posts always reflect new data & images
+        try
+        {
+            await _serviceCardService.GenerateCardAsync(id, force: true);
+        }
+        catch (Exception exCard)
+        {
+            Console.WriteLine($"[AdminController.UpdateService] Card regen warning: {exCard.Message}");
+        }
+
         return Ok(ApiResponse<bool>.Succeed(true));
+    }
+
+    [HttpPost("services/{id}/regenerate-card")]
+    public async Task<IActionResult> RegenerateServiceCard(int id)
+    {
+        var service = await _context.Services.FindAsync(id);
+        if (service == null) return NotFound(ApiResponse<string>.Fail("الخدمة غير موجودة"));
+
+        var cardUrl = await _serviceCardService.GenerateCardAsync(id, force: true);
+        if (string.IsNullOrEmpty(cardUrl))
+        {
+            return BadRequest(ApiResponse<string>.Fail("فشل توليد كارت الخدمة"));
+        }
+
+        var baseUrl = GetBaseUrl();
+        var fullUrl = $"{baseUrl}/{cardUrl}";
+        return Ok(ApiResponse<string>.Succeed(fullUrl, "تم تحديث وإعادة توليد كارت الخدمة بنجاح 🎴"));
+    }
+
+    [HttpPost("services/batch-regenerate-cards")]
+    public async Task<IActionResult> BatchRegenerateCards([FromQuery] int maxCount = 50, [FromQuery] bool onlyStale = false)
+    {
+        var result = await _serviceCardService.BatchRegenerateCardsAsync(maxCount, onlyStale);
+        return Ok(ApiResponse<BatchCardRegenResultDto>.Succeed(result, "اكتمل التحديث الدفعي لكروت الخدمات"));
+    }
+
+    [HttpPost("services/{id}/auto-assign-owner")]
+    public async Task<IActionResult> AutoAssignServiceOwner(int id)
+    {
+        var service = await _context.Services
+            .Include(s => s.City).ThenInclude(c => c!.Governorate)
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (service == null) return NotFound(ApiResponse<ServiceAssignmentResultDto>.Fail("الخدمة غير موجودة"));
+
+        var rawPhone = !string.IsNullOrWhiteSpace(service.Phone1) ? service.Phone1 :
+                       (!string.IsNullOrWhiteSpace(service.WhatsApp) ? service.WhatsApp : service.Phone2);
+
+        if (string.IsNullOrWhiteSpace(rawPhone))
+        {
+            return BadRequest(ApiResponse<ServiceAssignmentResultDto>.Fail("لا يوجد رقم هاتف مسجل في بيانات الخدمة لإنشاء أو ربط الحساب به. يرجى تعديل الخدمة وإدخال رقم هاتف للتواصل أولاً."));
+        }
+
+        var normalizedPhone = PhoneNumberHelper.NormalizeDigits(rawPhone);
+        if (string.IsNullOrWhiteSpace(normalizedPhone))
+        {
+            return BadRequest(ApiResponse<ServiceAssignmentResultDto>.Fail("رقم الهاتف المسجل في الخدمة غير صالح. يرجى التأكد من صحة رقم الهاتف."));
+        }
+
+        var digits = new string(normalizedPhone.Where(char.IsDigit).ToArray());
+        var suffix9 = digits.Length >= 9 ? digits.Substring(digits.Length - 9) : digits;
+
+        string standardPhone;
+        if (digits.StartsWith("20") && digits.Length == 12)
+            standardPhone = "0" + digits.Substring(2);
+        else if (digits.StartsWith("0020") && digits.Length == 14)
+            standardPhone = "0" + digits.Substring(4);
+        else if (!digits.StartsWith("0") && digits.Length == 10 && (digits.StartsWith("10") || digits.StartsWith("11") || digits.StartsWith("12") || digits.StartsWith("15")))
+            standardPhone = "0" + digits;
+        else if (digits.StartsWith("0"))
+            standardPhone = digits;
+        else
+            standardPhone = "0" + digits;
+
+        // 1. Search for existing user with this phone number
+        var allUsers = await _userManager.Users.Where(u => !u.IsDeleted).ToListAsync();
+        var existingUser = allUsers.FirstOrDefault(u =>
+            (!string.IsNullOrEmpty(u.PhoneNumber) && new string(u.PhoneNumber.Where(char.IsDigit).ToArray()).EndsWith(suffix9)) ||
+            (!string.IsNullOrEmpty(u.UserName) && new string(u.UserName.Where(char.IsDigit).ToArray()).EndsWith(suffix9)));
+
+        string targetUserId;
+        bool isNewUserCreated = false;
+        string resolvedPhone = standardPhone;
+        string defaultPassword = "Khadamat123";
+
+        if (existingUser != null)
+        {
+            targetUserId = existingUser.Id;
+            resolvedPhone = existingUser.PhoneNumber ?? existingUser.UserName ?? standardPhone;
+
+            if (!existingUser.IsProvider)
+            {
+                existingUser.IsProvider = true;
+                await _userManager.UpdateAsync(existingUser);
+            }
+
+            var roles = await _userManager.GetRolesAsync(existingUser);
+            if (!roles.Contains("Provider"))
+            {
+                await _userManager.AddToRoleAsync(existingUser, "Provider");
+            }
+
+            if (!existingUser.CityId.HasValue && service.CityId.HasValue)
+            {
+                existingUser.CityId = service.CityId;
+                await _userManager.UpdateAsync(existingUser);
+            }
+        }
+        else
+        {
+            // 2. Create new user account automatically
+            isNewUserCreated = true;
+            var cleanInitialImage = ImageNamingHelper.ExtractFileName(service.ImageUrl);
+
+            var newUser = new ApplicationUser
+            {
+                UserName = standardPhone,
+                PhoneNumber = standardPhone,
+                Email = $"{standardPhone}@khadamawy.com",
+                FullName = !string.IsNullOrWhiteSpace(service.Name) ? service.Name.Trim() : "مزود خدمة",
+                CityId = service.CityId,
+                Role = Domain.Enums.UserRole.User,
+                IsProvider = true,
+                IsActive = true,
+                IsVerified = true,
+                EmailConfirmed = true,
+                PhoneNumberConfirmed = true,
+                ProfileImageUrl = cleanInitialImage,
+                WhatsApp = !string.IsNullOrWhiteSpace(service.WhatsApp) 
+                    ? PhoneNumberHelper.NormalizeForWhatsApp(service.WhatsApp) 
+                    : PhoneNumberHelper.NormalizeForWhatsApp(standardPhone),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var createResult = await _userManager.CreateAsync(newUser, defaultPassword);
+            if (!createResult.Succeeded)
+            {
+                // Fallback check if user already existed by username/email
+                var fallbackUser = await _userManager.FindByNameAsync(standardPhone)
+                                   ?? await _userManager.FindByEmailAsync($"{standardPhone}@khadamawy.com");
+                if (fallbackUser != null)
+                {
+                    targetUserId = fallbackUser.Id;
+                    resolvedPhone = fallbackUser.PhoneNumber ?? fallbackUser.UserName ?? standardPhone;
+                    isNewUserCreated = false;
+                    if (!fallbackUser.IsProvider)
+                    {
+                        fallbackUser.IsProvider = true;
+                        await _userManager.UpdateAsync(fallbackUser);
+                    }
+                }
+                else
+                {
+                    var errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
+                    return BadRequest(ApiResponse<ServiceAssignmentResultDto>.Fail($"تعذر إنشاء حساب للمستخدم: {errors}"));
+                }
+            }
+            else
+            {
+                targetUserId = newUser.Id;
+                resolvedPhone = standardPhone;
+
+                try
+                {
+                    await _userManager.AddToRoleAsync(newUser, "User");
+                    await _userManager.AddToRoleAsync(newUser, "Provider");
+                }
+                catch { }
+
+                // Copy service image to user profile photo if available
+                if (!string.IsNullOrEmpty(cleanInitialImage))
+                {
+                    try
+                    {
+                        var ext = Path.GetExtension(cleanInitialImage);
+                        var userImageName = $"u_{newUser.Id}{ext}";
+                        var srcFile = _imageStorage.GetFilePath("services", cleanInitialImage);
+                        if (System.IO.File.Exists(srcFile))
+                        {
+                            var destFile = _imageStorage.GetFilePath("users", userImageName);
+                            var destDir = Path.GetDirectoryName(destFile);
+                            if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
+                            {
+                                Directory.CreateDirectory(destDir);
+                            }
+                            System.IO.File.Copy(srcFile, destFile, overwrite: true);
+                            newUser.ProfileImageUrl = userImageName;
+                            await _userManager.UpdateAsync(newUser);
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        // 3. Find or create ProviderProfile
+        var providerProfile = await _context.ProviderProfiles.FirstOrDefaultAsync(p => p.UserId == targetUserId && !p.IsDeleted);
+        if (providerProfile == null)
+        {
+            providerProfile = new ProviderProfile
+            {
+                UserId = targetUserId,
+                BusinessName = !string.IsNullOrWhiteSpace(service.Name) ? service.Name : "مزود خدمة",
+                ContactNumber = resolvedPhone,
+                CityId = service.CityId,
+                Verified = true,
+                Photo = service.ImageUrl
+            };
+            providerProfile.CreatedAt = DateTime.UtcNow;
+            _context.ProviderProfiles.Add(providerProfile);
+            await _context.SaveChangesAsync();
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(providerProfile.ContactNumber)) providerProfile.ContactNumber = resolvedPhone;
+            if (!providerProfile.CityId.HasValue && service.CityId.HasValue) providerProfile.CityId = service.CityId;
+            if (string.IsNullOrEmpty(providerProfile.Photo) && !string.IsNullOrEmpty(service.ImageUrl)) providerProfile.Photo = service.ImageUrl;
+        }
+
+        // 4. Ensure active free subscription
+        if (providerProfile.SubscriptionId == null)
+        {
+            try
+            {
+                var freePlan = await _context.SubscriptionPlans.FirstOrDefaultAsync(p => p.Price == 0)
+                               ?? await _context.SubscriptionPlans.FirstOrDefaultAsync();
+                if (freePlan != null)
+                {
+                    int duration = freePlan.DurationInDays > 0 ? freePlan.DurationInDays : 90;
+                    var newSub = new ProviderSubscription(providerProfile.Id, freePlan.Id, duration);
+                    _context.ProviderSubscriptions.Add(newSub);
+                    await _context.SaveChangesAsync();
+                    providerProfile.SubscriptionId = newSub.Id;
+                }
+            }
+            catch (Exception exSub)
+            {
+                Serilog.Log.Warning(exSub, "Auto-assign subscription warning in AutoAssignServiceOwner");
+            }
+        }
+
+        // 5. Reassign service to this provider and ensure Approved
+        service.ReassignOwner(providerProfile.Id, targetUserId);
+        if (!service.Approved)
+        {
+            service.Approve();
+        }
+        await _context.SaveChangesAsync();
+
+        // 6. Invalidate & generate updated share card for the service
+        try
+        {
+            await _serviceCardService.GenerateCardAsync(service.Id, force: true);
+        }
+        catch (Exception exCard)
+        {
+            Console.WriteLine($"[AutoAssignServiceOwner] Warning generating card: {exCard.Message}");
+        }
+
+        // 7. Prepare welcome message & WhatsApp URL
+        var baseUrl = GetBaseUrl();
+        var serviceUrl = $"{baseUrl}/service/{service.Id}";
+
+        var welcomeMessage =
+            $"مرحباً بك في منصة وتطبيق خدماوي! 🌸\n" +
+            $"تم اعتماد وتفعيل خدمتك «{service.Name}» بحسابك بنجاح 🌟\n\n" +
+            $"بيانات تسجيل الدخول لحسابك كمزود خدمة:\n" +
+            $"👤 اسم المستخدم (رقم الهاتف): {resolvedPhone}\n" +
+            (isNewUserCreated ? $"🔑 كلمة المرور الافتراضية: {defaultPassword}\n\n" : "🔑 كلمة المرور: كلمة المرور الخاصة بحسابك المسجل\n\n") +
+            $"🔗 رابط صفحة خدمتك المباشر:\n{serviceUrl}\n\n" +
+            $"📲 يمكنك الآن تسجيل الدخول وإدارة خدمتك وتحديث بياناتها وصورها.\n" +
+            $"نتمنى لك كل التوفيق والنجاح! ✨";
+
+        var whatsAppUrl = !string.IsNullOrWhiteSpace(resolvedPhone)
+            ? PhoneNumberHelper.GetWhatsAppUrl(resolvedPhone, welcomeMessage)
+            : null;
+
+        // 8. In-App + FCM Notification
+        try
+        {
+            await _notificationService.SendNotificationAsync(
+                targetUserId,
+                "تم اعتماد وتفعيل خدمتك بنجاح 🌟",
+                $"تم ربط واعتماد خدمتك «{service.Name}».\nاسم المستخدم: {resolvedPhone}\nرابط الخدمة: {serviceUrl}",
+                "ServiceApproved",
+                $"/service/{service.Id}",
+                service.ImageUrl
+            );
+        }
+        catch (Exception exNotif)
+        {
+            Console.WriteLine($"[AutoAssignServiceOwner] Notification error: {exNotif.Message}");
+        }
+
+        var resultDto = new ServiceAssignmentResultDto
+        {
+            ServiceId = service.Id,
+            ServiceTitle = service.Name,
+            IsNewUser = isNewUserCreated,
+            UserId = targetUserId,
+            UserName = resolvedPhone,
+            PhoneNumber = resolvedPhone,
+            DefaultPassword = isNewUserCreated ? defaultPassword : "حساب مسجل مسبقاً",
+            ServiceUrl = serviceUrl,
+            WhatsAppUrl = whatsAppUrl,
+            MessageText = welcomeMessage
+        };
+
+        var successMsg = isNewUserCreated
+            ? $"تم إنشاء حساب جديد برقم '{resolvedPhone}' وربط الخدمة به واعتمادها بنجاح 🌟"
+            : $"تم ربط الخدمة بالحساب المسجل '{resolvedPhone}' واعتمادها بنجاح 🌟";
+
+        return Ok(ApiResponse<ServiceAssignmentResultDto>.Succeed(resultDto, successMsg));
     }
 
     [HttpDelete("services/{id}")]

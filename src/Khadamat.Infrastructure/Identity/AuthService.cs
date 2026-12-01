@@ -121,9 +121,15 @@ public class AuthService : IAuthService
 
     public async Task<ApiResponse<AuthResponse>> RegisterAsync(RegisterRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.UserName) && !string.IsNullOrWhiteSpace(request.PhoneNumber))
+        var normalizedPhone = PhoneNumberHelper.NormalizeDigits(request.PhoneNumber);
+        if (!string.IsNullOrWhiteSpace(normalizedPhone))
         {
-            request.UserName = request.PhoneNumber;
+            request.PhoneNumber = normalizedPhone;
+            request.UserName = normalizedPhone;
+        }
+        else if (string.IsNullOrWhiteSpace(request.UserName) && !string.IsNullOrWhiteSpace(request.PhoneNumber))
+        {
+            request.UserName = request.PhoneNumber.Trim();
         }
 
         var existingUserByEmail = await _userManager.Users.AnyAsync(u => u.Email.ToLower() == request.Email.ToLower());

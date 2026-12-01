@@ -53,18 +53,18 @@
                         <div class="popup-ambient-backdrop @cardClass"></div>
                     }
 
-                    <!-- Top Floating Counter (when multiple slides) -->
-                    @if (hasMultiple)
+                    <!-- Top Floating Counter -->
+                    @if (popupAds.Any())
                     {
                         <div class="popup-top-badges">
-                            <span class="popup-counter-pill">
-                                @(currentIndex + 1) / @popupAds.Count
+                            <span class="popup-counter-pill" title="ترتيب الإعلان / الصورة">
+                                <i class="fa-solid fa-camera text-warning me-1"></i>@(currentIndex + 1) / @popupAds.Count
                             </span>
                         </div>
                     }
 
                     <!-- Main Full-Fit Image Box (Never cropped, never too small) -->
-                    <div class="popup-img-wrapper" @onclick="() => OnAdClick(currentAd)">
+                    <div class="popup-img-wrapper">
                         @if (hasRealImage)
                         {
                             <img src="@imageUrl" alt="@(currentAd.Title ?? "إعلان منصة خدماوي")" class="popup-img-fullfit" />
@@ -96,17 +96,20 @@
                     }
 
                     <!-- Information & Action Bar (Glassmorphic bottom overlay) -->
-                    <div class="popup-info-overlay" @onclick="() => OnAdClick(currentAd)">
-                        <div class="popup-info-content">
-                            @if (!string.IsNullOrWhiteSpace(currentAd.Title))
-                            {
-                                <h3 class="popup-ad-title">@currentAd.Title</h3>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(currentAd.Description))
-                            {
-                                <p class="popup-ad-desc">@currentAd.Description</p>
-                            }
-                        </div>
+                    <div class="popup-info-overlay">
+                        @if (!hasRealImage || currentAd.ShowText)
+                        {
+                            <div class="popup-info-content">
+                                @if (!string.IsNullOrWhiteSpace(currentAd.Title))
+                                {
+                                    <h3 class="popup-ad-title">@currentAd.Title</h3>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(currentAd.Description))
+                                {
+                                    <p class="popup-ad-desc">@currentAd.Description</p>
+                                }
+                            </div>
+                        }
 
                         <div class="popup-action-row">
                             <button class="btn btn-popup-cta rounded-pill px-4 py-2 fw-bold" @onclick:stopPropagation="true" @onclick="() => OnAdClick(currentAd)">
@@ -352,7 +355,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        cursor: pointer;
+        cursor: default;
         padding: 10px;
         box-sizing: border-box;
         overflow: hidden;
@@ -367,12 +370,7 @@
         display: block;
         border-radius: 18px;
         box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
-        transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
         animation: aliveBreathe 7s ease-in-out infinite alternate;
-    }
-
-    .popup-img-wrapper:hover .popup-img-fullfit {
-        transform: scale(1.035);
     }
 
     @@keyframes aliveBreathe {
@@ -468,7 +466,7 @@
         background: linear-gradient(to top, rgba(9, 13, 22, 0.96) 0%, rgba(9, 13, 22, 0.85) 60%, transparent 100%);
         padding: 16px 22px 18px 22px;
         box-sizing: border-box;
-        cursor: pointer;
+        cursor: default;
     }
 
     .popup-info-content {

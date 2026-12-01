@@ -128,6 +128,38 @@ public class MenuApi
         return resp.IsSuccessStatusCode;
     }
 
+    // ── Menu Page Images & Cropping ───────────────────────────────────────
+    public async Task<List<string>> GetMenuPageImagesAsync(int serviceId)
+    {
+        try
+        {
+            var res = await _http.GetFromJsonAsync<List<string>>($"{Base(serviceId)}/page-images");
+            return res ?? new List<string>();
+        }
+        catch
+        {
+            return new List<string>();
+        }
+    }
+
+    public async Task<CropResult?> CropMenuItemImageAsync(int serviceId, CropMenuItemImageRequest req)
+    {
+        try
+        {
+            var resp = await _http.PostAsJsonAsync($"{Base(serviceId)}/crop-item-image", req);
+            if (resp.IsSuccessStatusCode)
+            {
+                return await resp.Content.ReadFromJsonAsync<CropResult>();
+            }
+            var err = await resp.Content.ReadFromJsonAsync<CropResult>();
+            return err ?? new CropResult { Success = false, Message = $"Error: {resp.StatusCode}" };
+        }
+        catch (Exception ex)
+        {
+            return new CropResult { Success = false, Message = ex.Message };
+        }
+    }
+
     private record IdResult(int Id);
     private record ImageUploadResult(string ImageUrl);
 }

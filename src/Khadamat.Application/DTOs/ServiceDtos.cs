@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Khadamat.Domain.Enums;
 
 namespace Khadamat.Application.DTOs;
 
@@ -86,6 +87,46 @@ public class ServiceDto
         );
         set => _isGovernment = value;
     }
+
+    // Service Interaction Mode (Menu/Order vs Appointment Booking vs Both vs InfoOnly)
+    public ServiceInteractionMode? InteractionMode { get; set; }
+    public ServiceInteractionMode? CategoryDefaultInteractionMode { get; set; }
+    public ServiceInteractionMode? MainCategoryDefaultInteractionMode { get; set; }
+
+    public ServiceInteractionMode EffectiveInteractionMode
+    {
+        get
+        {
+            if (IsGovernment) return ServiceInteractionMode.InfoOnly;
+            if (InteractionMode.HasValue) return InteractionMode.Value;
+            if (CategoryDefaultInteractionMode.HasValue) return CategoryDefaultInteractionMode.Value;
+            if (MainCategoryDefaultInteractionMode.HasValue) return MainCategoryDefaultInteractionMode.Value;
+
+            // Smart auto-classification by category/subcategory/main-category names
+            var combined = $"{MainCategoryName} {CategoryName} {SubCategoryName}".ToLowerInvariant();
+            string[] bookingKeywords =
+            {
+                "طب", "دكتور", "أطباء", "اطباء", "عياد", "صح", "صيدل", "علاج", "أسنان", "اسنان",
+                "محام", "قانون", "استشار", "محاسب",
+                "مدرس", "تعليم", "معلم", "دروس", "أكاديم", "اكاديم", "تدريب", "كورس",
+                "حرف", "صنايع", "سباك", "كهرب", "نجار", "تكييف", "نقاش", "ميكانيك", "صيانة", "تصليح", "حداد", "ألوميتال", "الوميتال", "سيراميك",
+                "تجميل", "حلاق", "كوافير", "مصور", "تصوير", "هندس",
+                "doctor", "clinic", "health", "lawyer", "legal", "teacher", "tutor", "salon", "repair", "maintenance", "craft"
+            };
+            foreach (var kw in bookingKeywords)
+            {
+                if (combined.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ServiceInteractionMode.AppointmentBooking;
+                }
+            }
+
+            return ServiceInteractionMode.MenuOrder;
+        }
+    }
+
+    public bool SupportsMenu => EffectiveInteractionMode == ServiceInteractionMode.MenuOrder || EffectiveInteractionMode == ServiceInteractionMode.Both;
+    public bool SupportsBooking => EffectiveInteractionMode == ServiceInteractionMode.AppointmentBooking || EffectiveInteractionMode == ServiceInteractionMode.Both;
 }
 
 public class ServiceCreateDto

@@ -2,91 +2,219 @@
 @using Khadamat.BlazorUI.Services
 @inject ApiClient Api
 @inject MenuApi MenuService
+@inject IJSRuntime JS
+@inject Khadamat.BlazorUI.State.CartState Cart
+@inject IFeedbackService Feedback
 
-<div class="service-menu-view">
+<div class="service-menu-view" id="service-menu-container">
     @if (_loading)
     {
         <div class="menu-skeleton">
+            <div class="skeleton-search"></div>
             <div class="skeleton-category-bar"></div>
-            @for (int i = 0; i < 4; i++)
-            {
-                <div class="skeleton-item"></div>
-            }
+            <div class="menu-items-grid mt-3">
+                @for (int i = 0; i < 4; i++)
+                {
+                    <div class="skeleton-item"></div>
+                }
+            </div>
         </div>
     }
     else if (_menu == null || !_menu.Categories.Any(c => c.Items.Any()))
     {
         <!-- لا توجد قائمة -->
-        <div class="menu-empty-state text-center py-4">
-            <div class="empty-icon fs-1 mb-2">🍽️</div>
-            <p class="text-muted small mb-2">لم يتم إضافة قائمة المنتجات بعد</p>
+        <div class="menu-empty-state">
+            <div class="empty-icon">🍽️</div>
+            <h4 class="empty-title">لم يتم إضافة قائمة المنتجات بعد</h4>
+            <p class="empty-desc">ستظهر أصناف وقوائم الطعام والخدمات هنا فور إضافتها</p>
             @if (CanManage)
             {
-                <a href="/provider/manage-menu/@ServiceId" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm">
-                    <i class="fa-solid fa-plus me-1"></i>إضافة قائمة المنتجات (المنيو) الآن
+                <a href="/provider/manage-menu/@ServiceId" class="btn-add-menu">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>إضافة قائمة المنتجات (المنيو) الآن</span>
                 </a>
             }
         </div>
     }
     else
     {
-        <!-- شريط التنقل بين الأقسام -->
-        <div class="menu-category-nav" @ref="_navRef">
-            @foreach (var cat in _menu.Categories.Where(c => c.IsVisible && c.Items.Any()))
-            {
-                <button class="menu-cat-btn @(_activeCategory == cat.Id ? "active" : "")"
-                        @onclick="() => ScrollToCategory(cat.Id)">
-                    @if (!string.IsNullOrEmpty(cat.Icon))
-                    {
-                        <span class="cat-icon">@cat.Icon</span>
-                    }
-                    @cat.Name
-                </button>
-            }
+        <!-- شريط علوي للبحث والإحصائيات -->
+        <div class="menu-top-bar">
+            <div class="menu-search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text"
+                       class="search-input"
+                       placeholder="ابحث عن وجبة، صنف، أو مشروب..."
+                       value="@_searchQuery"
+                       @oninput="OnSearchInput" />
+                @if (!string.IsNullOrWhiteSpace(_searchQuery))
+                {
+                    <button class="btn-clear-search" @onclick="ClearSearch" title="مسح البحث">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                }
+            </div>
+            <div class="menu-stats-pill">
+                <i class="fa-solid fa-utensils"></i>
+                <span>@GetTotalItemsCount() صنف</span>
+            </div>
         </div>
 
-        <!-- الأقسام والعناصر -->
-        <div class="menu-content">
-            @foreach (var cat in _menu.Categories.Where(c => c.IsVisible && c.Items.Any()))
-            {
-                <div class="menu-category-section" id="cat-@cat.Id" @ref="_catRefs[cat.Id]">
-                    <h3 class="category-title">
+        <!-- شريط التنقل بين المجموعات / الأقسام (أفقي وسهل التمرير) -->
+        <div class="menu-nav-wrapper">
+            <div class="menu-category-nav" id="menu-category-nav" @ref="_navRef">
+                <!-- زر عرض الكل -->
+                <button id="menu-cat-btn-0"
+                        class="menu-cat-btn @(_selectedCategoryId == 0 ? "active" : "")"
+                        @onclick="() => SelectCategory(0)">
+                    <span class="cat-icon">🍽️</span>
+                    <span class="cat-name">الكل</span>
+                    <span class="cat-badge">@GetTotalItemsCount()</span>
+                </button>
+
+                @foreach (var cat in VisibleCategories)
+                {
+                    var isSelected = _selectedCategoryId == cat.Id;
+                    <button id="menu-cat-btn-@cat.Id"
+                            class="menu-cat-btn @(isSelected ? "active" : "")"
+                            @onclick="() => SelectCategory(cat.Id)">
                         @if (!string.IsNullOrEmpty(cat.Icon))
                         {
-                            <span>@cat.Icon</span>
+                            <span class="cat-icon">@cat.Icon</span>
                         }
-                        @cat.Name
-                    </h3>
-                    @if (!string.IsNullOrEmpty(cat.Description))
-                    {
-                        <p class="category-desc">@cat.Description</p>
-                    }
+                        <span class="cat-name">@cat.Name</span>
+                        <span class="cat-badge">@cat.Items.Count</span>
+                    </button>
+                }
+            </div>
+        </div>
 
-                    <div class="menu-items-grid">
-                        @foreach (var item in cat.Items.OrderBy(i => i.SortOrder))
-                        {
-                            <MenuItemCard Item="item" OnAddToCart="HandleAddToCart" />
-                        }
-                    </div>
+        <!-- نقطة الانزلاق (Anchor) للتمرير السلس إليها عند اختيار مجموعة -->
+        <div id="menu-content-anchor" class="menu-content-anchor"></div>
+
+        <TransactionDisclaimer Compact="true" CssClass="mb-3" />
+
+        <!-- نتائج البحث إن وجدت -->
+        @if (!string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            var searchResults = GetSearchResults();
+            <div class="search-results-banner">
+                <div class="search-info">
+                    <i class="fa-solid fa-filter text-primary"></i>
+                    <span>نتائج البحث عن "<strong>@_searchQuery</strong>" (@searchResults.Count صنف)</span>
+                </div>
+                <button class="btn-reset-filter" @onclick="ClearSearch">
+                    إلغاء البحث <i class="fa-solid fa-rotate-left ms-1"></i>
+                </button>
+            </div>
+
+            @if (searchResults.Count == 0)
+            {
+                <div class="search-empty-state">
+                    <div class="fs-1 mb-2">🔍</div>
+                    <h5>لا توجد أصناف مطابقة للبحث</h5>
+                    <p class="text-muted small">جرب البحث بكلمات أخرى أو تصفح المجموعات أعلاه</p>
+                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3 mt-2" @onclick="ClearSearch">
+                        عرض كل الأصناف
+                    </button>
                 </div>
             }
-        </div>
-    }
-</div>
+            else
+            {
+                <div class="menu-items-grid menu-animated-fade">
+                    @foreach (var item in searchResults)
+                    {
+                        <MenuItemCard Item="item" OnAddToCart="HandleAddToCart" OnItemClick="ShowItemModal" />
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <!-- عرض الأصناف مفلترة حسب المجموعة المختارة فقط أو الكل -->
+            <div class="menu-content" key="@_selectedCategoryId">
+                @foreach (var cat in DisplayedCategories)
+                {
+                    <div class="menu-category-section menu-animated-fade" id="cat-@cat.Id">
+                        <!-- هيدر المجموعة بتصميم جذاب -->
+                        <div class="category-header-card">
+                            <div class="cat-header-icon-box">
+                                @if (!string.IsNullOrEmpty(cat.Icon))
+                                {
+                                    <span class="cat-main-icon">@cat.Icon</span>
+                                }
+                                else
+                                {
+                                    <i class="fa-solid fa-bowl-food cat-main-icon-fa"></i>
+                                }
+                            </div>
+                            <div class="cat-header-info">
+                                <div class="d-flex align-items-center gap-2">
+                                    <h3 class="category-title">@cat.Name</h3>
+                                    <span class="category-count-pill">@cat.Items.Count صنف</span>
+                                </div>
+                                @if (!string.IsNullOrEmpty(cat.Description))
+                                {
+                                    <p class="category-desc">@cat.Description</p>
+                                }
+                            </div>
+                        </div>
 
-@inject IJSRuntime JS
+                        <!-- شبكة أصناف المجموعة -->
+                        <div class="menu-items-grid">
+                            @foreach (var item in cat.Items.OrderBy(i => i.SortOrder))
+                            {
+                                <MenuItemCard Item="item" OnAddToCart="HandleAddToCart" OnItemClick="ShowItemModal" />
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    <!-- النافذة المنبثقة التفاعلية لتفاصيل الصنف -->
+    <MenuItemDetailModal Item="_modalItem"
+                         CategoryName="@_modalCategoryName"
+                         IsOpen="_isModalOpen"
+                         OnClose="CloseItemModal"
+                         OnAddWithDetails="HandleAddWithDetails" />
+</div>
 
 @code {
     [Parameter] public int ServiceId { get; set; }
+    [Parameter] public string? ServiceTitle { get; set; }
+    [Parameter] public string? ServiceWhatsApp { get; set; }
+    [Parameter] public string? ServicePhone { get; set; }
     [Parameter] public bool CanManage { get; set; }
     [Parameter] public EventCallback<MenuItemViewModel> OnAddToCart { get; set; }
 
     private ServiceMenuViewModel? _menu;
     private bool _loading = true;
-    private int _activeCategory;
+    private int _selectedCategoryId = 0; // 0 = عرض الكل، أو رقم المجموعة المحددة
+    private string _searchQuery = string.Empty;
     private int _lastLoadedServiceId;
     private ElementReference _navRef;
-    private Dictionary<int, ElementReference> _catRefs = new();
+
+    // حالة النافذة المنبثقة
+    private MenuItemViewModel? _modalItem;
+    private string? _modalCategoryName;
+    private bool _isModalOpen = false;
+
+    private IEnumerable<MenuCategoryViewModel> VisibleCategories =>
+        _menu?.Categories.Where(c => c.IsVisible && c.Items.Any()) ?? Enumerable.Empty<MenuCategoryViewModel>();
+
+    private IEnumerable<MenuCategoryViewModel> DisplayedCategories
+    {
+        get
+        {
+            if (_selectedCategoryId == 0)
+            {
+                return VisibleCategories;
+            }
+            return VisibleCategories.Where(c => c.Id == _selectedCategoryId);
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -103,10 +231,12 @@
 
             if (_menu?.Categories.Any() == true)
             {
-                foreach (var cat in _menu.Categories)
-                    _catRefs[cat.Id] = new ElementReference();
-
-                _activeCategory = _menu.Categories.First().Id;
+                // الافتراضي هو اختيار أول مجموعة مباشرة لتركيز العرض وسهولة التصفح
+                var firstCat = VisibleCategories.FirstOrDefault();
+                if (firstCat != null)
+                {
+                    _selectedCategoryId = firstCat.Id;
+                }
             }
         }
         catch (Exception ex)
@@ -125,123 +255,492 @@
         await OnParametersSetAsync();
     }
 
-    private async Task ScrollToCategory(int categoryId)
+    private int GetTotalItemsCount()
     {
-        _activeCategory = categoryId;
+        return VisibleCategories.Sum(c => c.Items.Count);
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _searchQuery = e.Value?.ToString() ?? string.Empty;
+    }
+
+    private void ClearSearch()
+    {
+        _searchQuery = string.Empty;
+    }
+
+    private List<MenuItemViewModel> GetSearchResults()
+    {
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+            return new List<MenuItemViewModel>();
+
+        var query = _searchQuery.Trim();
+        return VisibleCategories
+            .SelectMany(c => c.Items)
+            .Where(i => i.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(i.Description) && i.Description.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    private async Task SelectCategory(int categoryId)
+    {
+        _selectedCategoryId = categoryId;
+        _searchQuery = string.Empty; // إعادة ضبط البحث عند اختيار مجموعة
+
         try
         {
-            await JS.InvokeVoidAsync("eval", $"document.getElementById('cat-{categoryId}')?.scrollIntoView({{ behavior: 'smooth', block: 'start' }})");
+            // 1. تمرير زر المجموعة أفقياً في الشريط ليكون في المنتصف دائماً
+            await JS.InvokeVoidAsync("eval", $"document.getElementById('menu-cat-btn-{categoryId}')?.scrollIntoView({{ behavior: 'smooth', inline: 'center', block: 'nearest' }})");
+
+            // 2. انزلاق سلس للشاشة نحو بداية المنيو والمجموعة المختارة
+            await JS.InvokeVoidAsync("eval", "document.getElementById('menu-content-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })");
         }
         catch { }
     }
 
+    private void ShowItemModal(MenuItemViewModel item)
+    {
+        _modalItem = item;
+        _modalCategoryName = _menu?.Categories.FirstOrDefault(c => c.Items.Any(i => i.Id == item.Id))?.Name;
+        _isModalOpen = true;
+    }
+
+    private void CloseItemModal()
+    {
+        _isModalOpen = false;
+    }
+
+    private async Task HandleAddWithDetails((MenuItemViewModel Item, int Quantity, string? Notes, MenuItemSizeViewModel? SelectedSize) args)
+    {
+        Cart.AddItem(args.Item, ServiceId, ServiceTitle ?? "الخدمة", ServiceWhatsApp, ServicePhone, args.Quantity, args.Notes, args.SelectedSize);
+        var sizeSuffix = args.SelectedSize != null ? $" ({args.SelectedSize.Name})" : "";
+        Feedback.ShowSuccess($"تمت إضافة {args.Quantity} × \"{args.Item.Name}{sizeSuffix}\" إلى السلة 🛒");
+        if (OnAddToCart.HasDelegate)
+        {
+            await OnAddToCart.InvokeAsync(args.Item);
+        }
+    }
+
     private async Task HandleAddToCart(MenuItemViewModel item)
     {
-        await OnAddToCart.InvokeAsync(item);
+        var singleSize = item.HasSizes && item.Sizes.Count == 1 ? item.Sizes[0] : null;
+        Cart.AddItem(item, ServiceId, ServiceTitle ?? "الخدمة", ServiceWhatsApp, ServicePhone, 1, null, singleSize);
+        Feedback.ShowSuccess($"تمت إضافة \"{item.Name}\" إلى السلة 🛒");
+        if (OnAddToCart.HasDelegate)
+        {
+            await OnAddToCart.InvokeAsync(item);
+        }
     }
 }
 
 <style>
     .service-menu-view {
         width: 100%;
+        position: relative;
+        font-family: inherit;
     }
+
+    /* ── Top Bar & Search ── */
+    .menu-top-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+    }
+
+    .menu-search-box {
+        flex: 1;
+        min-width: 220px;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .search-icon {
+        position: absolute;
+        right: 14px;
+        color: #94a3b8;
+        font-size: 0.9rem;
+        pointer-events: none;
+    }
+
+    .search-input {
+        width: 100%;
+        padding: 10px 38px 10px 36px;
+        border-radius: 25px;
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+        font-size: 0.86rem;
+        color: #1e293b;
+        outline: none;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .search-input:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+    }
+
+    .btn-clear-search {
+        position: absolute;
+        left: 12px;
+        background: none;
+        border: none;
+        color: #94a3b8;
+        font-size: 0.85rem;
+        cursor: pointer;
+        padding: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 0.15s;
+    }
+
+    .btn-clear-search:hover {
+        color: #ef4444;
+    }
+
+    .menu-stats-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #475569;
+        white-space: nowrap;
+        box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6);
+    }
+
+    .menu-stats-pill i {
+        color: #2563eb;
+    }
+
+    /* ── Category Navigation Bar ── */
+    .menu-nav-wrapper {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        margin-left: -12px;
+        margin-right: -12px;
+        padding: 8px 12px 12px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+        box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.04);
+    }
+
     .menu-category-nav {
         display: flex;
         gap: 8px;
         overflow-x: auto;
-        padding: 8px 4px 12px;
-        position: sticky;
-        top: 0;
-        background: #edf2f9;
-        z-index: 10;
+        padding: 4px 2px;
         scrollbar-width: none;
+        -ms-overflow-style: none;
+        scroll-behavior: smooth;
     }
+
     .menu-category-nav::-webkit-scrollbar {
         display: none;
     }
+
     .menu-cat-btn {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 0.82rem;
+        border: 1.5px solid #e2e8f0;
+        padding: 7px 16px;
+        border-radius: 25px;
+        font-size: 0.84rem;
         font-weight: 700;
-        color: #475569;
+        color: #334155;
         white-space: nowrap;
         cursor: pointer;
-        transition: all 0.2s ease;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-    .menu-cat-btn:hover {
-        background: #f1f5f9;
-        color: #1e40af;
-    }
-    .menu-cat-btn.active {
-        background: #1e40af;
-        color: #ffffff;
-        border-color: #1e40af;
-        box-shadow: 0 2px 8px rgba(30,64,175,0.25);
-    }
-    .menu-category-section {
-        margin-bottom: 24px;
-        scroll-margin-top: 60px;
-    }
-    .category-title {
-        font-size: 1.05rem;
-        font-weight: 800;
-        color: #0f172a;
-        margin-bottom: 4px;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         display: flex;
         align-items: center;
         gap: 6px;
+        user-select: none;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
     }
-    .category-desc {
-        font-size: 0.78rem;
+
+    .menu-cat-btn:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #0f172a;
+        transform: translateY(-1px);
+    }
+
+    .menu-cat-btn:active {
+        transform: scale(0.96);
+    }
+
+    .menu-cat-btn .cat-icon {
+        font-size: 1.05rem;
+        line-height: 1;
+    }
+
+    .menu-cat-btn .cat-badge {
+        font-size: 0.72rem;
+        padding: 1px 7px;
+        border-radius: 12px;
+        background: #f1f5f9;
         color: #64748b;
-        margin-bottom: 12px;
+        font-weight: 800;
+        transition: all 0.2s ease;
     }
+
+    /* Active Pill State */
+    .menu-cat-btn.active {
+        background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+        color: #ffffff;
+        border-color: #be123c;
+        box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+        transform: translateY(-2px);
+    }
+
+    .menu-cat-btn.active .cat-badge {
+        background: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+    }
+
+    /* ── Content & Sliding Anchor ── */
+    .menu-content-anchor {
+        scroll-margin-top: 75px;
+        height: 1px;
+        visibility: hidden;
+    }
+
+    .menu-content {
+        margin-top: 16px;
+    }
+
+    .menu-category-section {
+        margin-bottom: 30px;
+    }
+
+    /* ── Category Header Card ── */
+    .category-header-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);
+        border: 1px solid #fecdd3;
+        box-shadow: 0 2px 10px rgba(225, 29, 72, 0.05);
+    }
+
+    .cat-header-icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 4px 10px rgba(225, 29, 72, 0.12);
+    }
+
+    .cat-main-icon {
+        font-size: 1.6rem;
+        line-height: 1;
+    }
+
+    .cat-main-icon-fa {
+        font-size: 1.3rem;
+        color: #e11d48;
+    }
+
+    .cat-header-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .category-title {
+        font-size: 1.12rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.3;
+    }
+
+    .category-count-pill {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        background: #fee2e2;
+        color: #b91c1c;
+        border-radius: 10px;
+        white-space: nowrap;
+    }
+
+    .category-desc {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin: 4px 0 0 0;
+        line-height: 1.4;
+    }
+
+    /* ── Items Grid ── */
     .menu-items-grid {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 12px;
+        gap: 14px;
     }
-    @@media (min-width: 576px) {
+
+    @@media (min-width: 600px) {
         .menu-items-grid {
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 16px;
         }
     }
+
+    /* ── Search Banner ── */
+    .search-results-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 14px;
+        margin: 16px 0;
+        font-size: 0.85rem;
+        color: #1e40af;
+    }
+
+    .btn-reset-filter {
+        background: none;
+        border: none;
+        color: #2563eb;
+        font-weight: 700;
+        font-size: 0.8rem;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 6px;
+        transition: all 0.15s;
+    }
+
+    .btn-reset-filter:hover {
+        background: rgba(37, 99, 235, 0.1);
+    }
+
+    .search-empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        background: #f8fafc;
+        border-radius: 18px;
+        border: 1.5px dashed #cbd5e1;
+        margin: 20px 0;
+    }
+
+    /* ── Animations ── */
+    .menu-animated-fade {
+        animation: menuContentFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @@keyframes menuContentFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* ── Empty State ── */
     .menu-empty-state {
         background: #ffffff;
-        border-radius: 16px;
-        padding: 40px 20px;
+        border-radius: 20px;
+        padding: 48px 20px;
         text-align: center;
         border: 1px solid #e2e8f0;
-        color: #64748b;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
     }
+
     .empty-icon {
-        font-size: 2.5rem;
-        margin-bottom: 8px;
+        font-size: 3rem;
+        margin-bottom: 12px;
+        animation: emptyBounce 2s infinite ease-in-out;
     }
+
+    @@keyframes emptyBounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+    }
+
+    .empty-title {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+
+    .empty-desc {
+        font-size: 0.85rem;
+        color: #64748b;
+        margin-bottom: 18px;
+    }
+
+    .btn-add-menu {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        color: #ffffff;
+        padding: 10px 24px;
+        border-radius: 30px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+        transition: all 0.2s ease;
+    }
+
+    .btn-add-menu:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+        color: #ffffff;
+    }
+
+    /* ── Skeleton ── */
     .menu-skeleton {
         display: flex;
         flex-direction: column;
         gap: 12px;
     }
+
+    .skeleton-search {
+        height: 42px;
+        background: #e2e8f0;
+        border-radius: 25px;
+        animation: menuPulse 1.5s infinite;
+    }
+
     .skeleton-category-bar {
-        height: 38px;
+        height: 42px;
         background: #e2e8f0;
-        border-radius: 20px;
-        animation: pulse 1.5s infinite;
+        border-radius: 25px;
+        animation: menuPulse 1.5s infinite;
     }
+
     .skeleton-item {
-        height: 90px;
+        height: 100px;
         background: #e2e8f0;
-        border-radius: 16px;
-        animation: pulse 1.5s infinite;
+        border-radius: 18px;
+        animation: menuPulse 1.5s infinite;
     }
-    @@keyframes pulse {
+
+    @@keyframes menuPulse {
         0%, 100% { opacity: 0.6; }
         50% { opacity: 1; }
     }

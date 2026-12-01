@@ -714,8 +714,17 @@
                         var success = await AuthService.LoginWithToken(result.Token, result.RefreshToken ?? "");
                         if (success)
                         {
-                            await AuthService.GetProfileAsync();
-                            Navigation.NavigateTo("/");
+                            var profile = await AuthService.GetProfileAsync();
+                            bool isProvider = (profile?.Data?.IsProvider == true) || AppState.IsProvider;
+                            if (isProvider && !AppState.IsAdmin)
+                            {
+                                AppState.IsProviderMode = true;
+                                Navigation.NavigateTo("/provider/dashboard");
+                            }
+                            else
+                            {
+                                Navigation.NavigateTo("/");
+                            }
                         }
                     }
                     else if (!string.IsNullOrEmpty(result.Error) && result.Error != "user_cancelled")

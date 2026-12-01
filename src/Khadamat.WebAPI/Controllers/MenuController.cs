@@ -147,6 +147,7 @@ public class MenuController : ControllerBase
         var item = new MenuItem(categoryId, req.Name, req.Description, req.Price, req.SortOrder);
         item.Update(req.Name, req.Description, req.Price, req.DiscountedPrice, req.DiscountLabel,
             req.IsRecommended, req.IsNew, req.IsBestSeller, req.IsAvailable, req.SortOrder);
+        item.SetSizes(SerializeSizes(req.Sizes));
         _context.MenuItems.Add(item);
         await _context.SaveChangesAsync();
         return Ok(new { id = item.Id });
@@ -163,6 +164,7 @@ public class MenuController : ControllerBase
 
         item.Update(req.Name, req.Description, req.Price, req.DiscountedPrice, req.DiscountLabel,
             req.IsRecommended, req.IsNew, req.IsBestSeller, req.IsAvailable, req.SortOrder);
+        item.SetSizes(SerializeSizes(req.Sizes));
         await _context.SaveChangesAsync();
         return NoContent();
     }
@@ -374,6 +376,138 @@ public class MenuController : ControllerBase
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    // Get Menu Page Images (for cropping)
+    // ─────────────────────────────────────────────────────────────────────
+    [HttpGet("page-images")]
+    public async Task<IActionResult> GetMenuPageImages(int serviceId)
+    {
+        var rawImages = await _context.ServiceImages
+            .Where(img => img.ServiceId == serviceId && img.IsMenu && !img.IsDeleted)
+            .OrderBy(img => img.DisplayOrder)
+            .Select(img => img.ImageUrl)
+            .ToListAsync();
+
+        var images = rawImages.Select(img =>
+        {
+            if (string.IsNullOrWhiteSpace(img)) return img;
+            if (img.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return img;
+            if (img.StartsWith("/images/Services/", StringComparison.OrdinalIgnoreCase)) return img;
+            var clean = img.TrimStart('/');
+            if (clean.StartsWith("images/Services/", StringComparison.OrdinalIgnoreCase)) return "/" + clean;
+            return $"/images/Services/{clean}";
+        }).ToList();
+
+        return Ok(images);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Crop dish photo from menu page and link to item
+    // ─────────────────────────────────────────────────────────────────────
+    [HttpPost("crop-item-image")]
+    [Authorize]
+    public async Task<IActionResult> CropItemImage(int serviceId, [FromBody] CropMenuItemImageRequest req)
+    {
+        if (!await IsOwnerOrAdmin(serviceId)) return Forbid();
+
+        var item = await GetItemForService(serviceId, req.ItemId);
+        if (item == null) return NotFound(new { message = "الصنف غير موجود" });
+
+        if (string.IsNullOrWhiteSpace(req.PageImageName))
+            return BadRequest(new { message = "برجاء اختيار صفحة المنيو المراد القص منها" });
+
+        var cleanPageName = Path.GetFileName(req.PageImageName);
+        var sourceDir = _imageStorage.GetFolderPath("Services");
+        var sourceFile = Path.Combine(sourceDir, cleanPageName);
+        if (!System.IO.File.Exists(sourceFile))
+        {
+            sourceFile = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", "Services", cleanPageName);
+            if (!System.IO.File.Exists(sourceFile))
+            {
+                return NotFound(new { message = $"ملف صفحة المنيو ({cleanPageName}) غير موجود على السيرفر" });
+            }
+        }
+
+        try
+        {
+            using var img = await Image.LoadAsync<Rgba32>(sourceFile);
+            img.Mutate(x => x.AutoOrient());
+
+            int x = Math.Max(0, (int)Math.Round(img.Width * req.XPercent / 100.0));
+            int y = Math.Max(0, (int)Math.Round(img.Height * req.YPercent / 100.0));
+            int w = Math.Min(img.Width - x, (int)Math.Round(img.Width * req.WidthPercent / 100.0));
+            int h = Math.Min(img.Height - y, (int)Math.Round(img.Height * req.HeightPercent / 100.0));
+
+            if (w < 20 || h < 20) return BadRequest(new { message = "منطقة القص محددة بأبعاد صغيرة جداً" });
+
+            img.Mutate(ctx => ctx.Crop(new Rectangle(x, y, w, h)));
+
+            int maxDim = Math.Max(img.Width, img.Height);
+            using var squareImg = new Image<Rgba32>(maxDim, maxDim);
+            squareImg.Mutate(ctx =>
+            {
+                ctx.BackgroundColor(Color.White);
+                ctx.DrawImage(img, new Point((maxDim - img.Width) / 2, (maxDim - img.Height) / 2), 1f);
+                if (maxDim > 500)
+                {
+                    ctx.Resize(new ResizeOptions
+                    {
+                        Size = new Size(500, 500),
+                        Mode = ResizeMode.Max,
+                        Sampler = KnownResamplers.Lanczos3
+                    });
+                }
+            });
+
+            squareImg.Metadata.ExifProfile = null;
+            squareImg.Metadata.IptcProfile = null;
+            squareImg.Metadata.XmpProfile = null;
+
+            var folderPath = _imageStorage.GetFolderPath("menu");
+            if (!Directory.Exists(folderPath))
+            {
+                Directory.CreateDirectory(folderPath);
+            }
+            var fileName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}.webp";
+            var fullPath = Path.Combine(folderPath, fileName);
+
+            var webpEncoder = new WebpEncoder
+            {
+                FileFormat = WebpFileFormatType.Lossy,
+                Quality = 75,
+                TransparentColorMode = WebpTransparentColorMode.Preserve,
+                Method = WebpEncodingMethod.BestQuality
+            };
+
+            await using (var fileStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await squareImg.SaveAsync(fileStream, webpEncoder);
+            }
+
+            // Remove old image if any
+            if (!string.IsNullOrEmpty(item.ImageUrl) && item.ImageUrl.StartsWith("/images/menu/"))
+            {
+                try
+                {
+                    var oldFileName = Path.GetFileName(item.ImageUrl);
+                    var oldPath = Path.Combine(folderPath, oldFileName);
+                    if (System.IO.File.Exists(oldPath)) System.IO.File.Delete(oldPath);
+                }
+                catch { }
+            }
+
+            var url = $"/images/menu/{fileName}";
+            item.SetImage(url);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { success = true, imageUrl = url });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "حدث خطأ أثناء معالجة وقص الصورة: " + ex.Message });
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────
     private async Task<bool> IsOwnerOrAdmin(int serviceId)
@@ -452,6 +586,7 @@ public class MenuController : ControllerBase
                 i.IsAvailable,
                 i.ImageUrl,
                 i.SortOrder,
+                Sizes = DeserializeSizes(i.SizesJson),
                 Offer = i.Offer == null ? null : new
                 {
                     i.Offer.OfferTitle,
@@ -465,9 +600,32 @@ public class MenuController : ControllerBase
             })
         })
     };
+    private static string? SerializeSizes(List<MenuItemSizeDto>? sizes)
+    {
+        if (sizes == null || sizes.Count == 0) return null;
+        var clean = sizes
+            .Where(s => !string.IsNullOrWhiteSpace(s.Name))
+            .Select(s => new MenuItemSizeDto(s.Name.Trim(), s.Price, s.DiscountedPrice))
+            .ToList();
+        return clean.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(clean);
+    }
+
+    private static List<MenuItemSizeDto> DeserializeSizes(string? sizesJson)
+    {
+        if (string.IsNullOrWhiteSpace(sizesJson)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<MenuItemSizeDto>>(sizesJson) ?? new();
+        }
+        catch
+        {
+            return new();
+        }
+    }
 }
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
+public record MenuItemSizeDto(string Name, decimal? Price, decimal? DiscountedPrice);
 public record CreateMenuRequest(string? Description);
 public record UpdateMenuRequest(string? Description, bool IsActive);
 
@@ -488,7 +646,8 @@ public record SaveItemRequest(
     bool IsNew,
     bool IsBestSeller,
     bool IsAvailable,
-    int SortOrder);
+    int SortOrder,
+    List<MenuItemSizeDto>? Sizes = null);
 
 public record SaveOfferRequest(
     string OfferTitle,
@@ -498,3 +657,11 @@ public record SaveOfferRequest(
     bool IsActive = true);
 
 public record AvailabilityRequest(bool IsAvailable);
+
+public record CropMenuItemImageRequest(
+    int ItemId,
+    string PageImageName,
+    double XPercent,
+    double YPercent,
+    double WidthPercent,
+    double HeightPercent);

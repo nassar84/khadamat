@@ -29,6 +29,7 @@ public class ServicesController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly Khadamat.Application.Interfaces.IServiceCardService _serviceCardService;
 
     public ServicesController(
         IMediator mediator, 
@@ -36,7 +37,8 @@ public class ServicesController : ControllerBase
         Khadamat.Application.Interfaces.IImageStorageService imageStorage,
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        Khadamat.Application.Interfaces.IServiceCardService serviceCardService)
     {
         _mediator = mediator;
         _context = context;
@@ -44,6 +46,7 @@ public class ServicesController : ControllerBase
         _userManager = userManager;
         _roleManager = roleManager;
         _scopeFactory = scopeFactory;
+        _serviceCardService = serviceCardService;
     }
 
     [HttpGet]
@@ -58,6 +61,32 @@ public class ServicesController : ControllerBase
     {
         var result = await _mediator.Send(new GetServiceByIdQuery(id));
         if (result == null) return NotFound();
+
+        try
+        {
+            var modeInfo = await _context.Services
+                .AsNoTracking()
+                .Where(s => s.Id == id)
+                .Select(s => new
+                {
+                    s.InteractionMode,
+                    CategoryMode = s.Category != null ? s.Category.DefaultInteractionMode : null,
+                    MainCategoryMode = s.Category != null && s.Category.MainCategory != null
+                        ? s.Category.MainCategory.DefaultInteractionMode
+                        : (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategory != null
+                            ? s.SubCategory.Category.MainCategory.DefaultInteractionMode
+                            : null)
+                })
+                .FirstOrDefaultAsync();
+
+            if (modeInfo != null)
+            {
+                result.InteractionMode = modeInfo.InteractionMode;
+                result.CategoryDefaultInteractionMode = modeInfo.CategoryMode;
+                result.MainCategoryDefaultInteractionMode = modeInfo.MainCategoryMode;
+            }
+        }
+        catch { }
 
         // Check if current user favorited this service
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -222,9 +251,10 @@ public class ServicesController : ControllerBase
                         // User found: Link service to this user
                         targetUserId = existingUser.Id;
                         resolvedPhone = existingUser.PhoneNumber ?? existingUser.UserName ?? standardPhone;
-                        if (!existingUser.IsProvider)
+                        if (!existingUser.IsProvider || !existingUser.IsVerified)
                         {
                             existingUser.IsProvider = true;
+                            existingUser.IsVerified = true;
                             await _userManager.UpdateAsync(existingUser);
                         }
 
@@ -247,6 +277,9 @@ public class ServicesController : ControllerBase
                     else
                     {
                         // User NOT found: Create new user with username = phone and default password "Khadamat123"
+                        var initialMainImage = command.Images?.FirstOrDefault(img => !string.IsNullOrWhiteSpace(img));
+                        var cleanInitialImage = ImageNamingHelper.ExtractFileName(initialMainImage);
+
                         var newUser = new ApplicationUser
                         {
                             UserName = standardPhone,
@@ -260,6 +293,7 @@ public class ServicesController : ControllerBase
                             IsVerified = true,
                             EmailConfirmed = true,
                             PhoneNumberConfirmed = true,
+                            ProfileImageUrl = cleanInitialImage,
                             WhatsApp = !string.IsNullOrWhiteSpace(command.WhatsApp) 
                                 ? PhoneNumberHelper.NormalizeForWhatsApp(command.WhatsApp) 
                                 : PhoneNumberHelper.NormalizeForWhatsApp(standardPhone),
@@ -310,9 +344,10 @@ public class ServicesController : ControllerBase
                             {
                                 targetUserId = fallbackUser.Id;
                                 resolvedPhone = fallbackUser.PhoneNumber ?? fallbackUser.UserName ?? standardPhone;
-                                if (!fallbackUser.IsProvider)
+                                if (!fallbackUser.IsProvider || !fallbackUser.IsVerified)
                                 {
                                     fallbackUser.IsProvider = true;
+                                    fallbackUser.IsVerified = true;
                                     await _userManager.UpdateAsync(fallbackUser);
                                 }
                             }
@@ -337,21 +372,71 @@ public class ServicesController : ControllerBase
 
         var serviceId = await _mediator.Send(command);
         
-        // Handle service image renaming to subc_{CategoryId}_{ServiceId}.ext
+        // Handle service image renaming to s_{CategoryId}_{ServiceId}.ext and sync ServiceImages
         var service = await _context.Services.FindAsync(serviceId);
         if (service != null && !string.IsNullOrEmpty(service.ImageUrl))
         {
-            var cleanImage = ImageNamingHelper.ExtractFileName(service.ImageUrl);
-            if (!string.IsNullOrEmpty(cleanImage))
+            await RenameAndSyncServiceMainImageAsync(service, cleanOldImageName: null);
+        }
+
+        // If a new user was created for this service (or target user has no profile photo):
+        // Set the service's main image as the user's personal profile picture
+        if (!string.IsNullOrEmpty(targetUserId) && service != null && !string.IsNullOrEmpty(service.ImageUrl))
+        {
+            try
             {
-                var categoryIdVal = service.SubCategoryId ?? service.CategoryId ?? 0;
-                var targetName = $"s_{categoryIdVal}_{service.Id}";
-                var finalName = ImageNamingHelper.RenameImage(cleanImage, "services", targetName);
-                if (finalName != service.ImageUrl)
+                var targetUser = await _userManager.FindByIdAsync(targetUserId);
+                if (targetUser != null && (isNewUserCreated || string.IsNullOrEmpty(targetUser.ProfileImageUrl)))
                 {
-                    service.SetImage(finalName);
-                    await _context.SaveChangesAsync();
+                    var serviceImageClean = ImageNamingHelper.ExtractFileName(service.ImageUrl);
+                    if (!string.IsNullOrEmpty(serviceImageClean))
+                    {
+                        var ext = Path.GetExtension(serviceImageClean);
+                        var userImageName = $"u_{targetUser.Id}{ext}";
+
+                        // Copy image file from services to users folder so it is available for user profile
+                        try
+                        {
+                            var srcFile = _imageStorage.GetFilePath("services", serviceImageClean);
+                            if (System.IO.File.Exists(srcFile))
+                            {
+                                var destFile = _imageStorage.GetFilePath("users", userImageName);
+                                var destDir = Path.GetDirectoryName(destFile);
+                                if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
+                                {
+                                    Directory.CreateDirectory(destDir);
+                                }
+                                System.IO.File.Copy(srcFile, destFile, overwrite: true);
+
+                                // Also copy under serviceImageClean in users folder so both filenames are accessible
+                                var altDestFile = _imageStorage.GetFilePath("users", serviceImageClean);
+                                if (altDestFile != destFile)
+                                {
+                                    System.IO.File.Copy(srcFile, altDestFile, overwrite: true);
+                                }
+                            }
+                        }
+                        catch (Exception exCopy)
+                        {
+                            Console.WriteLine($"[CreateService] Warning copying service image to users folder: {exCopy.Message}");
+                        }
+
+                        targetUser.ProfileImageUrl = userImageName;
+                        await _userManager.UpdateAsync(targetUser);
+
+                        // Also update ProviderProfile.Photo if it exists
+                        var providerProfile = await _context.ProviderProfiles.FirstOrDefaultAsync(p => p.UserId == targetUserId && !p.IsDeleted);
+                        if (providerProfile != null)
+                        {
+                            providerProfile.Photo = service.ImageUrl;
+                            await _context.SaveChangesAsync();
+                        }
+                    }
                 }
+            }
+            catch (Exception exUserImg)
+            {
+                Console.WriteLine($"[CreateService] Warning setting user profile image: {exUserImg.Message}");
             }
         }
 
@@ -520,7 +605,7 @@ public class ServicesController : ControllerBase
         var service = await _context.Services.FindAsync(id);
         if (service == null) return NotFound();
         
-        var oldImageName = service.ImageUrl;
+        var cleanOldImageName = ImageNamingHelper.ExtractFileName(service.ImageUrl);
 
         // 2. Send the update command
         command.UserId = userId;
@@ -533,38 +618,75 @@ public class ServicesController : ControllerBase
         var updatedService = await _context.Services.FindAsync(id);
         if (updatedService != null && !string.IsNullOrEmpty(updatedService.ImageUrl))
         {
-            var cleanNewImage = ImageNamingHelper.ExtractFileName(updatedService.ImageUrl);
-            if (!string.IsNullOrEmpty(cleanNewImage))
-            {
-                // Only rename and clean up if the image has changed
-                if (cleanNewImage != oldImageName)
-                {
-                    // Clean up the old image file if it exists
-                    if (!string.IsNullOrEmpty(oldImageName))
-                    {
-                        _imageStorage.DeleteFile("services", oldImageName);
-                    }
-
-                    // Rename the new temp file to the standard format
-                    var categoryIdVal = updatedService.SubCategoryId ?? updatedService.CategoryId ?? 0;
-                    var targetName = $"s_{categoryIdVal}_{updatedService.Id}";
-                    var finalName = ImageNamingHelper.RenameImage(cleanNewImage, "services", targetName);
-                    
-                    if (finalName != updatedService.ImageUrl)
-                    {
-                        updatedService.SetImage(finalName);
-                        await _context.SaveChangesAsync();
-                    }
-                }
-            }
+            await RenameAndSyncServiceMainImageAsync(updatedService, cleanOldImageName);
         }
-        else if (updatedService != null && string.IsNullOrEmpty(updatedService.ImageUrl) && !string.IsNullOrEmpty(oldImageName))
+        else if (updatedService != null && string.IsNullOrEmpty(updatedService.ImageUrl) && !string.IsNullOrEmpty(cleanOldImageName))
         {
             // If the image was cleared, delete the old file
-            _imageStorage.DeleteFile("services", oldImageName);
+            _imageStorage.DeleteFile("services", cleanOldImageName);
+        }
+
+        // Regenerate and invalidate share card so social posts always reflect new data & images
+        try
+        {
+            await _serviceCardService.GenerateCardAsync(id, force: true);
+        }
+        catch (Exception exCard)
+        {
+            Console.WriteLine($"[ServicesController.UpdateService] Card regen warning: {exCard.Message}");
         }
 
         return NoContent();
+    }
+
+    private async Task RenameAndSyncServiceMainImageAsync(Khadamat.Domain.Entities.Service service, string? cleanOldImageName)
+    {
+        var cleanNewImage = ImageNamingHelper.ExtractFileName(service.ImageUrl);
+        if (string.IsNullOrEmpty(cleanNewImage)) return;
+
+        // If the image hasn't changed, nothing to delete or rename
+        if (!string.IsNullOrEmpty(cleanOldImageName) &&
+            string.Equals(cleanNewImage, cleanOldImageName, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Delete the previous main image only when it's a different file
+        if (!string.IsNullOrEmpty(cleanOldImageName))
+        {
+            _imageStorage.DeleteFile("services", cleanOldImageName);
+        }
+
+        var categoryIdVal = service.SubCategoryId ?? service.CategoryId ?? 0;
+        var targetName = $"s_{categoryIdVal}_{service.Id}";
+        var finalName = ImageNamingHelper.RenameImage(cleanNewImage, "services", targetName);
+
+        bool changed = false;
+        if (!string.IsNullOrEmpty(finalName) && !string.Equals(finalName, service.ImageUrl, StringComparison.Ordinal))
+        {
+            service.SetImage(finalName);
+            changed = true;
+        }
+
+        // Sync ServiceImages rows so the gallery/details endpoint never points to the moved temp filename
+        var targetImageUrl = !string.IsNullOrEmpty(finalName) ? finalName : cleanNewImage;
+        var mainGalleryImages = await _context.ServiceImages
+            .Where(img => img.ServiceId == service.Id && !img.IsMenu && (img.IsMain || img.ImageUrl == cleanNewImage))
+            .ToListAsync();
+
+        foreach (var img in mainGalleryImages)
+        {
+            if (!string.Equals(img.ImageUrl, targetImageUrl, StringComparison.Ordinal))
+            {
+                img.UpdateImageUrl(targetImageUrl);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await _context.SaveChangesAsync();
+        }
     }
 
     [HttpGet("myservices")]

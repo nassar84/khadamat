@@ -243,83 +243,105 @@
                         <span>تصنيف ونوع الخدمة</span>
                     </div>
 
-                    <!-- الفئة الرئيسية -->
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold mb-1">الفئة الرئيسية للخدمة <span class="text-danger">*</span></label>
-                        @if (isLoadingMainCategories)
-                        {
-                            <div class="form-control rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
-                                <span class="spinner-border spinner-border-sm text-primary"></span> جاري تحميل الفئات الرئيسية...
-                            </div>
-                        }
-                        else
-                        {
-                            <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedMainCategoryId" @onchange="OnMainCategoryChanged">
-                                <option value="">اختر الفئة الرئيسية (مثل: حرفيون، خدمات منزلية، صيانة سيارات...)</option>
-                                @foreach (var mc in mainCategories)
-                                {
-                                    <option value="@mc.Id">@mc.Name</option>
-                                }
-                            </select>
-                        }
+                    <!-- خيار فئة غير موجودة -->
+                    <div class="form-check form-switch mb-2 p-2 px-3 rounded-3 bg-white border d-flex align-items-center justify-content-between">
+                        <label class="form-check-label small fw-bold text-primary" style="cursor: pointer;" for="customCategorySwitchPage">
+                            <i class="fa-solid fa-folder-plus me-1"></i> الخدمة لا تتبع أي فئة من الفئات الموجودة
+                        </label>
+                        <input class="form-check-input ms-0" type="checkbox" role="switch" id="customCategorySwitchPage"
+                               checked="@isCustomCategory" @onchange="OnCustomCategoryToggled">
                     </div>
 
-                    <!-- الفئة الفرعية / القسم -->
-                    @if (selectedMainCategoryId.HasValue)
+                    @if (isCustomCategory)
                     {
+                        <!-- خانة فئة الخدمة المقترحة -->
                         <div class="mb-2 animate-fade-in">
-                            <label class="form-label small fw-bold mb-1">الفئة الفرعية / القسم @(categories.Any() ? "*" : "(مباشر)")</label>
-                            @if (isLoadingCategories)
-                            {
-                                <div class="form-control rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
-                                    <span class="spinner-border spinner-border-sm text-primary"></span> جاري تحميل الأقسام...
-                                </div>
-                            }
-                            else if (categories.Count == 0)
-                            {
-                                <div class="p-2 small rounded-3 bg-light border text-success">
-                                    <i class="fa-solid fa-circle-check me-1"></i> لا توجد أقسام فرعية — سيتم تقديم الترشيح مباشرة تحت هذه الفئة الرئيسية.
-                                </div>
-                            }
-                            else
-                            {
-                                <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedCategoryId" @onchange="OnCategoryChanged">
-                                    <option value="">اختر القسم الفرعي (مثل: سباكة، كهرباء، نجارة...)</option>
-                                    @foreach (var c in categories)
-                                    {
-                                        <option value="@c.Id">@c.Name</option>
-                                    }
-                                </select>
-                            }
+                            <label class="form-label small fw-bold mb-1">فئة الخدمة المقترحة <span class="text-danger">*</span></label>
+                            <input type="text" @bind="customCategoryName" @bind:event="oninput"
+                                   class="form-control rounded-pill px-3 shadow-sm @(showCustomCategoryError && string.IsNullOrWhiteSpace(customCategoryName) ? "border-danger is-invalid" : "border")"
+                                   placeholder="اكتب فئة الخدمة المقترحة (مثال: تصوير مناسبات، تنسيق حدائق، رعاية مسنين...)" />
                         </div>
                     }
-
-                    <!-- التخصص / الخدمة الفرعية الدقيقة -->
-                    @if (selectedCategoryId.HasValue && subCategories.Any())
+                    else
                     {
-                        <div class="mb-2 animate-fade-in">
-                            <label class="form-label small fw-bold mb-1">الخدمة الفرعية / التخصص</label>
-                            @if (isLoadingSubCategories)
+                        <!-- الفئة الرئيسية -->
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold mb-1">الفئة الرئيسية للخدمة <span class="text-danger">*</span></label>
+                            @if (isLoadingMainCategories)
                             {
                                 <div class="form-control rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
-                                    <span class="spinner-border spinner-border-sm text-primary"></span> جاري التحميل...
+                                    <span class="spinner-border spinner-border-sm text-primary"></span> جاري تحميل الفئات الرئيسية...
                                 </div>
                             }
                             else
                             {
-                                <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedSubCategoryId" @onchange="OnSubCategoryChanged">
-                                    <option value="">اختر التخصص / الخدمة...</option>
-                                    @foreach (var sc in subCategories)
+                                <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedMainCategoryId" @onchange="OnMainCategoryChanged">
+                                    <option value="">اختر الفئة الرئيسية (مثل: حرفيون، خدمات منزلية، صيانة سيارات...)</option>
+                                    @foreach (var mc in mainCategories)
                                     {
-                                        <option value="@sc.Id">@sc.Name</option>
+                                        <option value="@mc.Id">@mc.Name</option>
                                     }
                                 </select>
                             }
                         </div>
+
+                        <!-- الفئة الفرعية / القسم -->
+                        @if (selectedMainCategoryId.HasValue)
+                        {
+                            <div class="mb-2 animate-fade-in">
+                                <label class="form-label small fw-bold mb-1">الفئة الفرعية / القسم @(categories.Any() ? "*" : "(مباشر)")</label>
+                                @if (isLoadingCategories)
+                                {
+                                    <div class="form-control rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
+                                        <span class="spinner-border spinner-border-sm text-primary"></span> جاري تحميل الأقسام...
+                                    </div>
+                                }
+                                else if (categories.Count == 0)
+                                {
+                                    <div class="p-2 small rounded-3 bg-light border text-success">
+                                        <i class="fa-solid fa-circle-check me-1"></i> لا توجد أقسام فرعية — سيتم تقديم الترشيح مباشرة تحت هذه الفئة الرئيسية.
+                                    </div>
+                                }
+                                else
+                                {
+                                    <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedCategoryId" @onchange="OnCategoryChanged">
+                                        <option value="">اختر القسم الفرعي (مثل: سباكة، كهرباء، نجارة...)</option>
+                                        @foreach (var c in categories)
+                                        {
+                                            <option value="@c.Id">@c.Name</option>
+                                        }
+                                    </select>
+                                }
+                            </div>
+                        }
+
+                        <!-- التخصص / الخدمة الفرعية الدقيقة -->
+                        @if (selectedCategoryId.HasValue && subCategories.Any())
+                        {
+                            <div class="mb-2 animate-fade-in">
+                                <label class="form-label small fw-bold mb-1">الخدمة الفرعية / التخصص</label>
+                                @if (isLoadingSubCategories)
+                                {
+                                    <div class="form-control rounded-pill text-muted small bg-white d-flex align-items-center gap-2">
+                                        <span class="spinner-border spinner-border-sm text-primary"></span> جاري التحميل...
+                                    </div>
+                                }
+                                else
+                                {
+                                    <select class="form-select rounded-pill px-3 shadow-sm border" value="@selectedSubCategoryId" @onchange="OnSubCategoryChanged">
+                                        <option value="">اختر التخصص / الخدمة...</option>
+                                        @foreach (var sc in subCategories)
+                                        {
+                                            <option value="@sc.Id">@sc.Name</option>
+                                        }
+                                    </select>
+                                }
+                            </div>
+                        }
                     }
 
                     <!-- تفاصيل أو اسم الخدمة المحددة -->
-                    @if (selectedCategoryId.HasValue)
+                    @if (isCustomCategory || selectedCategoryId.HasValue)
                     {
                         <div class="mb-2 animate-fade-in">
                             <label class="form-label small fw-bold mb-1">الخدمة بالتحديد أو تخصص دقيق (اختياري)</label>
@@ -469,6 +491,9 @@
     private int? selectedCategoryId;
     private int? selectedSubCategoryId;
     private string specificServiceName = "";
+    private bool isCustomCategory = false;
+    private string customCategoryName = "";
+    private bool showCustomCategoryError = false;
 
     private bool isLoadingMainCategories = false;
     private bool isLoadingCategories = false;
@@ -501,19 +526,19 @@
             var user = authState.User;
             if (user.Identity?.IsAuthenticated == true)
             {
-                isAdmin = user.IsInRole("Admin") ||
+                isAdmin = AppState.IsAdminMode && (user.IsInRole("Admin") ||
                           user.IsInRole("SuperAdmin") ||
                           user.IsInRole("SystemAdmin") ||
-                          AppState.IsAdmin;
+                          AppState.IsAdmin);
             }
             else
             {
-                isAdmin = AppState.IsAdmin;
+                isAdmin = AppState.IsAdminMode;
             }
         }
         catch
         {
-            isAdmin = AppState.IsAdmin;
+            isAdmin = AppState.IsAdminMode;
         }
 
         if (AppState.IsAuthenticated)
@@ -696,17 +721,43 @@
         }
     }
 
+    private void OnCustomCategoryToggled(ChangeEventArgs e)
+    {
+        isCustomCategory = e.Value is bool b && b;
+        showCustomCategoryError = false;
+        if (isCustomCategory)
+        {
+            selectedMainCategoryId = null;
+            selectedCategoryId = null;
+            selectedSubCategoryId = null;
+            categories.Clear();
+            subCategories.Clear();
+        }
+        else
+        {
+            customCategoryName = "";
+        }
+    }
+
     private string GetFullProfessionSummary()
     {
         var parts = new List<string>();
-        var m = mainCategories.FirstOrDefault(x => x.Id == selectedMainCategoryId);
-        if (m != null) parts.Add(m.Name);
-        var c = categories.FirstOrDefault(x => x.Id == selectedCategoryId);
-        if (c != null) parts.Add(c.Name);
-        var s = subCategories.FirstOrDefault(x => x.Id == selectedSubCategoryId);
-        if (s != null) parts.Add(s.Name);
+        if (isCustomCategory)
+        {
+            if (!string.IsNullOrWhiteSpace(customCategoryName))
+                parts.Add($"فئة مقترحة: {customCategoryName.Trim()}");
+        }
+        else
+        {
+            var m = mainCategories.FirstOrDefault(x => x.Id == selectedMainCategoryId);
+            if (m != null) parts.Add(m.Name);
+            var c = categories.FirstOrDefault(x => x.Id == selectedCategoryId);
+            if (c != null) parts.Add(c.Name);
+            var s = subCategories.FirstOrDefault(x => x.Id == selectedSubCategoryId);
+            if (s != null) parts.Add(s.Name);
+        }
         if (!string.IsNullOrWhiteSpace(specificServiceName)) parts.Add(specificServiceName.Trim());
-        return parts.Any() ? string.Join(" ◀ ", parts) : "يرجى اختيار التصنيف";
+        return parts.Any() ? string.Join(" ◀ ", parts) : (isCustomCategory ? "يرجى كتابة فئة الخدمة المقترحة" : "يرجى اختيار التصنيف");
     }
 
     private string GetFullLocationSummary()
@@ -758,6 +809,9 @@
         phoneNumber = "";
         notes = "";
         specificServiceName = "";
+        isCustomCategory = false;
+        customCategoryName = "";
+        showCustomCategoryError = false;
         areaDetail = "";
         selectedSubCategoryId = null;
         isSuccessSubmitted = false;
@@ -765,6 +819,7 @@
         showProviderNameError = false;
         showProviderPhoneError = false;
         showNominatorPhoneError = false;
+        showCustomCategoryError = false;
         whatsAppAdminUrl = "";
         whatsAppInviteProviderUrl = "";
         inviteMessageText = "";
@@ -796,6 +851,7 @@
         showProviderNameError = false;
         showProviderPhoneError = false;
         showNominatorPhoneError = false;
+        showCustomCategoryError = false;
 
         // تنظيف وتوحيد الأرقام (تحويل الأرقام العربية إلى إنجليزية وإزالة الرموز)
         phoneNumber = PhoneNumberHelper.NormalizeDigits(phoneNumber) ?? "";
@@ -828,18 +884,31 @@
             return;
         }
 
-        if (!selectedMainCategoryId.HasValue)
+        if (isCustomCategory)
         {
-            errorMessage = "يرجى اختيار الفئة الرئيسية للخدمة";
-            Feedback.ShowError(errorMessage);
-            return;
+            if (string.IsNullOrWhiteSpace(customCategoryName))
+            {
+                showCustomCategoryError = true;
+                errorMessage = "يرجى كتابة فئة الخدمة المقترحة";
+                Feedback.ShowError(errorMessage);
+                return;
+            }
         }
-
-        if (categories.Any() && !selectedCategoryId.HasValue)
+        else
         {
-            errorMessage = "يرجى اختيار الفئة الفرعية للخدمة";
-            Feedback.ShowError(errorMessage);
-            return;
+            if (!selectedMainCategoryId.HasValue)
+            {
+                errorMessage = "يرجى اختيار الفئة الرئيسية للخدمة";
+                Feedback.ShowError(errorMessage);
+                return;
+            }
+
+            if (categories.Any() && !selectedCategoryId.HasValue)
+            {
+                errorMessage = "يرجى اختيار الفئة الفرعية للخدمة";
+                Feedback.ShowError(errorMessage);
+                return;
+            }
         }
 
         if (!selectedGovernorateId.HasValue || !selectedCityId.HasValue)
@@ -860,9 +929,16 @@
             var cityItem = cities.FirstOrDefault(c => c.Id == selectedCityId);
 
             var profParts = new List<string>();
-            if (mainCat != null) profParts.Add(mainCat.Name);
-            if (cat != null) profParts.Add(cat.Name);
-            if (subCat != null) profParts.Add(subCat.Name);
+            if (isCustomCategory)
+            {
+                profParts.Add($"فئة مقترحة: {customCategoryName.Trim()}");
+            }
+            else
+            {
+                if (mainCat != null) profParts.Add(mainCat.Name);
+                if (cat != null) profParts.Add(cat.Name);
+                if (subCat != null) profParts.Add(subCat.Name);
+            }
             if (!string.IsNullOrWhiteSpace(specificServiceName)) profParts.Add(specificServiceName.Trim());
             string fullProfession = string.Join(" > ", profParts);
 
@@ -881,12 +957,12 @@
                 Notes = notes?.Trim(),
                 NominatedByName = nominatedByName?.Trim(),
                 NominatedByPhone = nominatedByPhone?.Trim(),
-                MainCategoryId = selectedMainCategoryId,
-                MainCategoryName = mainCat?.Name,
-                CategoryId = selectedCategoryId,
-                CategoryName = cat?.Name,
-                SubCategoryId = selectedSubCategoryId,
-                SubCategoryName = subCat?.Name,
+                MainCategoryId = isCustomCategory ? null : selectedMainCategoryId,
+                MainCategoryName = isCustomCategory ? $"فئة مقترحة: {customCategoryName.Trim()}" : mainCat?.Name,
+                CategoryId = isCustomCategory ? null : selectedCategoryId,
+                CategoryName = isCustomCategory ? null : cat?.Name,
+                SubCategoryId = isCustomCategory ? null : selectedSubCategoryId,
+                SubCategoryName = isCustomCategory ? null : subCat?.Name,
                 ServiceName = specificServiceName?.Trim(),
                 GovernorateId = selectedGovernorateId,
                 GovernorateName = gov?.NameAr,

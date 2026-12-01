@@ -26,4 +26,5 @@ public class AnimatedImageOptions
 public interface IAnimatedImageService
 {
     Task<byte[]> CreateAnimatedWebpAsync(IEnumerable<Stream> imageStreams, AnimatedImageOptions? options = null);
+    Task<byte[]> CreateAnimatedGifAsync(IEnumerable<Stream> imageStreams, AnimatedImageOptions? options = null);
 }

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Khadamat.Application.Interfaces;
 using Microsoft.Extensions.Logging;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -161,6 +162,194 @@ public class AnimatedImageService : IAnimatedImageService
         {
             foreach (var img in loadedImages)
                 img.Dispose();
+        }
+    }
+
+    public async Task<byte[]> CreateAnimatedGifAsync(IEnumerable<Stream> imageStreams, AnimatedImageOptions? options = null)
+    {
+        options ??= new AnimatedImageOptions();
+
+        var streamList = imageStreams.ToList();
+        if (streamList.Count < 2)
+            throw new ArgumentException("At least 2 image streams are required to generate an animated image.", nameof(imageStreams));
+
+        var loadedImages = new List<Image<Rgba32>>();
+        try
+        {
+            // 1. Load and orient all images
+            foreach (var stream in streamList)
+            {
+                if (stream.CanSeek)
+                    stream.Position = 0;
+
+                var img = await Image.LoadAsync<Rgba32>(stream);
+                img.Mutate(x =>
+                {
+                    x.AutoOrient();
+                    var sz = x.GetCurrentSize();
+                    if (sz.Width > options.MaxWidth || sz.Height > options.MaxHeight)
+                    {
+                        x.Resize(new ResizeOptions
+                        {
+                            Size = new Size(options.MaxWidth, options.MaxHeight),
+                            Mode = ResizeMode.Max,
+                            Sampler = KnownResamplers.Bicubic
+                        });
+                    }
+                });
+                loadedImages.Add(img);
+            }
+
+            // 2. Determine common canvas dimensions
+            int targetWidth = options.MaxWidth;
+            int targetHeight = options.MaxHeight;
+
+            var first = loadedImages[0];
+            double firstAspect = (double)first.Width / first.Height;
+
+            if (firstAspect >= 1.0)
+            {
+                targetWidth = Math.Min(options.MaxWidth, first.Width);
+                targetHeight = (int)Math.Round(targetWidth / firstAspect);
+                if (targetHeight > options.MaxHeight)
+                {
+                    targetHeight = options.MaxHeight;
+                    targetWidth = (int)Math.Round(targetHeight * firstAspect);
+                }
+            }
+            else
+            {
+                targetHeight = Math.Min(options.MaxHeight, first.Height);
+                targetWidth = (int)Math.Round(targetHeight * firstAspect);
+                if (targetWidth > options.MaxWidth)
+                {
+                    targetWidth = options.MaxWidth;
+                    targetHeight = (int)Math.Round(targetWidth / firstAspect);
+                }
+            }
+
+            // Ensure dimensions are positive and even numbers for GIF optimal display
+            targetWidth = Math.Max(200, (targetWidth / 2) * 2);
+            targetHeight = Math.Max(150, (targetHeight / 2) * 2);
+
+            // 3. Resize all images to uniform canvas size using high-quality Crop mode
+            var normalizedImages = new List<Image<Rgba32>>();
+            foreach (var img in loadedImages)
+            {
+                var norm = img.Clone(ctx => ctx.Resize(new ResizeOptions
+                {
+                    Size = new Size(targetWidth, targetHeight),
+                    Mode = ResizeMode.Crop,
+                    Sampler = KnownResamplers.Lanczos3
+                }));
+                normalizedImages.Add(norm);
+            }
+
+            // 4. Build animated GIF
+            using var animated = new Image<Rgba32>(targetWidth, targetHeight);
+            animated.Metadata.GetGifMetadata().RepeatCount = 0; // Infinite loop
+
+            int displayDurationMs = Math.Clamp(options.DisplayDurationMs, 1000, 6000);
+            int transSteps = Math.Clamp(options.TransitionDurationMs / 120, 2, 4); // Optimal frame count for GIF file size
+            int stepDelayMs = Math.Clamp(options.TransitionDurationMs / Math.Max(1, transSteps), 80, 200);
+
+            // GIF frame delay is measured in hundredths of a second (centiseconds)
+            int displayCentiseconds = Math.Max(1, displayDurationMs / 10);
+            int stepCentiseconds = Math.Max(1, stepDelayMs / 10);
+
+            bool isFirstFrame = true;
+
+            for (int i = 0; i < normalizedImages.Count; i++)
+            {
+                var current = normalizedImages[i];
+                var next = normalizedImages[(i + 1) % normalizedImages.Count];
+
+                // --- Add Main Display Frame ---
+                using (var mainFrame = current.Clone())
+                {
+                    mainFrame.Frames.RootFrame.Metadata.GetGifMetadata().FrameDelay = displayCentiseconds;
+                    if (isFirstFrame)
+                    {
+                        animated.Frames.InsertFrame(0, mainFrame.Frames.RootFrame);
+                        animated.Frames.RemoveFrame(animated.Frames.Count - 1); // remove initial default blank frame
+                        isFirstFrame = false;
+                    }
+                    else
+                    {
+                        animated.Frames.AddFrame(mainFrame.Frames.RootFrame);
+                    }
+                }
+
+                // --- Add Transition Frames ---
+                GenerateGifTransitionFrames(animated, current, next, targetWidth, targetHeight, options.Transition, transSteps, stepCentiseconds);
+            }
+
+            // 5. Clean up normalized images
+            foreach (var norm in normalizedImages)
+                norm.Dispose();
+
+            // 6. Encode to Animated GIF
+            using var outputMs = new MemoryStream();
+            var encoder = new GifEncoder
+            {
+                ColorTableMode = GifColorTableMode.Global
+            };
+
+            await animated.SaveAsGifAsync(outputMs, encoder);
+            _logger.LogInformation("Generated animated GIF with {Frames} frames ({SizeKb:F1} KB) using {Transition}",
+                animated.Frames.Count, outputMs.Length / 1024.0, options.Transition);
+
+            return outputMs.ToArray();
+        }
+        finally
+        {
+            foreach (var img in loadedImages)
+                img.Dispose();
+        }
+    }
+
+    private static void GenerateGifTransitionFrames(
+        Image<Rgba32> animated,
+        Image<Rgba32> from,
+        Image<Rgba32> to,
+        int width,
+        int height,
+        ImageTransitionType transition,
+        int steps,
+        int stepCentiseconds)
+    {
+        for (int step = 1; step <= steps; step++)
+        {
+            float progress = (float)step / (steps + 1);
+
+            using var frame = new Image<Rgba32>(width, height);
+
+            switch (transition)
+            {
+                case ImageTransitionType.SlideLeft:
+                    BuildSlideFrame(from, to, frame, width, height, progress, leftToRight: false);
+                    break;
+
+                case ImageTransitionType.SlideRight:
+                    BuildSlideFrame(from, to, frame, width, height, progress, leftToRight: true);
+                    break;
+
+                case ImageTransitionType.FlashGlow:
+                    BuildFlashGlowFrame(from, to, frame, width, height, progress);
+                    break;
+
+                case ImageTransitionType.ZoomFade:
+                    BuildZoomFadeFrame(from, to, frame, width, height, progress);
+                    break;
+
+                case ImageTransitionType.CrossFade:
+                default:
+                    BuildCrossFadeFrame(from, to, frame, width, height, progress);
+                    break;
+            }
+
+            frame.Frames.RootFrame.Metadata.GetGifMetadata().FrameDelay = stepCentiseconds;
+            animated.Frames.AddFrame(frame.Frames.RootFrame);
         }
     }
 

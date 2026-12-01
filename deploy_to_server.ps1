@@ -86,18 +86,23 @@ if (-not $publishSuccess) {
 }
 
 # Ensure real Windows x64 runtime assemblies are in root (preventing PlatformNotSupportedException on IIS)
-foreach ($tfm in @("net8.0", "net6.0")) {
-    if (Test-Path "$publishDir\runtimes\win\lib\$tfm\Microsoft.Data.SqlClient.dll") {
-        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\Microsoft.Data.SqlClient.dll" "$publishDir\Microsoft.Data.SqlClient.dll"
-        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\System.Drawing.Common.dll" "$publishDir\System.Drawing.Common.dll" -ErrorAction SilentlyContinue
-        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\System.Windows.Extensions.dll" "$publishDir\System.Windows.Extensions.dll" -ErrorAction SilentlyContinue
-        Copy-Item -Force "$publishDir\runtimes\win\lib\$tfm\Microsoft.Win32.SystemEvents.dll" "$publishDir\Microsoft.Win32.SystemEvents.dll" -ErrorAction SilentlyContinue
-        Write-Host "  [Runtime Fix Applied] Windows x64 ($tfm) assemblies copied to root." -ForegroundColor Green
-        break
-    }
+if (Test-Path "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll") {
+    Copy-Item -Force "$publishDir\runtimes\win\lib\net6.0\Microsoft.Data.SqlClient.dll" "$publishDir\Microsoft.Data.SqlClient.dll"
 }
 if (Test-Path "$publishDir\runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll") {
     Copy-Item -Force "$publishDir\runtimes\win-x64\native\Microsoft.Data.SqlClient.SNI.dll" "$publishDir\Microsoft.Data.SqlClient.SNI.dll" -ErrorAction SilentlyContinue
+}
+
+# Ensure correct .NET 8.0 System.Drawing.Common and Microsoft.Win32.SystemEvents assemblies are in root
+$net8Drawing = "C:\Users\Administrator\.nuget\packages\system.drawing.common\8.0.11\lib\net8.0\System.Drawing.Common.dll"
+if (Test-Path $net8Drawing) {
+    Copy-Item -Force $net8Drawing "$publishDir\System.Drawing.Common.dll"
+    Write-Host "  [System.Drawing.Common] Ensured correct .NET 8.0 assembly in publish root." -ForegroundColor Green
+}
+$net8WinEvents = "C:\Users\Administrator\.nuget\packages\microsoft.win32.systemevents\8.0.0\runtimes\win\lib\net8.0\Microsoft.Win32.SystemEvents.dll"
+if (Test-Path $net8WinEvents) {
+    Copy-Item -Force $net8WinEvents "$publishDir\Microsoft.Win32.SystemEvents.dll"
+    Write-Host "  [Microsoft.Win32.SystemEvents] Ensured correct .NET 8.0 assembly in publish root." -ForegroundColor Green
 }
 
 # Exclude heavy uploaded image directories from publish output
@@ -119,6 +124,14 @@ foreach ($dir in $uploadDirsToExclude) {
         Remove-Item -Recurse -Force $targetPath -ErrorAction SilentlyContinue
         Write-Host "  [Excluded from sync] wwwroot/images/$dir (Stored safely in KhadamawyImages)" -ForegroundColor Yellow
     }
+}
+
+# Ensure menu images are present in publish directory
+if (Test-Path "src/Khadamat.WebAPI/wwwroot/images/menu") {
+    $menuDest = "$publishDir\wwwroot\images\menu"
+    New-Item -ItemType Directory -Force -Path $menuDest | Out-Null
+    Copy-Item -Path "src/Khadamat.WebAPI/wwwroot/images/menu/*" -Destination $menuDest -Force -Recurse -ErrorAction SilentlyContinue
+    Write-Host "  [Menu Images] Synced all dish WebP images to publish output." -ForegroundColor Green
 }
 
 # ==============================================================================
@@ -189,18 +202,31 @@ $userName = "magedtest11-001"
 # Skip user-uploaded directories and server-specific configs to protect permanent data
 $skipRules = @(
     "-skip:objectName=dirPath,absolutePath=`".*KhadamawyImages.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\ads.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\categories.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\maincategories.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\subcategories.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\Services.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\users.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\marketplace.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\share_cards.*`"",
-    "-skip:objectName=dirPath,absolutePath=`".*wwwroot\\\\images\\\\general.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+ads.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+ads.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+categories.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+categories.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+maincategories.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+maincategories.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+subcategories.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+subcategories.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+Services.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+Services.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+users.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+users.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+marketplace.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+marketplace.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+share_cards.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+share_cards.*`"",
+    "-skip:objectName=dirPath,absolutePath=`".*images[\\\\/]+general.*`"",
+    "-skip:objectName=filePath,absolutePath=`".*images[\\\\/]+general.*`"",
     "-skip:objectName=dirPath,absolutePath=`".*logs.*`"",
     "-skip:objectName=filePath,absolutePath=`".*appsettings\.Secrets\.json.*`""
 )
+
+if ($SkipApk) {
+    $skipRules += "-skip:objectName=filePath,absolutePath=`".*khadamat\.apk.*`""
+}
 
 $destArg = "contentPath=`"$siteName`",computerName=`"$computerName`",userName=`"$userName`",password=`"$Password`",authtype=`"Basic`",includeAcls=`"False`""
 

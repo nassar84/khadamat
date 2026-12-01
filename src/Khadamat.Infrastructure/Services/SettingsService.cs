@@ -45,10 +45,15 @@ public class SettingsService : ISettingsService
                     ALTER TABLE AppSettings ADD FacebookPageId NVARCHAR(100) NULL;
                 IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookPageAccessToken')
                     ALTER TABLE AppSettings ADD FacebookPageAccessToken NVARCHAR(MAX) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookPageId2')
+                    ALTER TABLE AppSettings ADD FacebookPageId2 NVARCHAR(100) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AppSettings') AND name = 'FacebookPageAccessToken2')
+                    ALTER TABLE AppSettings ADD FacebookPageAccessToken2 NVARCHAR(MAX) NULL;
 
                 UPDATE AppSettings SET FacebookAutoPostEnabled = 1 WHERE FacebookAutoPostEnabled IS NULL;
                 UPDATE AppSettings SET FacebookPageId = N'1449319534921261' WHERE FacebookPageId IS NULL OR FacebookPageId = N'';
                 UPDATE AppSettings SET FacebookPageAccessToken = N'EAAPaWUb7EW8BTPGeZCIRqqoEtszxqR1lwiiFTCgMHD7ApreQZBZBe4yvqBFX0S9RxqPqAlbAw9LXZAhMNY9Ug0SgXBwbYjfHCdXxZAiD6ZCqpiKtM00NPEL3iQsZBSYf95n3EafKsZBja5tC5q7FP0YJ601jZCU31q470IYD7XFjyl9wOGEeZAAjY3Nl6R21K4bKLGp5bJY2DJ5eldtsP8WeSoSkSiz9lf4j6vMMLT' WHERE FacebookPageAccessToken IS NULL OR FacebookPageAccessToken = N'';
+                EXEC(N'UPDATE AppSettings SET FacebookPageId2 = N''1379596445238519'' WHERE FacebookPageId2 IS NULL OR FacebookPageId2 = N''''');
 
                 UPDATE AppSettings SET MaxServiceImages = 3 WHERE MaxServiceImages IS NULL;
                 UPDATE AppSettings SET MaxServicesPerProvider = 10 WHERE MaxServicesPerProvider IS NULL;
@@ -145,6 +150,8 @@ public class SettingsService : ISettingsService
                 FacebookAutoPostEnabled = settings.FacebookAutoPostEnabled ?? true,
                 FacebookPageId = settings.FacebookPageId ?? "",
                 FacebookPageAccessToken = settings.FacebookPageAccessToken ?? "",
+                FacebookPageId2 = string.IsNullOrWhiteSpace(settings.FacebookPageId2) ? "1379596445238519" : settings.FacebookPageId2,
+                FacebookPageAccessToken2 = settings.FacebookPageAccessToken2 ?? "",
                 TermsAndConditions = settings.TermsAndConditions ?? "",
                 PrivacyPolicy = settings.PrivacyPolicy ?? "",
                 AppShareUrl = settings.AppShareUrl ?? "",
@@ -221,6 +228,8 @@ public class SettingsService : ISettingsService
             settings.FacebookAutoPostEnabled = request.FacebookAutoPostEnabled;
             if (request.FacebookPageId != null) settings.FacebookPageId = request.FacebookPageId;
             if (request.FacebookPageAccessToken != null) settings.FacebookPageAccessToken = request.FacebookPageAccessToken;
+            if (request.FacebookPageId2 != null) settings.FacebookPageId2 = request.FacebookPageId2;
+            if (request.FacebookPageAccessToken2 != null) settings.FacebookPageAccessToken2 = request.FacebookPageAccessToken2;
             if (request.TermsAndConditions != null) settings.TermsAndConditions = request.TermsAndConditions;
             if (request.PrivacyPolicy != null) settings.PrivacyPolicy = request.PrivacyPolicy;
             if (request.AppShareUrl != null) settings.AppShareUrl = request.AppShareUrl;

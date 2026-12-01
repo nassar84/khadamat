@@ -1,9 +1,11 @@
 @using Khadamat.Application.DTOs
 @using Khadamat.BlazorUI.Services
 @using Khadamat.BlazorUI.Helpers
+@using Khadamat.BlazorUI.State
 @inject ApiClient Api
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
+@inject AppState State
 @implements IDisposable
 
 <div class="ads-section-container mb-4">
@@ -14,11 +16,22 @@
     else if (ads.Any())
     {
         <!-- Slider Box: Fluid 3D Carousel with Alive Animations -->
-        <div class="ads-slider-box @(isHovered ? "is-hovered" : "")" 
+        <div class="ads-slider-box @(IsInApp ? "app-full-fit" : "") @(isHovered ? "is-hovered" : "")" 
              @ontouchstart="HandleTouchStart" 
              @ontouchend="HandleTouchEnd"
              @onmouseenter="OnSliderMouseEnter"
              @onmouseleave="OnSliderMouseLeave">
+
+            <!-- Pinned Floating Image/Ad Counter Badge (Always visible) -->
+            @if (ads.Any())
+            {
+                <div class="ad-counter-glass-pinned" title="ترتيب الإعلان / الصورة">
+                    <i class="fa-solid fa-camera text-warning me-1"></i>
+                    <span class="fw-bold">@(currentIndex + 1)</span>
+                    <span class="counter-sep">/</span>
+                    <span class="opacity-75">@ads.Count</span>
+                </div>
+            }
             
             @for (int i = 0; i < ads.Count; i++)
             {
@@ -35,34 +48,34 @@
                     <!-- Ad Image with Ken-Burns live breathing effect -->
                     @if (!string.IsNullOrEmpty(imageUrl))
                     {
-                        <img src="@imageUrl" 
-                             alt="@(!string.IsNullOrEmpty(ad.Title) ? ad.Title : "إعلان")" 
-                             class="ad-card-main-img @(isActive ? "kenburns-active" : "")" 
-                             onerror="this.src='/images/ads/ad_electrician.jpg';" />
+                        @if (!IsInApp)
+                        {
+                            <!-- Ambient Blurred Background (Full width color extension on Website) -->
+                            <div class="ad-card-ambient-bg" style="background-image: url('@imageUrl');"></div>
+                        }
+
+                        <!-- Main Ad Image Wrapper: Full fit in App, three-quarters (75%) on Website -->
+                        <div class="ad-card-img-wrapper">
+                            <img src="@imageUrl" 
+                                 alt="@(!string.IsNullOrEmpty(ad.Title) ? ad.Title : "إعلان")" 
+                                 class="ad-card-main-img @(isActive ? "kenburns-active" : "")" 
+                                 onerror="this.src='/images/ads/ad_electrician.jpg';" />
+                        </div>
                     }
                     else
                     {
                         <div class="ad-card-gradient-bg"></div>
                     }
 
-                    <!-- Top Floating Row: Audio Action Circle & Counter Badge -->
-                    <div class="ad-card-top-row">
-                        @if (ads.Count > 1)
-                        {
-                            <div class="ad-counter-glass" title="ترتيب الإعلان الحالي">
-                                <span class="fw-bold">@(currentIndex + 1)</span>
-                                <span class="counter-sep">/</span>
-                                <span class="opacity-75">@ads.Count</span>
-                            </div>
-                        }
-
-                        @if (!string.IsNullOrWhiteSpace(ad.VideoUrl) || ad.AdType == "Video")
-                        {
+                    <!-- Top Floating Row: Audio Action Circle -->
+                    @if (!string.IsNullOrWhiteSpace(ad.VideoUrl) || ad.AdType == "Video")
+                    {
+                        <div class="ad-card-top-row">
                             <button class="ad-audio-circle-mini" type="button" @onclick:stopPropagation="true" title="صوت">
                                 <i class="fa-solid fa-volume-high"></i>
                             </button>
-                        }
-                    </div>
+                        </div>
+                    }
 
                     <!-- Bottom Content: Discreet subtle pill "التفاصيل ←" -->
                     <div class="ad-card-bottom-row">
@@ -71,6 +84,21 @@
                             <i class="fa-solid fa-arrow-left"></i>
                         </span>
                     </div>
+
+                    <!-- Text Overlay: Only rendered when ShowText option is enabled and text exists -->
+                    @if (ad.ShowText && (!string.IsNullOrWhiteSpace(ad.Title) || !string.IsNullOrWhiteSpace(ad.Description)))
+                    {
+                        <div class="ad-card-text-overlay">
+                            @if (!string.IsNullOrWhiteSpace(ad.Title))
+                            {
+                                <h4 class="ad-overlay-title">@ad.Title</h4>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(ad.Description))
+                            {
+                                <p class="ad-overlay-desc">@ad.Description</p>
+                            }
+                        </div>
+                    }
                 </div>
             }
 
@@ -119,7 +147,7 @@
     .ads-slider-box {
         position: relative;
         width: 100%;
-        height: 250px;
+        height: clamp(210px, 52vw, 260px);
         border-radius: 26px;
         overflow: hidden;
         background: #0f172a;
@@ -137,7 +165,13 @@
 
     @@media (min-width: 768px) {
         .ads-slider-box {
-            height: 285px;
+            height: clamp(280px, 36vw, 360px);
+        }
+    }
+
+    @@media (min-width: 1024px) {
+        .ads-slider-box {
+            height: clamp(340px, 30vw, 420px);
         }
     }
 
@@ -195,17 +229,80 @@
         z-index: 0;
     }
 
-    /* Main Ad Image: Full Fill with Dynamic Ken-Burns Breathing */
-    .ad-card-main-img {
+    /* Ambient Blurred Background to guarantee full-width vibrant coverage */
+    .ad-card-ambient-bg {
         position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: fill;
-        object-position: center;
+        inset: -20px;
+        background-size: cover;
+        background-position: center;
+        filter: blur(28px) brightness(0.65);
+        opacity: 0.85;
+        transform: scale(1.15);
         z-index: 1;
         pointer-events: none;
+    }
+
+    /* Ad Image Wrapper: Exactly three-quarters (75% / 3/4) of the allocated space */
+    .ad-card-img-wrapper {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        width: 75%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        pointer-events: none;
+    }
+
+    /* Main Ad Image: Fills the 75% space without ANY top or bottom cropping */
+    .ad-card-main-img {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        object-position: center;
+        border-radius: 18px;
+        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
         transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @@media (max-width: 767px) {
+        .ad-card-img-wrapper {
+            width: 85%;
+        }
+    }
+
+    /* Native/Mobile App Mode: Image fills the entire allocated ad container (Full Fit) */
+    .ads-slider-box.app-full-fit .ad-card-ambient-bg,
+    .native-mode .ads-slider-box .ad-card-ambient-bg,
+    .mobile-mode .ads-slider-box .ad-card-ambient-bg {
+        display: none;
+    }
+
+    .ads-slider-box.app-full-fit .ad-card-img-wrapper,
+    .native-mode .ads-slider-box .ad-card-img-wrapper,
+    .mobile-mode .ads-slider-box .ad-card-img-wrapper {
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        margin: 0;
+    }
+
+    .ads-slider-box.app-full-fit .ad-card-main-img,
+    .native-mode .ads-slider-box .ad-card-main-img,
+    .mobile-mode .ads-slider-box .ad-card-main-img {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: fill;
+        object-position: center;
+        border-radius: 0;
+        box-shadow: none;
     }
 
     .kenburns-active {
@@ -214,7 +311,7 @@
 
     @@keyframes kenburnsBreathe {
         0% { transform: scale(1.0); }
-        100% { transform: scale(1.045); }
+        100% { transform: scale(1.02); }
     }
 
     .ad-card-gradient-bg {
@@ -235,6 +332,27 @@
     }
 
     /* Glass Counter Badge */
+    .ad-counter-glass-pinned {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        z-index: 10;
+        pointer-events: none;
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+        font-size: 0.75rem;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        direction: ltr;
+    }
+
     .ad-counter-glass {
         background: rgba(15, 23, 42, 0.65);
         backdrop-filter: blur(10px);
@@ -316,6 +434,42 @@
         border-color: rgba(255, 255, 255, 0.5);
         transform: translateY(-2px) scale(1.05);
         box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+    }
+
+    /* Text Overlay (Visible only when ShowText is enabled) */
+    .ad-card-text-overlay {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        padding: 30px 20px 16px;
+        background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.72) 45%, rgba(15, 23, 42, 0.94) 100%);
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        pointer-events: none;
+        backdrop-filter: blur(2px);
+    }
+
+    .ad-overlay-title {
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 1.1rem;
+        margin: 0;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+
+    .ad-overlay-desc {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.82rem;
+        margin: 0;
+        line-height: 1.35;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
 
     .ad-discreet-pill i {
@@ -452,10 +606,21 @@
     private double touchStartX = 0;
     private bool isHovered = false;
     private int progressKey = 0;
+    private bool _disposed = false;
+    private bool IsInApp => State.IsNativeApp || State.IsMobileApp;
 
     protected override void OnInitialized()
     {
+        State.OnChange += HandleAppStateChanged;
         _ = LoadAdsAsync();
+    }
+
+    private async void HandleAppStateChanged()
+    {
+        if (_disposed) return;
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { }
+        catch (InvalidOperationException) { }
     }
 
     private async Task LoadAdsAsync()
@@ -677,6 +842,8 @@
 
     public void Dispose()
     {
+        _disposed = true;
+        State.OnChange -= HandleAppStateChanged;
         timer?.Stop();
         timer?.Dispose();
     }

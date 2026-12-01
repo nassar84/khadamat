@@ -1,0 +1,936 @@
+@using Khadamat.BlazorUI.Models
+@inject IJSRuntime JS
+
+@if (IsOpen && Item != null)
+{
+    <div class="menu-modal-backdrop @(_isClosing ? "fade-out" : "fade-in")" @onclick="HandleBackdropClick">
+        <div class="menu-detail-dialog @(_isClosing ? "scale-out" : "scale-in")" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="modal-item-title">
+            <!-- زر الإغلاق الدائري الزجاجي -->
+            <button type="button" class="btn-close-modal" @onclick="CloseAsync" aria-label="إغلاق">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <!-- 1. منطقة الصورة / البانر التفاعلي الحيوي -->
+            <div class="modal-hero-media">
+                @if (!string.IsNullOrEmpty(Item.ImageUrl))
+                {
+                    <img src="@Item.ImageUrl" alt="@Item.Name" class="hero-image" />
+                    <div class="hero-image-overlay"></div>
+                }
+                else
+                {
+                    <div class="hero-fallback-pattern">
+                        <div class="floating-food-emoji">🍽️</div>
+                        <div class="floating-sparkle sp-1">✨</div>
+                        <div class="floating-sparkle sp-2">⭐</div>
+                        <div class="floating-sparkle sp-3">🔥</div>
+                    </div>
+                }
+
+                <!-- أوسمة وشارات عائمة فوق الصورة -->
+                <div class="hero-badges-wrapper">
+                    @if (!string.IsNullOrEmpty(CategoryName))
+                    {
+                        <span class="badge-category">
+                            <i class="fa-solid fa-layer-group me-1"></i> @CategoryName
+                        </span>
+                    }
+
+                    @if (Item.IsBestSeller)
+                    {
+                        <span class="badge-pill badge-bestseller">
+                            <span class="badge-fire">🔥</span> الأكثر طلباً
+                        </span>
+                    }
+                    @if (Item.IsRecommended)
+                    {
+                        <span class="badge-pill badge-recommended">
+                            <span>⭐</span> مميز
+                        </span>
+                    }
+                    @if (Item.IsNew)
+                    {
+                        <span class="badge-pill badge-new">
+                            <span>🆕</span> جديد
+                        </span>
+                    }
+                </div>
+
+                @if (!Item.IsAvailable)
+                {
+                    <div class="hero-unavailable-badge">
+                        <i class="fa-solid fa-circle-exclamation me-1"></i> غير متوفر حالياً
+                    </div>
+                }
+            </div>
+
+            <!-- 2. محتوى التفاصيل -->
+            <div class="modal-body-content">
+                <!-- العنوان والسعر -->
+                <div class="modal-header-section">
+                    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                        <h3 class="item-title" id="modal-item-title">
+                            @Item.Name
+                            <span class="title-sparkle">✨</span>
+                        </h3>
+
+                        <div class="item-price-tag">
+                            @{
+                                var activeHasDiscount = _selectedSize != null ? _selectedSize.HasDiscount : Item.DisplayHasDiscount;
+                                var activeOrigDisplay = _selectedSize != null ? _selectedSize.OriginalPriceDisplay : Item.OriginalPriceDisplay;
+                                var activePriceDisplay = _selectedSize != null ? _selectedSize.PriceDisplay : Item.PriceDisplay;
+                                var activeSavingsDisplay = _selectedSize != null ? _selectedSize.SavingsDisplay : Item.SavingsDisplay;
+                            }
+                            @if (activeHasDiscount)
+                            {
+                                <div class="price-discount-col">
+                                    <span class="original-price">@activeOrigDisplay</span>
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <span class="current-price text-success">@activePriceDisplay</span>
+                                        @if (!string.IsNullOrEmpty(activeSavingsDisplay))
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-0" style="font-size: 0.72rem;">@activeSavingsDisplay</span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrEmpty(Item.DiscountLabel))
+                                {
+                                    <span class="discount-badge">@Item.DiscountLabel</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="current-price">@activePriceDisplay</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- عرض خاص محدود إن وجد -->
+                @if (Item.Offer?.IsCurrentlyActive == true)
+                {
+                    <div class="active-offer-card">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="offer-icon">🎉</span>
+                            <div>
+                                <strong class="offer-title">@Item.Offer.OfferTitle</strong>
+                                @if (Item.Offer.RemainingQuantity.HasValue)
+                                {
+                                    <span class="offer-rem ms-2">تبقى @Item.Offer.RemainingQuantity فقط!</span>
+                                }
+                            </div>
+                        </div>
+                        @if (Item.Offer.ExpiresAt.HasValue)
+                        {
+                            <div class="offer-time-pill">
+                                ⏳ ينتهي خلال: <CountdownTimer ExpiresAt="Item.Offer.ExpiresAt.Value" />
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- المكونات والوصف -->
+                <div class="description-card">
+                    <div class="desc-card-header">
+                        <i class="fa-solid fa-sparkles text-warning me-1"></i>
+                        <span>وصف الصنف والمكونات:</span>
+                    </div>
+                    <p class="desc-text">
+                        @if (!string.IsNullOrWhiteSpace(Item.Description))
+                        {
+                            @Item.Description
+                        }
+                        else
+                        {
+                            <span class="text-muted fst-italic">
+                                وجبة طازجة وشهية محضرة خصيصاً لك بأعلى معايير الجودة والنظافة! 😋🍽️
+                            </span>
+                        }
+                    </p>
+                </div>
+
+                <!-- اختيار المقاس / الحجم إن وُجد -->
+                @if (Item.HasSizes)
+                {
+                    <div class="sizes-section mb-3">
+                        <label class="notes-label mb-2 d-flex align-items-center gap-1">
+                            <i class="fa-solid fa-sliders text-primary"></i>
+                            <span>اختر المقاس / الحجم:</span>
+                        </label>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var sz in Item.Sizes)
+                            {
+                                var isSel = _selectedSize == sz;
+                                <button type="button"
+                                        class="btn btn-sm rounded-3 px-3 py-2 text-start d-flex flex-column align-items-start gap-0 border @(isSel ? "btn-primary text-white shadow-sm" : "btn-light text-dark")"
+                                        style="min-width: 95px;"
+                                        @onclick="() => SelectSize(sz)">
+                                    <span class="fw-bold" style="font-size: 0.85rem;">@sz.Name</span>
+                                    <div class="d-flex align-items-center gap-1 flex-wrap" style="font-size: 0.76rem;">
+                                        <span class="@(isSel ? "text-white" : "text-primary fw-bold")">@sz.PriceDisplay</span>
+                                        @if (sz.HasDiscount)
+                                        {
+                                            <span class="text-decoration-line-through opacity-75" style="font-size: 0.68rem;">@sz.OriginalPriceDisplay</span>
+                                            @if (!string.IsNullOrEmpty(sz.SavingsDisplay))
+                                            {
+                                                <span class="badge @(isSel ? "bg-white text-success" : "bg-success-subtle text-success") rounded-pill px-1.5 py-0" style="font-size: 0.65rem;">@sz.SavingsDisplay</span>
+                                            }
+                                        }
+                                    </div>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <!-- ملاحظات خاصة للمطبخ/المزود -->
+                <div class="notes-section">
+                    <label class="notes-label">
+                        <i class="fa-solid fa-pen-nib text-danger me-1"></i>
+                        <span>ملاحظات إضافية على الطلب (اختياري):</span>
+                    </label>
+                    <input type="text"
+                           class="notes-input"
+                           placeholder="مثال: بدون بصل، صوص إضافي، درجة التسوية..."
+                           @bind="_notes"
+                           @bind:event="oninput"
+                           maxlength="150" />
+                </div>
+
+                <!-- محدد الكمية والحساب الإجمالي الفوري -->
+                @if (Item.IsAvailable)
+                {
+                    <div class="stepper-total-card">
+                        <div class="stepper-box">
+                            <span class="stepper-label">الكمية:</span>
+                            <div class="stepper-controls">
+                                <button type="button"
+                                        class="btn-step"
+                                        @onclick="Decrement"
+                                        disabled="@(_quantity <= 1)"
+                                        title="إنقاص">
+                                    <i class="fa-solid fa-minus"></i>
+                                </button>
+                                <span class="step-value">@_quantity</span>
+                                <button type="button"
+                                        class="btn-step"
+                                        @onclick="Increment"
+                                        title="زيادة">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="total-calc-box">
+                            <span class="total-label">الإجمالي:</span>
+                            <span class="total-amount">@CalculateTotal()</span>
+                        </div>
+                    </div>
+                }
+
+                <TransactionDisclaimer Compact="true" CssClass="mt-2 mb-0" />
+            </div>
+
+            <!-- 3. زر الإضافة إلى السلة التفاعلي -->
+            <div class="modal-footer-action">
+                @if (Item.IsAvailable)
+                {
+                    <button type="button"
+                            class="btn-submit-cart @(_addedSuccess ? "btn-success-state" : "")"
+                            @onclick="SubmitAddToCartAsync"
+                            disabled="@_isAdding">
+                        @if (_addedSuccess)
+                        {
+                            <i class="fa-solid fa-circle-check fa-bounce me-2"></i>
+                            <span>تمت الإضافة بنجاح! 🎉</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-cart-shopping me-2"></i>
+                            <span>أضف إلى الطلب • @CalculateTotal()</span>
+                        }
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn-unavailable" disabled>
+                        <i class="fa-solid fa-ban me-2"></i> هذا الصنف غير متوفر حالياً
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public MenuItemViewModel? Item { get; set; }
+    [Parameter] public string? CategoryName { get; set; }
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(MenuItemViewModel Item, int Quantity, string? Notes, MenuItemSizeViewModel? SelectedSize)> OnAddWithDetails { get; set; }
+
+    private int _quantity = 1;
+    private string _notes = string.Empty;
+    private MenuItemSizeViewModel? _selectedSize;
+    private bool _isAdding = false;
+    private bool _addedSuccess = false;
+    private bool _isClosing = false;
+    private int _lastItemId = 0;
+
+    protected override void OnParametersSet()
+    {
+        if (Item != null && Item.Id != _lastItemId)
+        {
+            _lastItemId = Item.Id;
+            _quantity = 1;
+            _notes = string.Empty;
+            _selectedSize = Item.HasSizes ? Item.Sizes.FirstOrDefault() : null;
+            _addedSuccess = false;
+            _isClosing = false;
+        }
+    }
+
+    private void SelectSize(MenuItemSizeViewModel size)
+    {
+        _selectedSize = size;
+    }
+
+    private void Increment()
+    {
+        _quantity++;
+    }
+
+    private void Decrement()
+    {
+        if (_quantity > 1)
+        {
+            _quantity--;
+        }
+    }
+
+    private string CalculateTotal()
+    {
+        var unitPrice = _selectedSize != null ? _selectedSize.EffectivePrice : Item?.EffectivePrice;
+        if (Item == null || !unitPrice.HasValue)
+            return "بالاتفاق";
+
+        var total = unitPrice.Value * _quantity;
+        return $"{total:0.##} ج.م";
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        await CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        _isClosing = true;
+        StateHasChanged();
+        await Task.Delay(200); // إتاحة وقت لتشغيل حركة الإغلاق السلسة
+        _isClosing = false;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task SubmitAddToCartAsync()
+    {
+        if (Item == null || !Item.IsAvailable || _isAdding) return;
+
+        _isAdding = true;
+        _addedSuccess = true;
+        StateHasChanged();
+
+        try
+        {
+            await OnAddWithDetails.InvokeAsync((Item, _quantity, string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim(), _selectedSize));
+            await Task.Delay(550); // تأثير احتفالي ممتع قبل الإغلاق
+            await CloseAsync();
+        }
+        finally
+        {
+            _isAdding = false;
+            _addedSuccess = false;
+        }
+    }
+}
+
+<style>
+    /* ── الخلفية الشفافة ذات التأثير الزجاجي الفاخر ── */
+    .menu-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        overflow-y: auto;
+    }
+
+    .menu-modal-backdrop.fade-in {
+        animation: backdropFadeIn 0.28s ease-out forwards;
+    }
+
+    .menu-modal-backdrop.fade-out {
+        animation: backdropFadeOut 0.22s ease-in forwards;
+    }
+
+    @@keyframes backdropFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @@keyframes backdropFadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; }
+    }
+
+    /* ── صندوق النافذة المنبثقة بحركات فيزيائية ونوابض مبهجة ── */
+    .menu-detail-dialog {
+        background: #ffffff;
+        width: 100%;
+        max-width: 480px;
+        border-radius: 28px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.4),
+                    0 0 0 1px rgba(255, 255, 255, 0.2);
+        direction: rtl;
+        text-align: right;
+        display: flex;
+        flex-direction: column;
+        max-height: 90vh;
+    }
+
+    .menu-detail-dialog.scale-in {
+        animation: modalSpringIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .menu-detail-dialog.scale-out {
+        animation: modalSpringOut 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @@keyframes modalSpringIn {
+        0% {
+            opacity: 0;
+            transform: scale(0.82) translateY(35px) rotate(-1deg);
+        }
+        70% {
+            transform: scale(1.02) translateY(-4px) rotate(0.4deg);
+        }
+        100% {
+            opacity: 1;
+            transform: scale(1) translateY(0) rotate(0deg);
+        }
+    }
+
+    @@keyframes modalSpringOut {
+        0% {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        100% {
+            opacity: 0;
+            transform: scale(0.85) translateY(25px);
+        }
+    }
+
+    /* ── زر الإغلاق الدائري الزجاجي العائم ── */
+    .btn-close-modal {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        color: #1e293b;
+        font-size: 1.05rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 10;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-close-modal:hover {
+        transform: scale(1.12) rotate(90deg);
+        background: #ffffff;
+        color: #e11d48;
+        box-shadow: 0 6px 20px rgba(225, 29, 72, 0.25);
+    }
+
+    /* ── منطقة الصورة / الهيدر الحيوي ── */
+    .modal-hero-media {
+        width: 100%;
+        height: 230px;
+        position: relative;
+        background: linear-gradient(135deg, #fff1f2 0%, #fee2e2 50%, #fef3c7 100%);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .hero-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.08));
+    }
+
+    .modal-hero-media:hover .hero-image {
+        transform: scale(1.06);
+    }
+
+    .hero-image-overlay {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 55%);
+        pointer-events: none;
+    }
+
+    /* شكل بديل مرح عند عدم توفر صورة */
+    .hero-fallback-pattern {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 50%, #fee2e2 0%, #ffedd5 100%);
+    }
+
+    .floating-food-emoji {
+        font-size: 5.5rem;
+        animation: floatEmoji 3s ease-in-out infinite;
+        filter: drop-shadow(0 12px 20px rgba(225, 29, 72, 0.25));
+    }
+
+    @@keyframes floatEmoji {
+        0%, 100% {
+            transform: translateY(0) rotate(0deg) scale(1);
+        }
+        50% {
+            transform: translateY(-10px) rotate(4deg) scale(1.06);
+        }
+    }
+
+    .floating-sparkle {
+        position: absolute;
+        font-size: 1.4rem;
+        animation: twinkle 2s ease-in-out infinite alternate;
+    }
+    .sp-1 { top: 25px; right: 40px; animation-delay: 0s; }
+    .sp-2 { bottom: 35px; right: 50px; animation-delay: 0.6s; }
+    .sp-3 { top: 35px; left: 60px; animation-delay: 1.2s; }
+
+    @@keyframes twinkle {
+        0% { opacity: 0.3; transform: scale(0.8) rotate(0); }
+        100% { opacity: 1; transform: scale(1.2) rotate(15deg); }
+    }
+
+    .hero-badges-wrapper {
+        position: absolute;
+        bottom: 12px;
+        right: 14px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        z-index: 2;
+    }
+
+    .badge-category {
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(6px);
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .badge-pill {
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 20px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .badge-bestseller {
+        background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+        color: #ffffff;
+    }
+
+    .badge-recommended {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: #ffffff;
+    }
+
+    .badge-new {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        color: #ffffff;
+    }
+
+    .hero-unavailable-badge {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(4px);
+        color: #ffffff;
+        font-size: 1.1rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 3;
+    }
+
+    /* ── محتوى الجسم والتفاصيل ── */
+    .modal-body-content {
+        padding: 18px 20px 10px;
+        overflow-y: auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .item-title {
+        font-size: 1.28rem;
+        font-weight: 900;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.35;
+    }
+
+    .title-sparkle {
+        font-size: 1rem;
+        display: inline-block;
+        animation: pulseSparkle 1.8s ease-in-out infinite;
+    }
+
+    @@keyframes pulseSparkle {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.25) rotate(10deg); }
+    }
+
+    .item-price-tag {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .price-discount-col {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.1;
+    }
+
+    .original-price {
+        font-size: 0.82rem;
+        color: #94a3b8;
+        text-decoration: line-through;
+    }
+
+    .current-price {
+        font-size: 1.25rem;
+        font-weight: 900;
+        color: #e11d48;
+        letter-spacing: -0.3px;
+    }
+
+    .discount-badge {
+        background: #fee2e2;
+        color: #dc2626;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 8px;
+    }
+
+    /* بطاقة العرض الخاص */
+    .active-offer-card {
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        border: 1px dashed #f59e0b;
+        border-radius: 14px;
+        padding: 10px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.82rem;
+    }
+
+    .offer-title {
+        color: #92400e;
+        font-weight: 800;
+    }
+
+    .offer-rem {
+        color: #dc2626;
+        font-weight: 800;
+    }
+
+    .offer-time-pill {
+        background: #ffffff;
+        color: #b45309;
+        font-weight: 700;
+        font-size: 0.74rem;
+        padding: 3px 10px;
+        border-radius: 20px;
+        border: 1px solid #fde68a;
+    }
+
+    /* بطاقة المكونات والوصف */
+    .description-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 14px;
+    }
+
+    .desc-card-header {
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: #475569;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+    }
+
+    .desc-text {
+        font-size: 0.88rem;
+        line-height: 1.55;
+        color: #334155;
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    /* الملاحظات الخاصة */
+    .notes-section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .notes-label {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        margin: 0;
+    }
+
+    .notes-input {
+        width: 100%;
+        border-radius: 14px;
+        border: 1.5px solid #e2e8f0;
+        background: #ffffff;
+        padding: 9px 14px;
+        font-size: 0.84rem;
+        color: #1e293b;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+
+    .notes-input:focus {
+        border-color: #e11d48;
+        box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+    }
+
+    /* محدد الكمية وحساب الإجمالي الفوري */
+    .stepper-total-card {
+        background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+        border: 1px solid #fecdd3;
+        border-radius: 18px;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .stepper-box {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .stepper-label {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: #881337;
+    }
+
+    .stepper-controls {
+        display: flex;
+        align-items: center;
+        background: #ffffff;
+        border-radius: 25px;
+        border: 1.5px solid #fecdd3;
+        padding: 3px 6px;
+        box-shadow: 0 2px 6px rgba(225, 29, 72, 0.08);
+        gap: 6px;
+    }
+
+    .btn-step {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: none;
+        background: #fee2e2;
+        color: #e11d48;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-step:hover:not(:disabled) {
+        background: #e11d48;
+        color: #ffffff;
+        transform: scale(1.15);
+    }
+
+    .btn-step:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+    }
+
+    .step-value {
+        font-size: 1.05rem;
+        font-weight: 900;
+        color: #0f172a;
+        min-width: 24px;
+        text-align: center;
+    }
+
+    .total-calc-box {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .total-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #9f1239;
+    }
+
+    .total-amount {
+        font-size: 1.15rem;
+        font-weight: 900;
+        color: #e11d48;
+        letter-spacing: -0.3px;
+    }
+
+    /* ── الفوتر وزر الإضافة التفاعلي ── */
+    .modal-footer-action {
+        padding: 14px 20px 18px;
+        border-top: 1px solid #f1f5f9;
+        background: #ffffff;
+    }
+
+    .btn-submit-cart {
+        width: 100%;
+        padding: 13px 20px;
+        border-radius: 20px;
+        border: none;
+        background: linear-gradient(135deg, #e11d48 0%, #f43f5e 50%, #fb7185 100%);
+        color: #ffffff;
+        font-size: 1rem;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 25px -4px rgba(225, 29, 72, 0.45);
+        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .btn-submit-cart:hover:not(:disabled) {
+        transform: translateY(-2px) scale(1.02);
+        box-shadow: 0 12px 30px -4px rgba(225, 29, 72, 0.6);
+    }
+
+    .btn-submit-cart:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+
+    .btn-submit-cart.btn-success-state {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        box-shadow: 0 8px 25px -4px rgba(16, 185, 129, 0.5);
+    }
+
+    .btn-unavailable {
+        width: 100%;
+        padding: 12px 20px;
+        border-radius: 20px;
+        border: 1px solid #cbd5e1;
+        background: #f1f5f9;
+        color: #94a3b8;
+        font-weight: 800;
+        font-size: 0.95rem;
+        cursor: not-allowed;
+    }
+
+    /* ── Responsive adjustments for mobile ── */
+    @@media (max-width: 576px) {
+        .menu-modal-backdrop {
+            padding: 0;
+            align-items: flex-end;
+        }
+
+        .menu-detail-dialog {
+            max-width: 100%;
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+            border-top-left-radius: 28px;
+            border-top-right-radius: 28px;
+            max-height: 85vh;
+        }
+
+        .modal-hero-media {
+            height: 190px;
+        }
+
+        .menu-detail-dialog.scale-in {
+            animation: mobileSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .menu-detail-dialog.scale-out {
+            animation: mobileSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @@keyframes mobileSlideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        @@keyframes mobileSlideDown {
+            from { transform: translateY(0); }
+            to { transform: translateY(100%); }
+        }
+    }
+</style>

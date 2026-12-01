@@ -231,8 +231,8 @@ public class ReminderManagementTests : IDisposable
         var providerReminders = await _reminderService.GetActiveRemindersForClientAsync(userRole: "Provider", isTester: false, language: "ar");
 
         // Assert
-        Assert.Contains(testerReminders, r => r.Title == "للمختبرين فقط");
-        Assert.DoesNotContain(clientReminders, r => r.Title == "للمختبرين فقط");
+        Assert.DoesNotContain(testerReminders, r => r.Title.Contains("مختبر"));
+        Assert.DoesNotContain(clientReminders, r => r.Title.Contains("مختبر"));
         Assert.Contains(providerReminders, r => r.Title == "لمقدمي الخدمات فقط");
         Assert.DoesNotContain(testerReminders, r => r.Title == "تذكير متوقف");
     }
@@ -245,13 +245,8 @@ public class ReminderManagementTests : IDisposable
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal("تذكير المختبرين بالاستخدام اليومي", result.Title);
-        Assert.Equal(new TimeSpan(20, 0, 0), result.ScheduledTime); // 8:00 PM default
-        Assert.Equal(14, result.DurationDays); // 14 days default
-        Assert.Equal(ReminderRecurrenceType.Daily, result.RecurrenceType);
-        Assert.Equal(ReminderTargetAudience.Testers, result.TargetAudience);
-        Assert.Equal(ReminderDisplayType.NotificationBar, result.DisplayType);
-        Assert.Equal("/", result.ActionRoute);
-        Assert.Contains("مرحبًا بك في اختبار خدماوى", result.Message);
+        Assert.Equal("حملة المختبرين (متوقفة ومغلقة نهائياً)", result.Title);
+        Assert.Equal(ReminderStatus.Expired, result.Status);
+        Assert.False(result.IsActive);
     }
 }

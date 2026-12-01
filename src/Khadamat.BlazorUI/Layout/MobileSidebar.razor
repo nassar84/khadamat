@@ -29,6 +29,28 @@
                 </div>
             </div>
 
+            @if (_isAdmin)
+            {
+                <div class="px-3 pt-2 pb-1">
+                    <div class="p-2 rounded-3" style="background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.06);">
+                        <div class="x-small fw-bold text-muted mb-1 px-1" style="font-size: 0.72rem;">
+                            <i class="fa-solid fa-arrows-rotate me-1 text-primary"></i>تبديل وضع العرض:
+                        </div>
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-sm py-1 px-1 @(State.IsAdminMode ? "btn-danger fw-bold shadow-sm" : "btn-outline-secondary")" style="font-size: 0.7rem;" @onclick="SwitchToAdminMode">
+                                <i class="fa-solid fa-shield-halved"></i> الإدارة
+                            </button>
+                            <button type="button" class="btn btn-sm py-1 px-1 @(State.IsProviderMode ? "btn-warning fw-bold shadow-sm text-dark" : "btn-outline-secondary")" style="font-size: 0.7rem;" @onclick="SwitchToProviderMode">
+                                <i class="fa-solid fa-briefcase"></i> مقدم خدمة
+                            </button>
+                            <button type="button" class="btn btn-sm py-1 px-1 @(State.IsClientMode ? "btn-primary fw-bold shadow-sm" : "btn-outline-secondary")" style="font-size: 0.7rem;" @onclick="SwitchToClientMode">
+                                <i class="fa-solid fa-user"></i> مستخدم عادي
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
             @if (!_isAdmin && !_isProvider && !IsOnCreateServicePage)
             {
                 <div class="px-3 pt-3 pb-1">
@@ -48,7 +70,7 @@
             }
 
             <div class="menu-sections-wrapper">
-                @if (_isAdmin)
+                @if (_isAdmin && State.IsAdminMode)
                 {
                     <!-- 1. لوحة الإدارة والتحكم للمدير -->
                     <div class="menu-section">
@@ -167,7 +189,7 @@
                         </div>
                     </div>
                 }
-                else if (_isProvider)
+                else if (State.IsProviderMode || (_isProvider && !State.IsClientMode))
                 {
                     <!-- 2. لوحة صاحب الخدمة / المزود -->
                     <div class="menu-section">
@@ -790,10 +812,12 @@
 
                 _isProvider = State.IsProvider || roleClaims.Any(r => r.Equals("Provider", StringComparison.OrdinalIgnoreCase) || r.Equals("Craftsman", StringComparison.OrdinalIgnoreCase));
 
-                if (_isSuperAdmin)
-                    DisplayName = "مدير خارق";
-                else if (_isAdmin)
-                    DisplayName = "مدير نظام";
+                if (_isAdmin && State.IsAdminMode)
+                    DisplayName = _isSuperAdmin ? "مدير خارق" : "مدير نظام";
+                else if (State.IsProviderMode)
+                    DisplayName = "وضع مقدم خدمة";
+                else if (State.IsClientMode && _isAdmin)
+                    DisplayName = "وضع مستخدم عادي";
                 else if (_isProvider)
                     DisplayName = "صاحب خدمة";
                 else
@@ -812,10 +836,30 @@
 
     private string GetRoleBadgeClass()
     {
-        if (_isSuperAdmin) return "badge-superadmin";
-        if (_isAdmin) return "badge-admin";
-        if (_isProvider) return "badge-provider";
+        if (_isAdmin && State.IsAdminMode) return _isSuperAdmin ? "badge-superadmin" : "badge-admin";
+        if (State.IsProviderMode) return "badge-provider";
         return "badge-client";
+    }
+
+    private void SwitchToAdminMode()
+    {
+        CloseSidebar();
+        State.SwitchMode(AppState.UserAppMode.Admin);
+        NavigateTo("/admin");
+    }
+
+    private void SwitchToProviderMode()
+    {
+        CloseSidebar();
+        State.SwitchMode(AppState.UserAppMode.Provider);
+        NavigateTo("/provider/dashboard");
+    }
+
+    private void SwitchToClientMode()
+    {
+        CloseSidebar();
+        State.SwitchMode(AppState.UserAppMode.Client);
+        NavigateTo("/");
     }
 
     public void Dispose()

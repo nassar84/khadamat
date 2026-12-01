@@ -498,12 +498,12 @@
 
                     <div class="row g-3">
                         <div class="col-12 col-md-5">
-                            <label class="form-label small fw-bold"><i class="fa-solid fa-id-badge me-1 text-primary"></i>معرّف الصفحة (Facebook Page ID)</label>
-                            <input type="text" @bind="settings.FacebookPageId" class="form-control rounded-pill px-3" placeholder="مثال: 104253928172911">
-                            <div class="x-small text-muted mt-1">معرّف صفحة فيسبوك الخاصة بخدماوي التي سيتم النشر عليها</div>
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-id-badge me-1 text-primary"></i>معرّف الصفحة الأولى (Facebook Page 1 ID)</label>
+                            <input type="text" @bind="settings.FacebookPageId" class="form-control rounded-pill px-3" placeholder="مثال: 1449319534921261">
+                            <div class="x-small text-muted mt-1">معرّف صفحة فيسبوك الأساسية (مجتمع خدماوي)</div>
                         </div>
                         <div class="col-12 col-md-7">
-                            <label class="form-label small fw-bold"><i class="fa-solid fa-key me-1 text-warning"></i>توكن الوصول الدائم للصفحة (Page Access Token)</label>
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-key me-1 text-warning"></i>توكن الوصول الدائم للصفحة الأولى (Page 1 Token)</label>
                             <div class="input-group">
                                 <input type="@(showFbToken ? "text" : "password")" @bind="settings.FacebookPageAccessToken" class="form-control rounded-start-pill px-3 font-monospace small" placeholder="EAABwz...">
                                 <button class="btn btn-outline-secondary rounded-end-pill px-3" type="button" @onclick="() => showFbToken = !showFbToken">
@@ -511,6 +511,26 @@
                                 </button>
                             </div>
                             <div class="x-small text-muted mt-1">يتطلب صلاحيات <code>pages_manage_posts</code> و <code>pages_read_engagement</code> من Meta for Developers</div>
+                        </div>
+
+                        <div class="col-12">
+                            <hr class="my-1 opacity-10" />
+                        </div>
+
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-id-badge me-1 text-success"></i>معرّف الصفحة الإضافية (Facebook Page 2 ID)</label>
+                            <input type="text" @bind="settings.FacebookPageId2" class="form-control rounded-pill px-3" placeholder="مثال: 1379596445238519 (MyKhadamawy)">
+                            <div class="x-small text-muted mt-1">معرّف الصفحة الثانية (<code>facebook.com/MyKhadamawy</code>) للنشر المتزامن على الصفحتين</div>
+                        </div>
+                        <div class="col-12 col-md-7">
+                            <label class="form-label small fw-bold"><i class="fa-solid fa-key me-1 text-warning"></i>توكن الوصول للصفحة الإضافية (Page 2 Token)</label>
+                            <div class="input-group">
+                                <input type="@(showFbToken2 ? "text" : "password")" @bind="settings.FacebookPageAccessToken2" class="form-control rounded-start-pill px-3 font-monospace small" placeholder="EAABwz...">
+                                <button class="btn btn-outline-secondary rounded-end-pill px-3" type="button" @onclick="() => showFbToken2 = !showFbToken2">
+                                    <i class="fa-solid @(showFbToken2 ? "fa-eye-slash" : "fa-eye")"></i>
+                                </button>
+                            </div>
+                            <div class="x-small text-muted mt-1">توكن صفحة <code>MyKhadamawy</code> بصلاحيات <code>pages_manage_posts</code> و <code>pages_read_engagement</code></div>
                         </div>
                     </div>
 
@@ -927,6 +947,8 @@
             FacebookAutoPostEnabled = settings.FacebookAutoPostEnabled,
             FacebookPageId = settings.FacebookPageId ?? string.Empty,
             FacebookPageAccessToken = settings.FacebookPageAccessToken ?? string.Empty,
+            FacebookPageId2 = settings.FacebookPageId2 ?? string.Empty,
+            FacebookPageAccessToken2 = settings.FacebookPageAccessToken2 ?? string.Empty,
             TermsAndConditions = settings.TermsAndConditions ?? string.Empty,
             PrivacyPolicy = settings.PrivacyPolicy ?? string.Empty,
             AppShareUrl = settings.AppShareUrl ?? string.Empty,
@@ -1223,6 +1245,7 @@
     }
 
     private bool showFbToken = false;
+    private bool showFbToken2 = false;
     private bool isTestingFacebook = false;
     private string? fbTestResult = null;
     private bool fbTestSuccess = false;

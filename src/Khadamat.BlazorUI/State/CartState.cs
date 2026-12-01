@@ -9,6 +9,7 @@ public class CartItemModel
 {
     public int ItemId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? SizeName { get; set; }
     public decimal? Price { get; set; }
     public decimal? DiscountedPrice { get; set; }
     public decimal? EffectivePrice => DiscountedPrice ?? Price;
@@ -17,6 +18,7 @@ public class CartItemModel
     public string? Notes { get; set; }
     public string? DiscountLabel { get; set; }
 
+    public string DisplayName => string.IsNullOrWhiteSpace(SizeName) ? Name : $"{Name} ({SizeName})";
     public decimal SubTotal => (EffectivePrice ?? 0) * Quantity;
 }
 
@@ -43,8 +45,10 @@ public class CartState
     public decimal TotalPrice => _items.Sum(i => i.SubTotal);
     public bool HasItems => _items.Any();
 
-    public void AddItem(MenuItemViewModel item, int serviceId, string serviceName, string? whatsApp = null, string? phone = null)
+    public void AddItem(MenuItemViewModel item, int serviceId, string serviceName, string? whatsApp = null, string? phone = null, int quantity = 1, string? notes = null, MenuItemSizeViewModel? selectedSize = null)
     {
+        if (quantity <= 0) quantity = 1;
+
         // If switching to another service, clear existing items
         if (CurrentServiceId.HasValue && CurrentServiceId.Value != serviceId)
         {
@@ -56,10 +60,22 @@ public class CartState
         ProviderWhatsApp = whatsApp;
         ProviderPhone = phone;
 
-        var existing = _items.FirstOrDefault(i => i.ItemId == item.Id);
+        var sizeName = selectedSize != null && !string.IsNullOrWhiteSpace(selectedSize.Name)
+            ? selectedSize.Name.Trim()
+            : null;
+        var unitPrice = selectedSize != null ? selectedSize.Price : item.Price;
+        var unitDiscountedPrice = selectedSize != null ? selectedSize.DiscountedPrice : item.DiscountedPrice;
+
+        var existing = _items.FirstOrDefault(i => i.ItemId == item.Id && string.Equals(i.SizeName, sizeName, StringComparison.OrdinalIgnoreCase));
         if (existing != null)
         {
-            existing.Quantity++;
+            existing.Quantity += quantity;
+            if (!string.IsNullOrWhiteSpace(notes))
+            {
+                existing.Notes = string.IsNullOrWhiteSpace(existing.Notes) 
+                    ? notes.Trim() 
+                    : $"{existing.Notes}\n{notes.Trim()}";
+            }
         }
         else
         {
@@ -67,20 +83,23 @@ public class CartState
             {
                 ItemId = item.Id,
                 Name = item.Name,
-                Price = item.Price,
-                DiscountedPrice = item.DiscountedPrice,
+                SizeName = sizeName,
+                Price = unitPrice,
+                DiscountedPrice = unitDiscountedPrice,
                 ImageUrl = item.ImageUrl,
-                Quantity = 1,
-                DiscountLabel = item.DiscountLabel
+                Quantity = quantity,
+                DiscountLabel = item.DiscountLabel,
+                Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
             });
         }
 
         NotifyStateChanged();
     }
 
-    public void UpdateQuantity(int itemId, int delta)
+    public void UpdateQuantity(int itemId, int delta, string? sizeName = null)
     {
-        var item = _items.FirstOrDefault(i => i.ItemId == itemId);
+        var item = _items.FirstOrDefault(i => i.ItemId == itemId && string.Equals(i.SizeName, sizeName, StringComparison.OrdinalIgnoreCase))
+                   ?? (sizeName == null ? _items.FirstOrDefault(i => i.ItemId == itemId) : null);
         if (item == null) return;
 
         item.Quantity += delta;
@@ -98,9 +117,9 @@ public class CartState
         NotifyStateChanged();
     }
 
-    public void RemoveItem(int itemId)
+    public void RemoveItem(int itemId, string? sizeName = null)
     {
-        _items.RemoveAll(i => i.ItemId == itemId);
+        _items.RemoveAll(i => i.ItemId == itemId && string.Equals(i.SizeName, sizeName, StringComparison.OrdinalIgnoreCase));
         if (!_items.Any())
         {
             CurrentServiceId = null;
@@ -109,9 +128,10 @@ public class CartState
         NotifyStateChanged();
     }
 
-    public void SetNotes(int itemId, string? notes)
+    public void SetNotes(int itemId, string? notes, string? sizeName = null)
     {
-        var item = _items.FirstOrDefault(i => i.ItemId == itemId);
+        var item = _items.FirstOrDefault(i => i.ItemId == itemId && string.Equals(i.SizeName, sizeName, StringComparison.OrdinalIgnoreCase))
+                   ?? (sizeName == null ? _items.FirstOrDefault(i => i.ItemId == itemId) : null);
         if (item != null)
         {
             item.Notes = notes;
@@ -149,7 +169,7 @@ public class CartState
         foreach (var item in _items)
         {
             var priceStr = item.EffectivePrice.HasValue ? $"{item.EffectivePrice.Value * item.Quantity:N0} ج" : "بالاتفاق";
-            sb.AppendLine($"{index}. {item.Name} × {item.Quantity} ({priceStr})");
+            sb.AppendLine($"{index}. {item.DisplayName} × {item.Quantity} ({priceStr})");
             if (!string.IsNullOrWhiteSpace(item.Notes))
             {
                 sb.AppendLine($"   ملاحظة: _{item.Notes}_");

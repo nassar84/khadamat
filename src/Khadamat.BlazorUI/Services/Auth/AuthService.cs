@@ -83,6 +83,24 @@ public class AuthService : IAuthService
                 if (profile?.Success == true && profile.Data != null)
                 {
                     var p = profile.Data;
+                    if (p.Roles != null && p.Roles.Any())
+                    {
+                        var role = p.Roles.FirstOrDefault();
+                        _appState.UserRole = role switch
+                        {
+                            "SuperAdmin" => "مدير خارق",
+                            "SystemAdmin" => "مدير نظام",
+                            _ => p.IsProvider ? "مقدم خدمة" : "عميل"
+                        };
+                    }
+                    if (_appState.IsAdmin)
+                    {
+                        _appState.SwitchMode(AppState.UserAppMode.Admin);
+                    }
+                    else if ((result.Data.IsProvider || p.IsProvider) && !_appState.IsAdmin)
+                    {
+                        _appState.IsProviderMode = true;
+                    } 
                     var is_admin = p.Roles.Any(r => r == "SystemAdmin" || r == "SuperAdmin").ToString().ToLower();
                     var is_super = p.Roles.Any(r => r == "SuperAdmin").ToString().ToLower();
                     var avatar = DefaultImages.GetUserAvatar(p.UserName, p.Gender, p.ImageUrl);
@@ -196,6 +214,24 @@ public class AuthService : IAuthService
         if (profile?.Success == true && profile.Data != null)
         {
             var p = profile.Data;
+            if (p.Roles != null && p.Roles.Any())
+            {
+                var role = p.Roles.FirstOrDefault();
+                _appState.UserRole = role switch
+                {
+                    "SuperAdmin" => "مدير خارق",
+                    "SystemAdmin" => "مدير نظام",
+                    _ => p.IsProvider ? "مقدم خدمة" : "عميل"
+                };
+            }
+            if (_appState.IsAdmin)
+            {
+                _appState.SwitchMode(AppState.UserAppMode.Admin);
+            }
+            else if (p.IsProvider && !_appState.IsAdmin)
+            {
+                _appState.IsProviderMode = true;
+            }
             var is_admin = p.Roles.Any(r => r == "SystemAdmin" || r == "SuperAdmin").ToString().ToLower();
             var is_super = p.Roles.Any(r => r == "SuperAdmin").ToString().ToLower();
             var avatar = DefaultImages.GetUserAvatar(p.UserName, p.Gender, p.ImageUrl);

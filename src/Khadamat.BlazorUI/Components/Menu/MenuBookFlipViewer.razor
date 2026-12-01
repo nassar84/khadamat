@@ -1,0 +1,710 @@
+@using Khadamat.BlazorUI.Helpers
+@using Khadamat.BlazorUI.Services
+@inject ApiClient Api
+
+@if (Images != null && Images.Any())
+{
+    <div class="menu-flipbook-card bg-white rounded-4 p-3 p-md-4 mb-4 border shadow-sm animate-fade-in"
+         id="menu-flipbook-root"
+         @onkeydown="HandleKeyDown"
+         tabindex="0">
+        
+        <!-- Header -->
+        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <div class="book-icon-badge">
+                    <i class="fa-solid fa-book-open text-primary fs-5"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-dark mb-0 fs-6">قائمة الطعام المصورة (تقليب الصفحات)</h5>
+                    <small class="text-muted">اسحب أو انقر للتنقل بين صفحات المنيو ككتاب حقيقي</small>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1.5 fw-bold shadow-xs">
+                    <i class="fa-solid fa-file-lines me-1"></i> صفحة @(_currentPage + 1) من @Images.Count
+                </span>
+                <button type="button" 
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 fw-bold shadow-xs d-flex align-items-center gap-1"
+                        @onclick="OpenCurrentInLightbox"
+                        title="تكبير الصفحة الحالية">
+                    <i class="fa-solid fa-magnifying-glass-plus text-warning"></i>
+                    <span class="d-none d-sm-inline">تكبير</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Book Stage Container -->
+        <div class="book-stage-wrapper position-relative d-flex justify-content-center align-items-center"
+             @touchstart="HandleTouchStart"
+             @touchend="HandleTouchEnd">
+
+            <!-- Navigation Button: Previous (Right side in RTL) -->
+            <button type="button"
+                    class="nav-flip-btn nav-flip-prev shadow-md @(_currentPage == 0 ? "disabled opacity-40" : "")"
+                    @onclick="GoPrev"
+                    disabled="@(_currentPage == 0)"
+                    aria-label="الصفحة السابقة"
+                    title="الصفحة السابقة">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+
+            <!-- Book Body with 3D layers -->
+            <div class="book-container shadow-2xl position-relative">
+                
+                <!-- Base Page (revealed underneath during forward flip) -->
+                <div class="book-page book-page-active"
+                     @onclick="OpenCurrentInLightbox"
+                     title="انقر لتكبير الصفحة ملء الشاشة">
+                    
+                    <img src="@_currentImageUrl"
+                         alt="صفحة المنيو @(_currentPage + 1)"
+                         class="page-image"
+                         onerror="this.onerror=null;this.src='/images/logo.png';" />
+
+                    <!-- Realistic Spine & Page Shadows -->
+                    <div class="book-spine-shadow"></div>
+                    <div class="book-page-sheen"></div>
+
+                    <!-- Page Number Overlay Ribbon -->
+                    <div class="page-ribbon">
+                        <span>صفحة @(_currentPage + 1)</span>
+                    </div>
+
+                    <!-- Tap to Zoom Hint -->
+                    <div class="zoom-tap-hint">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                        <span>انقر للتكبير</span>
+                    </div>
+                </div>
+
+                <!-- Flipping Page Layer (3D page-turn overlay) -->
+                @if (!string.IsNullOrEmpty(_flipImageUrl))
+                {
+                    <div class="book-page book-page-flipping @_animClass">
+                        <img src="@_flipImageUrl"
+                             alt="تقليب الصفحة"
+                             class="page-image" />
+                        <div class="book-spine-shadow"></div>
+                        <div class="book-page-curl-shadow"></div>
+                    </div>
+                }
+
+                <!-- Realistic Book Stack Edge (Layers effect) -->
+                <div class="book-stack-left"></div>
+                <div class="book-stack-bottom"></div>
+            </div>
+
+            <!-- Navigation Button: Next (Left side in RTL) -->
+            <button type="button"
+                    class="nav-flip-btn nav-flip-next shadow-md @(_currentPage >= Images.Count - 1 ? "disabled opacity-40" : "")"
+                    @onclick="GoNext"
+                    disabled="@(_currentPage >= Images.Count - 1)"
+                    aria-label="الصفحة التالية"
+                    title="الصفحة التالية">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+        </div>
+
+        <!-- Bottom Controls & Thumbnails Strip -->
+        <div class="book-controls-bottom mt-3 pt-3 border-top">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="x-small text-muted fw-semibold">
+                    <i class="fa-solid fa-layer-group me-1 text-primary"></i> الانتقال السريع لصفحات المنيو:
+                </span>
+                <span class="x-small text-primary fw-bold">@(_currentPage + 1) / @Images.Count</span>
+            </div>
+
+            <!-- Horizontal Scrollable Thumbnail Strip -->
+            <div class="thumbnail-strip-scroller d-flex gap-2 p-1 overflow-x-auto">
+                @for (int i = 0; i < Images.Count; i++)
+                {
+                    var pageIndex = i;
+                    var thumbUrl = ResolveUrl(Images[pageIndex]);
+                    var isSelected = pageIndex == _currentPage;
+
+                    <button type="button"
+                            class="thumb-item-btn @(isSelected ? "active" : "")"
+                            @onclick="() => JumpToPage(pageIndex)"
+                            title="الانتقال لصفحة @(pageIndex + 1)">
+                        <img src="@thumbUrl" alt="@(pageIndex + 1)" class="thumb-img" loading="lazy" />
+                        <span class="thumb-num">@(pageIndex + 1)</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Built-in Interactive Zoom Lightbox -->
+    @if (_isLightboxOpen)
+    {
+        <div class="menu-zoom-lightbox" @onclick="CloseLightbox">
+            <div class="menu-zoom-toolbar" @onclick:stopPropagation="true">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary rounded-pill px-3 py-1">صفحة @(_currentPage + 1) / @Images.Count</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-sm btn-dark border-secondary rounded-circle" @onclick="ZoomOut" disabled="@(_zoomLevel <= 1.0)" title="تصغير">
+                        <i class="fa-solid fa-magnifying-glass-minus"></i>
+                    </button>
+                    <span class="text-white small fw-bold px-2" style="min-width: 52px; text-align: center;">@((int)(_zoomLevel * 100))%</span>
+                    <button type="button" class="btn btn-sm btn-dark border-secondary rounded-circle" @onclick="ZoomIn" disabled="@(_zoomLevel >= 3.0)" title="تكبير">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-2 ms-1" @onclick="ResetZoom" title="إعادة ضبط">
+                        1:1
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger rounded-circle ms-2" @onclick="CloseLightbox" title="إغلاق">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            @if (_currentPage > 0)
+            {
+                <button type="button" class="menu-zoom-nav prev" @onclick:stopPropagation="true" @onclick="GoPrev" title="السابقة">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            }
+
+            <div class="menu-zoom-stage" @onclick:stopPropagation="true">
+                <img src="@_currentImageUrl"
+                     alt="صفحة المنيو @(_currentPage + 1)"
+                     class="menu-zoom-img"
+                     style="transform: scale(@_zoomLevel.ToString(System.Globalization.CultureInfo.InvariantCulture)); transform-origin: center center;"
+                     @onclick="ToggleZoom" />
+            </div>
+
+            @if (_currentPage < Images.Count - 1)
+            {
+                <button type="button" class="menu-zoom-nav next" @onclick:stopPropagation="true" @onclick="GoNext" title="التالية">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+            }
+        </div>
+    }
+}
+
+<style>
+    .menu-flipbook-card {
+        background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+        outline: none;
+    }
+    .book-icon-badge {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: rgba(30, 64, 175, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* ── Book Stage ────────────────────────────────────────────────────────── */
+    .book-stage-wrapper {
+        min-height: 480px;
+        padding: 1.5rem 0.5rem;
+        background: radial-gradient(circle at center, #f8fafc 0%, #f1f5f9 100%);
+        border-radius: 18px;
+        border: 1px solid #e2e8f0;
+        perspective: 1600px;
+        overflow: hidden;
+    }
+    @@media (max-width: 576px) {
+        .book-stage-wrapper {
+            min-height: 380px;
+            padding: 1rem 0.25rem;
+        }
+    }
+
+    /* ── Navigation Arrows ─────────────────────────────────────────────────── */
+    .nav-flip-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #1e293b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 25;
+        transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+        box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+    .nav-flip-btn:hover:not(.disabled) {
+        background: var(--bs-primary, #0d6efd);
+        color: #ffffff;
+        border-color: var(--bs-primary, #0d6efd);
+        transform: translateY(-50%) scale(1.1);
+        box-shadow: 0 6px 20px rgba(13, 110, 253, 0.35);
+    }
+    .nav-flip-btn.disabled {
+        cursor: not-allowed;
+        opacity: 0.3;
+    }
+    .nav-flip-prev {
+        right: 14px;
+    }
+    .nav-flip-next {
+        left: 14px;
+    }
+    @@media (max-width: 576px) {
+        .nav-flip-btn {
+            width: 36px;
+            height: 36px;
+            font-size: 0.85rem;
+        }
+        .nav-flip-prev { right: 6px; }
+        .nav-flip-next { left: 6px; }
+    }
+
+    /* ── The Book Container ────────────────────────────────────────────────── */
+    .book-container {
+        width: 100%;
+        max-width: 460px;
+        height: 520px;
+        position: relative;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow:
+            0 1px 2px rgba(0,0,0,0.06),
+            -4px 0 0 -1px #f1f5f9,
+            -4px 0 6px -1px rgba(0,0,0,0.12),
+            -8px 0 0 -2px #e2e8f0,
+            -8px 0 10px -2px rgba(0,0,0,0.15),
+            0 20px 35px -5px rgba(0,0,0,0.22);
+        cursor: pointer;
+        transform-style: preserve-3d;
+        transition: transform 0.3s ease;
+    }
+    .book-container:hover {
+        transform: translateY(-2px);
+    }
+    @@media (max-width: 576px) {
+        .book-container {
+            max-width: 310px;
+            height: 420px;
+        }
+    }
+
+    /* ── Book Pages ────────────────────────────────────────────────────────── */
+    .book-page {
+        position: absolute;
+        inset: 0;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #ffffff;
+        transform-origin: right center;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+    }
+    .book-page-active {
+        z-index: 1;
+    }
+    .book-page-flipping {
+        z-index: 4;
+        pointer-events: none;
+        will-change: transform, opacity, filter;
+    }
+    .book-page-curl-shadow {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(0,0,0,0.18) 0%, transparent 30%, rgba(255,255,255,0.22) 85%, rgba(0,0,0,0.14) 100%);
+        pointer-events: none;
+    }
+    .page-image {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #ffffff;
+        display: block;
+        user-select: none;
+        pointer-events: none;
+    }
+
+    /* Realistic Spine & Paper Lighting */
+    .book-spine-shadow {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: 30px;
+        background: linear-gradient(to left, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.08) 40%, transparent 100%);
+        pointer-events: none;
+    }
+    .book-page-sheen {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%, rgba(0,0,0,0.04) 100%);
+        pointer-events: none;
+    }
+
+    /* Page Ribbon */
+    .page-ribbon {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(4px);
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 20px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .zoom-tap-hint {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(4px);
+        color: #f8fafc;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 5px 14px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        pointer-events: none;
+    }
+    .book-container:hover .zoom-tap-hint {
+        opacity: 1;
+    }
+
+    /* ── 3D Page Turn Keyframe Animations ───────────────────────────────────── */
+    .flip-anim-forward {
+        animation: flipBookForward 0.55s cubic-bezier(0.32, 0.04, 0.25, 1) forwards;
+    }
+    .flip-anim-backward {
+        animation: flipBookBackward 0.55s cubic-bezier(0.32, 0.04, 0.25, 1) forwards;
+    }
+
+    @@keyframes flipBookForward {
+        0% {
+            transform: rotateY(0deg) scaleY(1);
+            filter: brightness(1);
+            opacity: 1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+        45% {
+            transform: rotateY(88deg) scaleY(0.97);
+            filter: brightness(0.9);
+            opacity: 1;
+            box-shadow: -24px 14px 36px rgba(0,0,0,0.35);
+        }
+        80% {
+            transform: rotateY(155deg) scaleY(0.95);
+            filter: brightness(0.78);
+            opacity: 0.35;
+        }
+        100% {
+            transform: rotateY(180deg) scaleY(0.95);
+            filter: brightness(0.75);
+            opacity: 0;
+        }
+    }
+
+    @@keyframes flipBookBackward {
+        0% {
+            transform: rotateY(165deg) scaleY(0.95);
+            filter: brightness(0.8);
+            opacity: 0.2;
+        }
+        55% {
+            transform: rotateY(70deg) scaleY(0.97);
+            filter: brightness(0.92);
+            opacity: 0.95;
+            box-shadow: -22px 14px 34px rgba(0,0,0,0.32);
+        }
+        100% {
+            transform: rotateY(0deg) scaleY(1);
+            filter: brightness(1);
+            opacity: 1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+    }
+
+    /* ── Interactive Zoom Lightbox ─────────────────────────────────────────── */
+    .menu-zoom-lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 2050;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(8px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .menu-zoom-toolbar {
+        position: fixed;
+        top: 12px;
+        left: 16px;
+        right: 16px;
+        z-index: 2060;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 999px;
+        padding: 6px 14px;
+    }
+    .menu-zoom-stage {
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 68px 20px 24px;
+    }
+    .menu-zoom-img {
+        max-width: 92vw;
+        max-height: 82vh;
+        object-fit: contain;
+        border-radius: 12px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        cursor: zoom-in;
+        transition: transform 0.2s ease;
+    }
+    .menu-zoom-nav {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 2060;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(15, 23, 42, 0.75);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .menu-zoom-nav.prev { right: 16px; }
+    .menu-zoom-nav.next { left: 16px; }
+
+    /* ── Thumbnails Strip ──────────────────────────────────────────────────── */
+    .thumbnail-strip-scroller {
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+    .thumbnail-strip-scroller::-webkit-scrollbar {
+        height: 6px;
+    }
+    .thumbnail-strip-scroller::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+    .thumb-item-btn {
+        flex: 0 0 60px;
+        height: 78px;
+        position: relative;
+        border-radius: 8px;
+        border: 2px solid #e2e8f0;
+        background: #ffffff;
+        overflow: hidden;
+        padding: 0;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .thumb-item-btn:hover {
+        border-color: var(--bs-primary, #0d6efd);
+        transform: translateY(-2px);
+    }
+    .thumb-item-btn.active {
+        border-color: var(--bs-primary, #0d6efd);
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
+        transform: scale(1.05);
+    }
+    .thumb-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .thumb-num {
+        position: absolute;
+        bottom: 2px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.85);
+        color: #ffffff;
+        font-size: 0.65rem;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 8px;
+        line-height: 1.2;
+    }
+</style>
+
+@code {
+    [Parameter] public List<string> Images { get; set; } = new();
+    [Parameter] public EventCallback<string> OnImageClick { get; set; }
+
+    private int _currentPage = 0;
+    private string _currentImageUrl = "";
+    private string _flipImageUrl = "";
+    private string _animClass = "";
+    private bool _isFlipping = false;
+    private bool _isLightboxOpen = false;
+    private double _zoomLevel = 1.0;
+    private double _touchStartX = 0;
+
+    protected override void OnParametersSet()
+    {
+        if (Images != null && Images.Any())
+        {
+            if (_currentPage >= Images.Count) _currentPage = 0;
+            _currentImageUrl = ResolveUrl(Images[_currentPage]);
+        }
+    }
+
+    private string ResolveUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "/images/logo.png";
+        return Api.GetAbsoluteUrl(ImagePathResolver.Service(raw));
+    }
+
+    private async Task GoNext()
+    {
+        if (_isFlipping || _currentPage >= Images.Count - 1) return;
+        await FlipToPageAsync(_currentPage + 1, forward: true);
+    }
+
+    private async Task GoPrev()
+    {
+        if (_isFlipping || _currentPage <= 0) return;
+        await FlipToPageAsync(_currentPage - 1, forward: false);
+    }
+
+    private async Task JumpToPage(int index)
+    {
+        if (_isFlipping || index < 0 || index >= Images.Count || index == _currentPage) return;
+        await FlipToPageAsync(index, forward: index > _currentPage);
+    }
+
+    private async Task FlipToPageAsync(int targetIndex, bool forward)
+    {
+        _isFlipping = true;
+        _zoomLevel = 1.0;
+
+        if (_isLightboxOpen)
+        {
+            _currentPage = targetIndex;
+            _currentImageUrl = ResolveUrl(Images[_currentPage]);
+            _isFlipping = false;
+            return;
+        }
+
+        if (forward)
+        {
+            // Outgoing page flips over while target page sits underneath
+            _flipImageUrl = _currentImageUrl;
+            _currentPage = targetIndex;
+            _currentImageUrl = ResolveUrl(Images[_currentPage]);
+            _animClass = "flip-anim-forward";
+            StateHasChanged();
+
+            await Task.Delay(560);
+            _animClass = "";
+            _flipImageUrl = "";
+            _isFlipping = false;
+            StateHasChanged();
+        }
+        else
+        {
+            // Incoming previous page flips back over the current page
+            _flipImageUrl = ResolveUrl(Images[targetIndex]);
+            _animClass = "flip-anim-backward";
+            StateHasChanged();
+
+            await Task.Delay(560);
+            _currentPage = targetIndex;
+            _currentImageUrl = ResolveUrl(Images[_currentPage]);
+            _animClass = "";
+            _flipImageUrl = "";
+            _isFlipping = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OpenCurrentInLightbox()
+    {
+        if (string.IsNullOrEmpty(_currentImageUrl)) return;
+        _zoomLevel = 1.0;
+        _isLightboxOpen = true;
+    }
+
+    private void CloseLightbox()
+    {
+        _isLightboxOpen = false;
+        _zoomLevel = 1.0;
+    }
+
+    private void ZoomIn()
+    {
+        if (_zoomLevel < 3.0) _zoomLevel = Math.Round(_zoomLevel + 0.5, 1);
+    }
+
+    private void ZoomOut()
+    {
+        if (_zoomLevel > 1.0) _zoomLevel = Math.Round(_zoomLevel - 0.5, 1);
+    }
+
+    private void ResetZoom() => _zoomLevel = 1.0;
+
+    private void ToggleZoom() => _zoomLevel = _zoomLevel > 1.1 ? 1.0 : 2.0;
+
+    private void HandleTouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length > 0)
+        {
+            _touchStartX = e.Touches[0].ClientX;
+        }
+    }
+
+    private async Task HandleTouchEnd(TouchEventArgs e)
+    {
+        if (e.ChangedTouches.Length > 0)
+        {
+            var deltaX = e.ChangedTouches[0].ClientX - _touchStartX;
+            // Swipe threshold 45px
+            if (deltaX > 45)
+            {
+                // In RTL Arabic, swipe right goes to previous page
+                await GoPrev();
+            }
+            else if (deltaX < -45)
+            {
+                // Swipe left goes to next page
+                await GoNext();
+            }
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft")
+        {
+            await GoNext();
+        }
+        else if (e.Key == "ArrowRight")
+        {
+            await GoPrev();
+        }
+    }
+}

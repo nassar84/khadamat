@@ -357,15 +357,15 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
                     }
                 }
 
-                // If shareUrl is present and text doesn't contain it, append it
+                // If text is present, use it directly (never duplicate shareUrl at the end)
                 bool hasExplicitText = !string.IsNullOrWhiteSpace(text);
-                if (!string.IsNullOrEmpty(shareUrl) && !text.Contains(shareUrl))
+                if (!hasExplicitText && !string.IsNullOrEmpty(shareUrl))
                 {
-                    text = hasExplicitText ? $"{text}\n\n{shareUrl}" : shareUrl;
+                    text = shareUrl;
                 }
 
                 // If text already contains the URL or formatted text, do not set Uri separately to prevent Android ShareSheet duplicating it
-                string? requestUri = (hasExplicitText || (!string.IsNullOrEmpty(shareUrl) && text.Contains(shareUrl))) ? null : shareUrl;
+                string? requestUri = hasExplicitText ? null : shareUrl;
 
                 MainThread.BeginInvokeOnMainThread(async () =>
                 {

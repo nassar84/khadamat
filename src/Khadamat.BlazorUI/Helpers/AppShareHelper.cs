@@ -18,7 +18,7 @@ public static class AppShareHelper
     {
         var appName = !string.IsNullOrEmpty(state.AppNameAr) ? state.AppNameAr : (!string.IsNullOrEmpty(state.AppName) ? state.AppName : "خدماوي");
         var downloadUrl = GetDownloadUrl(state, baseUri);
-        var fbUrl = !string.IsNullOrEmpty(state.FacebookUrl) ? state.FacebookUrl : "https://www.facebook.com/share/1bpy2Jh2NF/";
+        var fbUrl = !string.IsNullOrEmpty(state.FacebookUrl) && !state.FacebookUrl.Contains("61590135956284") && !state.FacebookUrl.Contains("1bpy2Jh2NF") ? state.FacebookUrl : "https://www.facebook.com/1449319534921261";
         return $"📱 منصة وتطبيق {appName} — دليلك الشامل لخدمات بلدك!\n\n" +
                "تواصل مباشرة مع أمهر الحرفيين والمهنيين ومقدمي الخدمات بكل سهولة وأمان وبدون أي وسيط أو عمولة.\n\n" +
                "🎁 بشرى سارة: التسجيل مجاناً تماماً، والاشتراك أول 3 شهور مجاناً 100% لجميع مقدمي الخدمات والعملاء!\n\n" +

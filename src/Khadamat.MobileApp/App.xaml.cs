@@ -88,10 +88,84 @@ public partial class App : MauiApp
                     await Task.Delay(7000);
                 }
             });
+            // Check for app updates from backend (Google Play / APK)
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(3000);
+                await CheckForAppUpdateAsync();
+            });
         }
         catch (Exception ex)
         {
             Console.WriteLine($"ANTIGRAVITY_LOG: [CRITICAL APP INIT ERROR] {ex.Message}");
+        }
+    }
+
+    private async Task CheckForAppUpdateAsync()
+    {
+        try
+        {
+            using var scope = IPlatformApplication.Current?.Services?.CreateScope();
+            var http = scope?.ServiceProvider.GetService<HttpClient>();
+            if (http == null) return;
+
+            var apiBase = Microsoft.Maui.Storage.Preferences.Default.Get("ApiBaseUrl", "https://khadamawy.eis-dev.com/").TrimEnd('/') + "/";
+            var currentVer = AppInfo.Current.VersionString;
+            int.TryParse(AppInfo.Current.BuildString, out var currentBuild);
+
+            var url = $"{apiBase}v1/settings/version-check?version={Uri.EscapeDataString(currentVer)}&build={currentBuild}";
+            var json = await http.GetStringAsync(url);
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            bool hasUpdate = root.TryGetProperty("hasUpdate", out var hu) && hu.GetBoolean();
+            bool isForce = root.TryGetProperty("isForceUpdate", out var fu) && fu.GetBoolean();
+            if (!hasUpdate && !isForce) return;
+
+            int latestBuild = root.TryGetProperty("latestBuild", out var lb) ? lb.GetInt32() : 0;
+            string latestVersion = root.TryGetProperty("latestVersion", out var lv) ? (lv.GetString() ?? "") : "";
+            string message = root.TryGetProperty("message", out var msg) ? (msg.GetString() ?? "يتوفر إصدار جديد من تطبيق خدماوي.") : "يتوفر إصدار جديد من تطبيق خدماوي.";
+            string playUrl = root.TryGetProperty("googlePlayUrl", out var gp) && !string.IsNullOrWhiteSpace(gp.GetString())
+                ? gp.GetString()!
+                : "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
+
+            if (!isForce && latestBuild > 0)
+            {
+                int dismissedBuild = Microsoft.Maui.Storage.Preferences.Default.Get("DismissedUpdateBuild", 0);
+                if (dismissedBuild >= latestBuild) return;
+            }
+
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                try
+                {
+                    if (Current?.MainPage == null) return;
+
+                    var fullMsg = $"{message}\n\nالإصدار الحالي: {currentVer}\nالإصدار الجديد: {latestVersion}";
+                    bool updateNow = await Khadamat.MobileApp.Helpers.KhadamatDialogHelper.ShowConfirmAsync(
+                        "تحديث جديد متاح 🚀",
+                        fullMsg,
+                        "تحديث الآن",
+                        isForce ? "تحديث الآن" : "لاحقاً",
+                        Khadamat.MobileApp.Views.Popups.MobileDialogType.Info,
+                        Current.MainPage
+                    );
+
+                    if (updateNow || isForce)
+                    {
+                        await Launcher.Default.OpenAsync(new Uri(playUrl));
+                    }
+                    else if (latestBuild > 0)
+                    {
+                        Microsoft.Maui.Storage.Preferences.Default.Set("DismissedUpdateBuild", latestBuild);
+                    }
+                }
+                catch { }
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[UpdateCheck] Error: {ex.Message}");
         }
     }
 

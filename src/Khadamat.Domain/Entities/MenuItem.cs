@@ -13,6 +13,7 @@ public class MenuItem : BaseEntity
     public decimal? Price { get; private set; }             // السعر الأصلي (null = بالاتفاق)
     public decimal? DiscountedPrice { get; private set; }   // السعر بعد الخصم
     public string? DiscountLabel { get; private set; }      // "خصم 20%" أو "عرض خاص"
+    public string? SizesJson { get; private set; }          // مقاسات الصنف وأسعارها بصيغة JSON
 
     // الوسوم
     public bool IsRecommended { get; private set; }         // ⭐ موصى به
@@ -68,6 +69,12 @@ public class MenuItem : BaseEntity
     public void SetAvailability(bool isAvailable)
     {
         IsAvailable = isAvailable;
+        UpdatedAt = System.DateTime.UtcNow;
+    }
+
+    public void SetSizes(string? sizesJson)
+    {
+        SizesJson = sizesJson;
         UpdatedAt = System.DateTime.UtcNow;
     }
 

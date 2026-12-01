@@ -16,19 +16,22 @@ public class UpdateServiceEditRequestHandler : IRequestHandler<UpdateServiceEdit
     private readonly IGenericRepository<Notification> _notifRepo;
     private readonly IGenericRepository<Category> _categoryRepo;
     private readonly IGenericRepository<SubCategory> _subCategoryRepo;
+    private readonly IServiceCardService _serviceCardService;
 
     public UpdateServiceEditRequestHandler(
         IGenericRepository<Service> serviceRepo, 
         IGenericRepository<ServiceEditRequest> requestRepo,
         IGenericRepository<Notification> notifRepo,
         IGenericRepository<Category> categoryRepo,
-        IGenericRepository<SubCategory> subCategoryRepo)
+        IGenericRepository<SubCategory> subCategoryRepo,
+        IServiceCardService serviceCardService)
     {
         _serviceRepo = serviceRepo;
         _requestRepo = requestRepo;
         _notifRepo = notifRepo;
         _categoryRepo = categoryRepo;
         _subCategoryRepo = subCategoryRepo;
+        _serviceCardService = serviceCardService;
     }
 
     public async Task<bool> Handle(UpdateServiceEditRequestCommand request, CancellationToken cancellationToken)
@@ -77,6 +80,16 @@ public class UpdateServiceEditRequestHandler : IRequestHandler<UpdateServiceEdit
             editRequest.ApprovedPhone1 = request.ApprovePhone1;
 
             await _serviceRepo.UpdateAsync(service);
+
+            // Regenerate share card to reflect approved edits
+            try
+            {
+                await _serviceCardService.GenerateCardAsync(service.Id, force: true, cancellationToken);
+            }
+            catch (Exception exCard)
+            {
+                Console.WriteLine($"[UpdateServiceEditRequestHandler] Warning regenerating card: {exCard.Message}");
+            }
         }
         else if (request.Status == "ForwardedToProvider")
         {

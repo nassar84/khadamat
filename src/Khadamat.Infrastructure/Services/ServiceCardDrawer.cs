@@ -362,15 +362,30 @@ public static class ServiceCardDrawer
 
         var rtl = new StringFormat { FormatFlags = StringFormatFlags.DirectionRightToLeft, Alignment = StringAlignment.Near };
 
-        // QR Code in Footer
+        // QR Code in Footer — رمز تحميل التطبيق من الموقع
         try
         {
-            using var qrGen = new QRCodeGenerator();
-            using var qrData = qrGen.CreateQrCode(serviceUrl, QRCodeGenerator.ECCLevel.M);
-            using var pngQr = new PngByteQRCode(qrData);
-            byte[] qrBytes = pngQr.GetGraphic(5);
-            using var qrMs = new MemoryStream(qrBytes);
-            using var qrImg = Image.FromStream(qrMs);
+            Image? qrImg = null;
+            string qrStorePath = Path.Combine(AppContext.BaseDirectory, "wwwroot", "images", "khadamawy_qr_store.png");
+            if (!File.Exists(qrStorePath))
+            {
+                var alt = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", "khadamawy_qr_store.png");
+                if (File.Exists(alt)) qrStorePath = alt;
+            }
+
+            if (File.Exists(qrStorePath))
+            {
+                qrImg = Image.FromFile(qrStorePath);
+            }
+            else
+            {
+                using var qrGen = new QRCodeGenerator();
+                using var qrData = qrGen.CreateQrCode("https://khadamawy.eis-dev.com/qr", QRCodeGenerator.ECCLevel.M);
+                using var pngQr = new PngByteQRCode(qrData);
+                byte[] qrBytes = pngQr.GetGraphic(5);
+                using var qrMs = new MemoryStream(qrBytes);
+                qrImg = Image.FromStream(qrMs);
+            }
 
             int qrSize = 78;
             int qrX = x + w - qrSize - 20;
@@ -380,10 +395,11 @@ public static class ServiceCardDrawer
                 DrawRoundedRectangle(g, wBrush, null, new Rectangle(qrX - 3, qrY - 3, qrSize + 6, qrSize + 6), 6);
             }
             g.DrawImage(qrImg, qrX, qrY, qrSize, qrSize);
+            qrImg.Dispose();
 
             using var qFont = CreateSafeFont("Segoe UI", 12, FontStyle.Bold);
             using var wTxt = new SolidBrush(Color.White);
-            g.DrawString("امسح الكود\nلتفاصيل الخدمة", qFont, wTxt, new RectangleF(qrX - 140, y + 18, 130, 65), rtl);
+            g.DrawString("امسح الكود\nلتحميل التطبيق", qFont, wTxt, new RectangleF(qrX - 140, y + 18, 130, 65), rtl);
         }
         catch { }
 

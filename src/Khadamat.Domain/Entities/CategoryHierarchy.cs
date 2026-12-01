@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Khadamat.Domain.Enums;
 
 namespace Khadamat.Domain.Entities;
 
@@ -9,6 +10,7 @@ public class MainCategory : BaseEntity
     public string? ImageUrl { get; set; }
     public string Color { get; set; } = string.Empty;
     public int DisplayOrder { get; set; }
+    public ServiceInteractionMode? DefaultInteractionMode { get; set; }
     
     public virtual ICollection<Category> Categories { get; set; } = new List<Category>();
 
@@ -38,6 +40,7 @@ public class Category : BaseEntity
     public string Name { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
     public int DisplayOrder { get; set; }
+    public ServiceInteractionMode? DefaultInteractionMode { get; set; }
     
     public virtual MainCategory MainCategory { get; set; } = null!;
     public virtual ICollection<SubCategory> SubCategories { get; set; } = new List<SubCategory>();

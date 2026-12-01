@@ -23,7 +23,10 @@
         @if (_menu != null)
         {
             <div class="d-flex align-items-center gap-2 flex-wrap mt-2 mt-sm-0">
-                <button class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => Navigation.NavigateTo($"/services/{ServiceId}")'>
+                <button class="btn btn-sm btn-outline-warning rounded-pill px-3" @onclick="() => OpenCropModal(null, null)">
+                    <i class="fa-solid fa-scissors me-1"></i>قص من صفحات المنيو
+                </button>
+                <button class="btn btn-sm btn-outline-primary rounded-pill" @onclick='() => Navigation.NavigateTo($"/service/{ServiceId}?tab=menu")'>
                     <i class="fa-solid fa-eye me-1"></i>معاينة
                 </button>
                 <button class="btn btn-sm btn-primary rounded-pill px-3" @onclick="OpenAddCategoryModal">
@@ -149,6 +152,9 @@
                                                     <div class="d-flex align-items-start justify-content-between gap-2 mb-1" style="min-width: 0;">
                                                         <h6 class="fw-bold mb-0 text-truncate" style="min-width: 0; flex-shrink: 1;" title="@item.Name">@item.Name</h6>
                                                         <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-auto">
+                                                            <button class="btn btn-xs btn-outline-primary rounded-pill px-2" @onclick="() => OpenCropModal(cat.Id, item)" title="قص من صفحات المنيو">
+                                                                <i class="fa-solid fa-scissors me-1"></i>قص
+                                                            </button>
                                                             <button class="btn btn-xs btn-light rounded-circle" @onclick="() => OpenEditItemModal(cat.Id, item)" title="تعديل">
                                                                 <i class="fa-solid fa-pen text-muted"></i>
                                                             </button>
@@ -328,6 +334,50 @@
                             <input type="text" class="form-control" @bind="_itemModel.DiscountLabel" placeholder="مثال: خصم 20% أو عرض خاص" />
                         </div>
 
+                        <!-- المقاسات / الأحجام وأسعارها -->
+                        <div class="col-12">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <label class="form-label small fw-bold mb-0">
+                                        <i class="fa-solid fa-sliders text-primary me-1"></i> المقاسات / الأحجام وأسعارها (اختياري)
+                                    </label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" @onclick="AddSizeRow">
+                                        <i class="fa-solid fa-plus me-1"></i> إضافة مقاس
+                                    </button>
+                                </div>
+                                @if (_itemModel.Sizes.Any())
+                                {
+                                    <div class="d-flex flex-column gap-2">
+                                        @for (int si = 0; si < _itemModel.Sizes.Count; si++)
+                                        {
+                                            var idx = si;
+                                            var sz = _itemModel.Sizes[idx];
+                                            <div class="row g-2 align-items-center bg-white p-2 rounded-3 border">
+                                                <div class="col-12 col-md-4">
+                                                    <input type="text" class="form-control form-control-sm" @bind="sz.Name" placeholder="اسم المقاس (صغير / وسط / كبير)" />
+                                                </div>
+                                                <div class="col-5 col-md-3">
+                                                    <input type="number" step="0.5" class="form-control form-control-sm" @bind="sz.Price" placeholder="السعر" />
+                                                </div>
+                                                <div class="col-5 col-md-4">
+                                                    <input type="number" step="0.5" class="form-control form-control-sm" @bind="sz.DiscountedPrice" placeholder="بعد الخصم (اختياري)" />
+                                                </div>
+                                                <div class="col-2 col-md-1 text-end">
+                                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-circle" @onclick="() => RemoveSizeRow(idx)" title="حذف المقاس">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <small class="text-muted">أضف مقاسات إذا كان الصنف متوفراً بأكثر من حجم أو سعر (سيظهر "يبدأ من ..." تلقائياً).</small>
+                                }
+                            </div>
+                        </div>
+
                         <!-- الوسوم المميزة -->
                         <div class="col-12">
                             <label class="form-label small fw-bold mb-2">وسوم مميزة للصنف</label>
@@ -398,6 +448,198 @@
                     <button type="button" class="btn btn-light rounded-pill px-4" @onclick="() => _showOfferModal = false">إلغاء</button>
                     <button type="button" class="btn btn-warning rounded-pill px-4" @onclick="SaveOffer" disabled="@string.IsNullOrWhiteSpace(_offerModel.OfferTitle)">
                         تطبيق العرض
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showCropModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.7); z-index: 1060; backdrop-filter: blur(4px);">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-lg-down">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-0 text-white p-3" style="background: linear-gradient(135deg, #0f172a, #1e293b);">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fs-4">✂️</span>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0 text-white">أداة قص صور الأصناف من صفحات المنيو</h5>
+                            <small class="text-light opacity-75">قص صورة أي صنف مباشرة من صفحات المنيو بدقة مربعة 1:1 فائقة الخفة (WebP)</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseCropModal"></button>
+                </div>
+                <div class="modal-body p-3 p-md-4">
+                    <div class="row g-3">
+                        <!-- Controls Column -->
+                        <div class="col-12 col-lg-5 d-flex flex-column gap-3">
+                            <!-- Step 1: Target Item -->
+                            <div class="p-3 rounded-3 bg-light border">
+                                <label class="form-label fw-bold small text-primary mb-1">
+                                    <i class="fa-solid fa-utensils me-1"></i>1. الصنف المستهدف:
+                                </label>
+                                <select class="form-select form-select-sm" @bind="_selectedCropItemId">
+                                    <option value="0">-- اختر الصنف لتحديث صورته --</option>
+                                    @if (_menu != null)
+                                    {
+                                        @foreach (var cat in _menu.Categories.OrderBy(c => c.SortOrder))
+                                        {
+                                            <optgroup label="@cat.Name">
+                                                @foreach (var itm in cat.Items.OrderBy(i => i.SortOrder))
+                                                {
+                                                    <option value="@itm.Id">@itm.Name (@itm.PriceDisplay)</option>
+                                                }
+                                            </optgroup>
+                                        }
+                                    }
+                                </select>
+                                @if (CurrentCropItem != null)
+                                {
+                                    <div class="mt-2 d-flex align-items-center gap-2 p-2 bg-white rounded border">
+                                        @if (!string.IsNullOrEmpty(CurrentCropItem.ImageUrl))
+                                        {
+                                            <img src="@Api.GetAbsoluteUrl(CurrentCropItem.ImageUrl)" class="rounded" style="width: 36px; height: 36px; object-fit: cover;" />
+                                            <div>
+                                                <div class="small fw-bold">@CurrentCropItem.Name</div>
+                                                <small class="text-success x-small"><i class="fa-solid fa-check me-1"></i>له صورة حالية</small>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="rounded bg-light d-flex align-items-center justify-content-center text-muted" style="width: 36px; height: 36px;">
+                                                <i class="fa-solid fa-image"></i>
+                                            </div>
+                                            <div>
+                                                <div class="small fw-bold">@CurrentCropItem.Name</div>
+                                                <small class="text-warning x-small"><i class="fa-solid fa-circle-exclamation me-1"></i>لا توجد صورة بعد</small>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Step 2: Select Menu Page -->
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <label class="form-label fw-bold small text-primary mb-0">
+                                        <i class="fa-solid fa-book-open me-1"></i>2. صفحة المنيو المصدر:
+                                    </label>
+                                    <span class="badge bg-secondary">@_menuPageImages.Count صفحة</span>
+                                </div>
+
+                                @if (!_menuPageImages.Any())
+                                {
+                                    <div class="text-muted small p-2">لا توجد صور منيو مرفوعة لهذه الخدمة.</div>
+                                }
+                                else
+                                {
+                                    <div class="d-flex gap-2 overflow-auto pb-2" style="max-height: 110px;">
+                                        @for (int pIdx = 0; pIdx < _menuPageImages.Count; pIdx++)
+                                        {
+                                            var pageUrl = _menuPageImages[pIdx];
+                                            var isCurPage = pageUrl == _selectedMenuPage;
+                                            var pageNum = pIdx + 1;
+                                            <div class="position-relative cursor-pointer flex-shrink-0"
+                                                 @onclick="() => SelectMenuPage(pageUrl)"
+                                                 style="width: 65px; height: 85px; border-radius: 8px; border: 2px solid @(isCurPage ? "#0d6efd" : "#cbd5e1"); overflow: hidden; cursor: pointer;">
+                                                <img src="@GetMenuPageAbsoluteUrl(pageUrl)" style="width: 100%; height: 100%; object-fit: cover;" />
+                                                <span class="position-absolute bottom-0 start-0 w-100 text-center bg-dark bg-opacity-75 text-white" style="font-size: 10px;">
+                                                    صفحة @pageNum
+                                                </span>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Step 3: Fast Presets & Sliders -->
+                            <div class="p-3 rounded-3 bg-light border">
+                                <label class="form-label fw-bold small text-primary mb-2">
+                                    <i class="fa-solid fa-sliders me-1"></i>3. موضع وحجم مربع القص (%):
+                                </label>
+
+                                <div class="d-flex gap-1 flex-wrap mb-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(80, 10, 19, 10)">أقصى اليمين 1</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(80, 25, 19, 10)">أقصى اليمين 2</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(80, 45, 19, 10)">أقصى اليمين 3</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(80, 65, 19, 10)">أقصى اليمين 4</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(2, 10, 22, 12)">اليسار</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill" @onclick="() => ApplyPreset(35, 30, 30, 20)">الوسط</button>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="x-small text-muted fw-bold">X (أفقي): @_cropXPercent.ToString("0.0")%</label>
+                                        <input type="range" class="form-range" min="0" max="95" step="0.5" @bind="_cropXPercent" @bind:event="oninput" />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="x-small text-muted fw-bold">Y (رأسي): @_cropYPercent.ToString("0.0")%</label>
+                                        <input type="range" class="form-range" min="0" max="95" step="0.5" @bind="_cropYPercent" @bind:event="oninput" />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="x-small text-muted fw-bold">العرض Width: @_cropWidthPercent.ToString("0.0")%</label>
+                                        <input type="range" class="form-range" min="5" max="80" step="0.5" @bind="_cropWidthPercent" @bind:event="oninput" />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="x-small text-muted fw-bold">الارتفاع Height: @_cropHeightPercent.ToString("0.0")%</label>
+                                        <input type="range" class="form-range" min="5" max="80" step="0.5" @bind="_cropHeightPercent" @bind:event="oninput" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Visual Page View with Live Crop Box Overlay -->
+                        <div class="col-12 col-lg-7 d-flex flex-column align-items-center justify-content-center">
+                            @if (!string.IsNullOrEmpty(_selectedMenuPage))
+                            {
+                                <div class="position-relative border rounded-3 overflow-hidden shadow bg-black"
+                                     style="max-height: 520px; user-select: none;">
+                                    <img src="@GetMenuPageAbsoluteUrl(_selectedMenuPage)"
+                                         alt="Menu Page"
+                                         style="display: block; max-height: 520px; max-width: 100%; width: auto; object-fit: contain;" />
+
+                                    <!-- Crop Area Outline -->
+                                    <div class="position-absolute"
+                                         style="left: @(_cropXPercent)%; top: @(_cropYPercent)%; width: @(_cropWidthPercent)%; height: @(_cropHeightPercent)%;
+                                                border: 2px dashed #00ff88; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 12px rgba(0,255,136,0.8);
+                                                pointer-events: none;">
+                                        <span class="position-absolute top-0 start-0 bg-success text-white px-1 font-monospace" style="font-size: 10px; line-height: 14px;">
+                                            مربع القص 1:1
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="mt-2 text-center text-muted small">
+                                    <i class="fa-solid fa-circle-check text-success me-1"></i>
+                                    المربع الأخضر هو الجزء الذي سيتم قصه وتحويله لصورة مربعة مضغوطة WebP.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="p-5 text-center text-muted">
+                                    <i class="fa-solid fa-image display-4 mb-2 opacity-50"></i>
+                                    <div>يرجى اختيار صفحة منيو</div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 bg-light p-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="CloseCropModal">إلغاء</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold"
+                            disabled="@(_isCropping || _selectedCropItemId <= 0 || string.IsNullOrEmpty(_selectedMenuPage))"
+                            @onclick="ExecuteCrop">
+                        @if (_isCropping)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>جاري معالجة وقص الصورة...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-scissors me-2"></i>
+                            <span>تأكيد القص وتعيين للصنف</span>
+                        }
                     </button>
                 </div>
             </div>
@@ -611,10 +853,29 @@
             IsNew = item.IsNew,
             IsBestSeller = item.IsBestSeller,
             IsAvailable = item.IsAvailable,
-            SortOrder = item.SortOrder
+            SortOrder = item.SortOrder,
+            Sizes = item.Sizes?.Select(s => new MenuItemSizeViewModel
+            {
+                Name = s.Name,
+                Price = s.Price,
+                DiscountedPrice = s.DiscountedPrice
+            }).ToList() ?? new()
         };
         _isEditingItem = true;
         _showItemModal = true;
+    }
+
+    private void AddSizeRow()
+    {
+        _itemModel.Sizes.Add(new MenuItemSizeViewModel());
+    }
+
+    private void RemoveSizeRow(int index)
+    {
+        if (index >= 0 && index < _itemModel.Sizes.Count)
+        {
+            _itemModel.Sizes.RemoveAt(index);
+        }
     }
 
     private async Task SaveItem()
@@ -793,6 +1054,118 @@
         {
             Feedback.ShowSuccess("تم إلغاء العرض.");
             await LoadMenu();
+        }
+    }
+
+    // ── Cropping Modal State & Methods ────────────────────────────────────────
+    private bool _showCropModal = false;
+    private bool _isCropping = false;
+    private int _selectedCropItemId = 0;
+    private List<string> _menuPageImages = new();
+    private string? _selectedMenuPage = null;
+    private double _cropXPercent = 80.0;
+    private double _cropYPercent = 10.0;
+    private double _cropWidthPercent = 19.0;
+    private double _cropHeightPercent = 10.0;
+
+    private MenuItemViewModel? CurrentCropItem =>
+        _menu?.Categories.SelectMany(c => c.Items).FirstOrDefault(i => i.Id == _selectedCropItemId);
+
+    private async Task OpenCropModal(int? catId, MenuItemViewModel? item)
+    {
+        if (item != null)
+        {
+            _selectedCropItemId = item.Id;
+        }
+        else if (_selectedCropItemId == 0)
+        {
+            _selectedCropItemId = _menu?.Categories.FirstOrDefault()?.Items.FirstOrDefault()?.Id ?? 0;
+        }
+
+        if (!_menuPageImages.Any())
+        {
+            _menuPageImages = await MenuApi.GetMenuPageImagesAsync(ServiceId);
+        }
+
+        if (string.IsNullOrEmpty(_selectedMenuPage) && _menuPageImages.Any())
+        {
+            _selectedMenuPage = _menuPageImages.FirstOrDefault();
+        }
+
+        _showCropModal = true;
+    }
+
+    private void CloseCropModal()
+    {
+        _showCropModal = false;
+    }
+
+    private void SelectMenuPage(string pageUrl)
+    {
+        _selectedMenuPage = pageUrl;
+    }
+
+    private string GetMenuPageAbsoluteUrl(string? pageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(pageUrl)) return "";
+        if (pageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return pageUrl;
+        if (pageUrl.StartsWith("/images/Services/", StringComparison.OrdinalIgnoreCase))
+            return Api.GetAbsoluteUrl(pageUrl);
+        var clean = pageUrl.TrimStart('/');
+        if (clean.StartsWith("images/Services/", StringComparison.OrdinalIgnoreCase))
+            return Api.GetAbsoluteUrl("/" + clean);
+        return Api.GetAbsoluteUrl($"/images/Services/{clean}");
+    }
+
+    private void ApplyPreset(double x, double y, double w, double h)
+    {
+        _cropXPercent = x;
+        _cropYPercent = y;
+        _cropWidthPercent = w;
+        _cropHeightPercent = h;
+    }
+
+    private async Task ExecuteCrop()
+    {
+        if (_selectedCropItemId <= 0 || string.IsNullOrEmpty(_selectedMenuPage)) return;
+
+        _isCropping = true;
+        try
+        {
+            var req = new CropMenuItemImageRequest
+            {
+                ItemId = _selectedCropItemId,
+                PageImageName = _selectedMenuPage,
+                XPercent = _cropXPercent,
+                YPercent = _cropYPercent,
+                WidthPercent = _cropWidthPercent,
+                HeightPercent = _cropHeightPercent
+            };
+
+            var res = await MenuApi.CropMenuItemImageAsync(ServiceId, req);
+            if (res != null && res.Success && !string.IsNullOrEmpty(res.ImageUrl))
+            {
+                var targetItem = CurrentCropItem;
+                if (targetItem != null)
+                {
+                    targetItem.ImageUrl = res.ImageUrl;
+                }
+                Feedback.ShowSuccess("تم قص الصورة وحفظها بنجاح!");
+                _showCropModal = false;
+                StateHasChanged();
+            }
+            else
+            {
+                Feedback.ShowError("فشل قص الصورة: " + (res?.Message ?? "خطأ غير معروف"));
+            }
+        }
+        catch (Exception ex)
+        {
+            Feedback.ShowError("حدث استثناء أثناء القص: " + ex.Message);
+        }
+        finally
+        {
+            _isCropping = false;
         }
     }
 }

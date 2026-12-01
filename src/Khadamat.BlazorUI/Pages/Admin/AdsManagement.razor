@@ -330,6 +330,14 @@
                                 {
                                     <span class="badge bg-info bg-opacity-75 rounded-pill shadow-sm"><i class="fa-solid fa-bullseye me-1"></i>مستهدف</span>
                                 }
+                                @if (ad.ShowText)
+                                {
+                                    <span class="badge bg-primary bg-opacity-75 rounded-pill shadow-sm" title="يظهر النص فوق صورة الإعلان"><i class="fa-solid fa-font me-1"></i>نص مفعّل</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary bg-opacity-50 rounded-pill shadow-sm" title="صورة فقط بدون نص"><i class="fa-solid fa-image me-1"></i>صورة فقط</span>
+                                }
                             </div>
                             <div class="position-absolute top-0 start-0 p-2">
                                 <button type="button" class="btn btn-sm @(ad.IsActive ? "btn-success" : "btn-warning") rounded-pill shadow-sm px-2 py-0.5 border-0"
@@ -410,6 +418,31 @@
                     <div class="col-12">
                         <label class="form-label small fw-bold">الوصف</label>
                         <textarea class="form-control rounded-4" @bind="currentAd.Description" rows="2"></textarea>
+                    </div>
+
+                    <!-- خيار إظهار النص فوق صورة الإعلان -->
+                    <div class="col-12">
+                        <div class="p-3 rounded-4 bg-light border d-flex align-items-center justify-content-between shadow-xs gap-3">
+                            <div>
+                                <label class="fw-bold mb-0 cursor-pointer d-flex align-items-center gap-2 flex-wrap" for="adShowTextSwitch">
+                                    <span><i class="fa-solid fa-font text-primary me-1"></i> إظهار النص (العنوان والوصف) فوق صورة الإعلان</span>
+                                    @if (currentAd.ShowText)
+                                    {
+                                        <span class="badge bg-success rounded-pill px-2 py-1" style="font-size: 0.72rem;">مفعّل — يظهر النص</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary rounded-pill px-2 py-1" style="font-size: 0.72rem;">معطّل — صورة فقط</span>
+                                    }
+                                </label>
+                                <span class="text-muted extra-small d-block mt-1">
+                                    عند التفعيل، سيتم إظهار العنوان والوصف كطبقة نصية فوق الصورة. الافتراضي: <strong>غير مفعّل</strong> (عرض الصورة فقط بدون أي نصوص فوقها).
+                                </span>
+                            </div>
+                            <div class="form-check form-switch m-0 p-0 flex-shrink-0" dir="ltr">
+                                <input class="form-check-input m-0 fs-4 cursor-pointer" type="checkbox" role="switch" id="adShowTextSwitch" @bind="currentAd.ShowText" />
+                            </div>
+                        </div>
                     </div>
 
                     <div class="col-12 col-md-6">
@@ -874,7 +907,7 @@
 
                     <div class="col-12 col-md-4">
                         <label class="form-label small fw-bold">المكان (موضع الظهور)</label>
-                        <select class="form-select rounded-pill" @bind="currentAd.Placement">
+                        <select class="form-select rounded-pill" value="@currentAd.Placement" @onchange="OnPlacementChanged">
                             <option value="Slider">سلايدر الرئيسي (أعلى الصفحة)</option>
                             <option value="Sidebar">جانبي (في القائمة الجانبية)</option>
                             <option value="Bottom">أسفل الصفحة (قبل التذييل)</option>
@@ -888,8 +921,15 @@
                     </div>
 
                     <div class="col-12 col-md-4">
-                        <label class="form-label small fw-bold">ترتيب العرض</label>
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <label class="form-label small fw-bold mb-0">ترتيب العرض</label>
+                            @if (currentAd.Id == 0)
+                            {
+                                <span class="badge bg-primary bg-opacity-10 text-primary small px-2 py-0.5 rounded-pill" style="font-size: 0.7rem;">محسوب تلقائياً</span>
+                            }
+                        </div>
                         <input type="number" class="form-control rounded-pill" @bind="currentAd.DisplayOrder" min="0" />
+                        <div class="form-text extra-small text-muted mt-1">الترتيب الذي عليه الدور للإعلان الجديد (#@currentAd.DisplayOrder)</div>
                     </div>
                     <div class="col-12 col-md-4">
                         <label class="form-label small fw-bold">تاريخ البدء</label>
@@ -1698,14 +1738,40 @@
             .ToList();
     }
 
+    private int CalculateNextDisplayOrder(string? placement)
+    {
+        var targetPlacement = placement ?? "Slider";
+        if (ads == null || !ads.Any()) return 1;
+        var matching = ads
+            .Where(a => string.Equals(a.Placement, targetPlacement, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (!matching.Any()) return 1;
+        var maxOrder = matching.Max(a => a.DisplayOrder);
+        return maxOrder > 0 ? maxOrder + 1 : 1;
+    }
+
+    private void OnPlacementChanged(ChangeEventArgs e)
+    {
+        var newPlacement = e.Value?.ToString() ?? "Slider";
+        currentAd.Placement = newPlacement;
+        if (currentAd.Id == 0)
+        {
+            currentAd.DisplayOrder = CalculateNextDisplayOrder(newPlacement);
+        }
+    }
+
     private void OpenAddModal()
     {
+        var defaultPlacement = "Slider";
         currentAd = new EnhancedAdDto 
         { 
             ImageUrl = "hero-gradient-1", 
             AdType = "Image", 
-            Placement = "Slider",
+            Placement = defaultPlacement,
+            DisplayOrder = CalculateNextDisplayOrder(defaultPlacement),
             IsActive = true,
+            ShowText = false, // الافتراضي: لا يظهر النص فوق الصورة
+            ShowImage = true,
             StartDate = DateTime.Today,
             EndDate = DateTime.Today.AddMonths(1),
             TargetUserGender = "All",
@@ -1766,6 +1832,8 @@
             StartDate = ad.StartDate,
             EndDate = ad.EndDate,
             IsActive = ad.IsActive,
+            ShowText = ad.ShowText,
+            ShowImage = ad.ShowImage,
             TargetGovernorates = ad.TargetGovernorates,
             TargetCities = ad.TargetCities,
             TargetCategories = ad.TargetCategories,

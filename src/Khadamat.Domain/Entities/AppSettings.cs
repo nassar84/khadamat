@@ -63,6 +63,8 @@ public class AppSettings : BaseEntity
     public bool? FacebookAutoPostEnabled { get; set; } = true;
     public string? FacebookPageId { get; set; } = "";
     public string? FacebookPageAccessToken { get; set; } = "";
+    public string? FacebookPageId2 { get; set; } = "1379596445238519";
+    public string? FacebookPageAccessToken2 { get; set; } = "";
     
     // Legal
     public string? TermsAndConditions { get; set; } = "";
@@ -77,8 +79,8 @@ public class AppSettings : BaseEntity
     // Mobile App Version Management & Force Update
     public string? MinSupportedMobileVersion { get; set; } = "1.0.0";
     public int? MinSupportedMobileBuild { get; set; } = 1;
-    public string? LatestMobileVersion { get; set; } = "2.9.8";
-    public int? LatestMobileBuild { get; set; } = 30;
+    public string? LatestMobileVersion { get; set; } = "3.0.3";
+    public int? LatestMobileBuild { get; set; } = 35;
     public bool? IsForceUpdateEnabled { get; set; } = false;
     public string? ForceUpdateMessage { get; set; } = "يتوفر إصدار جديد وهام من تطبيق خدماوي. يرجى التحديث للمتابعة واستخدام أحدث الميزات.";
 }

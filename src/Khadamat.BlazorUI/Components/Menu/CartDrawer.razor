@@ -13,199 +13,255 @@
 
 @if (Cart.HasItems)
 {
-    <!-- ── Floating Bottom Cart Bar ────────────────────────────────────────── -->
+    <!-- ── Floating Circular Cart Button (FAB) بتصميم حيوي ومبهج ──────────────── -->
     @if (!_isOpen)
     {
-        <div class="cart-floating-bar-wrapper animate-slide-up">
-            <div class="cart-floating-bar d-flex align-items-center justify-content-between p-3 rounded-4 shadow-lg text-white"
-                 @onclick="() => _isOpen = true" style="cursor: pointer;">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="cart-badge-circle position-relative">
-                        <i class="fa-solid fa-cart-shopping fs-5"></i>
-                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light">
-                            @Cart.TotalCount
-                        </span>
-                    </div>
-                    <div>
-                        <div class="fw-bold small">سلة طلبات: @Cart.CurrentServiceName</div>
-                        <div class="x-small opacity-75">انقر للمراجعة وتأكيد الطلب</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-3">
-                    <div class="text-end">
-                        <div class="fw-bold fs-6">@Cart.TotalPrice.ToString("N0") ج.م</div>
-                        <div class="x-small opacity-75">المجموع التقديري</div>
-                    </div>
-                    <span class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark d-flex align-items-center gap-1 shadow-sm">
-                        <span>إتمام الطلب</span>
-                        <i class="fa-solid fa-chevron-left small"></i>
-                    </span>
-                </div>
+        <div class="cart-fab-container"
+             @onclick="OpenDrawer"
+             title="سلة الطلبات (@Cart.TotalCount صنف) - انقر لفتح السلة">
+            <button type="button" class="cart-fab-btn" aria-label="عرض سلة الطلبات">
+                <i class="fa-solid fa-cart-shopping cart-fab-icon"></i>
+                <span class="cart-fab-badge">@Cart.TotalCount</span>
+                <span class="cart-fab-ripple"></span>
+            </button>
+            <div class="cart-fab-price-pill">
+                <span class="fab-price-val">@Cart.TotalPrice.ToString("N0") ج.م</span>
             </div>
         </div>
     }
 
-    <!-- ── Cart Modal / Drawer ──────────────────────────────────────────────── -->
+    <!-- ── Cart Modal / Drawer شاشة السلة الحيوية بتأثيرات بصرية جذابة ──────── -->
     @if (_isOpen)
     {
-        <div class="modal-backdrop fade show" @onclick="() => _isOpen = false" style="z-index: 2050 !important; background: rgba(0,0,0,0.5) !important;"></div>
-        <div class="cart-drawer show animate-slide-up" style="z-index: 2060 !important;">
-            <div class="cart-drawer-content d-flex flex-column h-100 bg-white">
-                <!-- Header -->
-                <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-light">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="fa-solid fa-cart-shopping text-primary fs-5"></i>
+        <div class="cart-modal-backdrop @(_isClosing ? "fade-out" : "fade-in")" @onclick="CloseDrawer"></div>
+        <div class="cart-drawer-sheet @(_isClosing ? "slide-down" : "slide-up")" style="z-index: 2060 !important;">
+            <div class="cart-drawer-inner bg-white d-flex flex-column h-100">
+                <!-- شريط المقبض العلوي لمظهر وتطبيق الهاتف الحديث -->
+                <div class="drawer-drag-handle-bar">
+                    <div class="drawer-drag-handle"></div>
+                </div>
+
+                <!-- 1. رأس السلة المتألق -->
+                <div class="cart-header-section d-flex align-items-center justify-content-between p-3 border-bottom">
+                    <div class="d-flex align-items-center gap-2.5">
+                        <div class="cart-header-icon-box">
+                            <i class="fa-solid fa-cart-shopping text-white"></i>
+                        </div>
                         <div>
-                            <h6 class="fw-bold mb-0">سلة الطلبات (@Cart.TotalCount صنف)</h6>
-                            <small class="text-muted">@Cart.CurrentServiceName</small>
+                            <div class="d-flex align-items-center gap-2">
+                                <h6 class="fw-bold mb-0 text-dark fs-6">سلة طلباتك</h6>
+                                <span class="badge-cart-count">@Cart.TotalCount صنف</span>
+                            </div>
+                            @if (!string.IsNullOrEmpty(Cart.CurrentServiceName))
+                            {
+                                <small class="text-muted d-block text-truncate" style="max-width: 220px;">
+                                    <i class="fa-solid fa-store me-1 text-primary"></i>@Cart.CurrentServiceName
+                                </small>
+                            }
                         </div>
                     </div>
+
                     <div class="d-flex align-items-center gap-2">
-                        <button class="btn btn-link btn-sm text-danger p-0 text-decoration-none x-small" @onclick="ClearCart">
-                            <i class="fa-solid fa-trash me-1"></i>تفريغ
+                        <button type="button" class="btn-clear-cart" @onclick="ClearCart" title="تفريغ كل الأصناف من السلة">
+                            <i class="fa-solid fa-trash-can me-1"></i> تفريغ
                         </button>
-                        <button class="btn-close ms-2" @onclick="() => _isOpen = false"></button>
+                        <button type="button" class="btn-close-drawer" @onclick="CloseDrawer" aria-label="إغلاق">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Items Scrollable Body -->
-                <div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-3" style="max-height: 50vh;">
+                <!-- 2. محتوى الأصناف القابل للتمرير -->
+                <div class="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-2.5 cart-items-container">
                     @foreach (var item in Cart.Items)
                     {
-                        <div class="cart-item-row p-2.5 rounded-3 border bg-light d-flex flex-column gap-2">
-                            <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div class="cart-item-card p-3 rounded-4 border d-flex flex-column gap-2 shadow-xs">
+                            <div class="d-flex align-items-center justify-content-between gap-2.5">
+                                <!-- صورة الصنف إن وجدت أو بديل جذاب -->
+                                <div class="cart-item-thumb">
+                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.Name" class="thumb-img" />
+                                    }
+                                    else
+                                    {
+                                        <div class="thumb-fallback">
+                                            <i class="fa-solid fa-utensils"></i>
+                                        </div>
+                                    }
+                                </div>
+
+                                <!-- اسم الصنف والأسعار -->
                                 <div class="flex-grow-1 min-w-0">
-                                    <div class="fw-bold small text-truncate">@item.Name</div>
-                                    <div class="x-small text-muted">
-                                        @(item.EffectivePrice.HasValue ? $"{item.EffectivePrice.Value:N0} ج.م" : "بالاتفاق")
+                                    <h6 class="item-title-name mb-1">
+                                        @item.Name
+                                        @if (!string.IsNullOrWhiteSpace(item.SizeName))
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1" style="font-size: 0.7rem;">@item.SizeName</span>
+                                        }
+                                    </h6>
+                                    <div class="item-unit-price-row d-flex align-items-center gap-1.5">
+                                        <span class="unit-price">
+                                            @(item.EffectivePrice.HasValue ? $"{item.EffectivePrice.Value:N0} ج.م" : "بالاتفاق")
+                                        </span>
                                         @if (item.Price.HasValue && item.DiscountedPrice.HasValue && item.DiscountedPrice < item.Price)
                                         {
-                                            <span class="text-decoration-line-through opacity-50 ms-1">@item.Price.Value.ToString("N0") ج</span>
+                                            <span class="old-price">@item.Price.Value.ToString("N0") ج</span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(item.DiscountLabel))
+                                        {
+                                            <span class="item-discount-tag">@item.DiscountLabel</span>
                                         }
                                     </div>
                                 </div>
 
-                                <!-- Stepper -->
-                                <div class="d-flex align-items-center gap-2">
-                                    <button class="btn btn-sm btn-white border rounded-circle p-0 cart-step-btn text-danger"
-                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, -1)">
-                                        <i class="fa-solid @(item.Quantity == 1 ? "fa-trash" : "fa-minus") xx-small"></i>
+                                <!-- محدد الكمية الحديث -->
+                                <div class="item-stepper-wrap d-flex align-items-center gap-1.5">
+                                    <button type="button"
+                                            class="btn-qty-step btn-qty-minus @(item.Quantity == 1 ? "is-remove" : "")"
+                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, -1, item.SizeName)"
+                                            title="@(item.Quantity == 1 ? "حذف الصنف" : "إنقاص الكمية")">
+                                        <i class="fa-solid @(item.Quantity == 1 ? "fa-trash" : "fa-minus")"></i>
                                     </button>
-                                    <span class="fw-bold small px-1">@item.Quantity</span>
-                                    <button class="btn btn-sm btn-white border rounded-circle p-0 cart-step-btn text-primary"
-                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, 1)">
-                                        <i class="fa-solid fa-plus xx-small"></i>
+                                    <span class="qty-display">@item.Quantity</span>
+                                    <button type="button"
+                                            class="btn-qty-step btn-qty-plus"
+                                            @onclick="() => Cart.UpdateQuantity(item.ItemId, 1, item.SizeName)"
+                                            title="زيادة الكمية">
+                                        <i class="fa-solid fa-plus"></i>
                                     </button>
                                 </div>
 
-                                <!-- Subtotal -->
-                                <div class="fw-bold text-primary small text-end" style="min-width: 60px;">
-                                    @(item.EffectivePrice.HasValue ? $"{item.SubTotal:N0} ج" : "-")
+                                <!-- الإجمالي الفرعي للصنف -->
+                                <div class="item-subtotal-badge">
+                                    <span>@(item.EffectivePrice.HasValue ? $"{item.SubTotal:N0} ج" : "-")</span>
                                 </div>
                             </div>
 
-                            <!-- Item Notes -->
-                            <div class="pt-1 border-top">
-                                <input type="text" class="form-control form-control-sm x-small bg-white border-0"
-                                       placeholder="ملاحظات على هذا الصنف (مثل: حار، بدون بصل...)"
-                                       value="@item.Notes"
-                                       @onchange="e => Cart.SetNotes(item.ItemId, e.Value?.ToString())" />
+                            <!-- حقل ملاحظات الصنف -->
+                            <div class="item-notes-bar pt-2 border-top">
+                                <div class="notes-input-wrapper">
+                                    <i class="fa-solid fa-pen-to-square text-muted notes-icon"></i>
+                                    <input type="text"
+                                           class="form-control-notes"
+                                           placeholder="ملاحظات على هذا الصنف (مثل: حار، صوص زيادة...)"
+                                           value="@item.Notes"
+                                           @onchange="e => Cart.SetNotes(item.ItemId, e.Value?.ToString())" />
+                                </div>
                             </div>
                         </div>
                     }
 
-                    <!-- Customer Info Accordion -->
-                    <div class="customer-info-box p-3 rounded-3 border bg-white mt-1">
-                        <div class="fw-bold small text-dark mb-2 d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center gap-1.5">
-                                <i class="fa-solid fa-user-check text-primary"></i>
-                                <span>بيانات العميل والتوصيل <span class="text-danger">*</span></span>
+                    <!-- 3. بطاقة بيانات العميل والتوصيل المصممة بتركيز فائق -->
+                    <div class="customer-info-section p-3 rounded-4 border mt-2">
+                        <div class="d-flex align-items-center justify-content-between mb-2.5">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="customer-section-icon">
+                                    <i class="fa-solid fa-location-dot"></i>
+                                </span>
+                                <div>
+                                    <span class="fw-bold text-dark fs-7 d-block">بيانات التوصيل والتواصل</span>
+                                    <span class="xx-small text-muted">مطلوبة لتسجيل وإرسال الطلب</span>
+                                </div>
                             </div>
-                            <span class="x-small text-muted">مطلوبة لتأكيد الطلب</span>
+                            <span class="required-indicator-pill">* بيانات مطلوبة</span>
                         </div>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <input type="text" class="form-control form-control-sm x-small @(string.IsNullOrWhiteSpace(_customerName) && _showValidationErrors ? "is-invalid" : "")"
-                                       placeholder="اسمك الكريم *"
-                                       @bind="_customerName"
-                                       @bind:event="oninput" />
+
+                        <div class="row g-2.5">
+                            <div class="col-md-6 col-12">
+                                <div class="input-icon-group">
+                                    <i class="fa-solid fa-user text-muted input-prefix-icon"></i>
+                                    <input type="text"
+                                           class="form-input-styled @(string.IsNullOrWhiteSpace(_customerName) && _showValidationErrors ? "input-invalid" : "")"
+                                           placeholder="اسمك الكريم *"
+                                           @bind="_customerName"
+                                           @bind:event="oninput" />
+                                </div>
                                 @if (string.IsNullOrWhiteSpace(_customerName) && _showValidationErrors)
                                 {
-                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة الاسم</div>
+                                    <span class="validation-msg">يرجى كتابة الاسم</span>
                                 }
                             </div>
-                            <div class="col-6">
-                                <input type="tel" class="form-control form-control-sm x-small @((string.IsNullOrWhiteSpace(_customerPhone) || _isPhoneInvalid) && _showValidationErrors ? "is-invalid" : "")"
-                                       placeholder="رقم هاتفك للتواصل *"
-                                       @bind="_customerPhone"
-                                       @bind:event="oninput" />
+
+                            <div class="col-md-6 col-12">
+                                <div class="input-icon-group">
+                                    <i class="fa-solid fa-phone text-muted input-prefix-icon"></i>
+                                    <input type="tel"
+                                           class="form-input-styled @((string.IsNullOrWhiteSpace(_customerPhone) || _isPhoneInvalid) && _showValidationErrors ? "input-invalid" : "")"
+                                           placeholder="رقم هاتفك للتواصل والتأكيد *"
+                                           @bind="_customerPhone"
+                                           @bind:event="oninput" />
+                                </div>
                                 @if (string.IsNullOrWhiteSpace(_customerPhone) && _showValidationErrors)
                                 {
-                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة الهاتف</div>
+                                    <span class="validation-msg">يرجى كتابة الهاتف</span>
                                 }
                                 else if (_isPhoneInvalid && _showValidationErrors)
                                 {
-                                    <div class="invalid-feedback x-small d-block text-start">رقم غير صالح</div>
+                                    <span class="validation-msg">رقم غير صالح (11 رقم)</span>
                                 }
                             </div>
+
                             <div class="col-12">
-                                <input type="text" class="form-control form-control-sm x-small @(string.IsNullOrWhiteSpace(_customerAddress) && _showValidationErrors ? "is-invalid" : "")"
-                                       placeholder="العنوان بالتفصيل أو المكان لتوصيل الطلب *"
-                                       @bind="_customerAddress"
-                                       @bind:event="oninput" />
+                                <div class="input-icon-group">
+                                    <i class="fa-solid fa-map-pin text-muted input-prefix-icon"></i>
+                                    <input type="text"
+                                           class="form-input-styled @(string.IsNullOrWhiteSpace(_customerAddress) && _showValidationErrors ? "input-invalid" : "")"
+                                           placeholder="العنوان بالتفصيل أو المكان لتوصيل الطلب *"
+                                           @bind="_customerAddress"
+                                           @bind:event="oninput" />
+                                </div>
                                 @if (string.IsNullOrWhiteSpace(_customerAddress) && _showValidationErrors)
                                 {
-                                    <div class="invalid-feedback x-small d-block text-start">يرجى كتابة عنوان التوصيل بالتفصيل</div>
+                                    <span class="validation-msg">يرجى كتابة عنوان التوصيل بالتفصيل</span>
                                 }
                             </div>
+
                             <div class="col-12">
-                                <textarea class="form-control form-control-sm x-small" rows="2"
+                                <textarea class="form-input-styled form-textarea-styled"
+                                          rows="2"
                                           placeholder="أي ملاحظات عامة للطلب (اختياري)..."
                                           @bind="_generalNotes"></textarea>
                             </div>
 
-                            <!-- Prescription / Attachment Upload -->
+                            <!-- مرفق الصورة أو الروشتة -->
                             <div class="col-12 mt-1">
-                                <div class="p-2 rounded-3 border bg-light d-flex flex-column gap-2">
-                                    <div class="d-flex align-items-center justify-content-between">
-                                        <span class="x-small fw-bold text-dark d-flex align-items-center gap-1.5">
-                                            <i class="fa-solid fa-file-prescription text-primary"></i>
+                                <div class="attachment-upload-card p-2.5 rounded-3 border">
+                                    <div class="d-flex align-items-center justify-content-between mb-1.5">
+                                        <span class="fw-bold fs-8 text-dark d-flex align-items-center gap-1.5">
+                                            <i class="fa-solid fa-camera text-primary"></i>
                                             <span>إرفاق صورة أو روشتة علاج (اختياري)</span>
                                         </span>
                                         @if (_isUploadingImage)
                                         {
                                             <div class="d-flex align-items-center gap-1 text-primary xx-small">
                                                 <span class="spinner-border spinner-border-sm" style="width: 12px; height: 12px;"></span>
-                                                <span>جاري المعالجة (WebP)...</span>
+                                                <span>جاري المعالجة والضغط (WebP)...</span>
                                             </div>
                                         }
                                     </div>
 
                                     @if (string.IsNullOrEmpty(_attachmentUrl))
                                     {
-                                        <label class="btn btn-sm btn-outline-primary rounded-pill py-1.5 px-3 d-flex align-items-center justify-content-center gap-1.5 cursor-pointer mb-0 w-100 bg-white shadow-xs">
-                                            <i class="fa-solid fa-camera text-primary"></i>
-                                            <span class="x-small fw-bold">التقط صورة بالكاميرا أو اختر روشتة / صورة</span>
+                                        <label class="btn-upload-dropzone">
+                                            <i class="fa-solid fa-cloud-arrow-up upload-drop-icon"></i>
+                                            <span class="fw-bold fs-8">التقط صورة بالكاميرا أو اختر ملف من هاتفك</span>
                                             <InputFile OnChange="HandleAttachmentUpload" accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.heic" class="d-none" />
                                         </label>
-                                        <div class="xx-small text-muted text-center">
-                                            ⚡ تُضغط الصورة تلقائياً وتتحول إلى صيغة WebP فائقة الجودة وبأقل حجم ممكن
-                                        </div>
                                     }
                                     else
                                     {
-                                        <div class="d-flex align-items-center justify-content-between bg-white p-2 rounded-3 border shadow-xs">
+                                        <div class="attachment-preview-box p-2 rounded-3 border d-flex align-items-center justify-content-between">
                                             <div class="d-flex align-items-center gap-2">
-                                                <img src="@ImagePathResolver.Order(_attachmentUrl)" alt="Prescription" class="rounded-2 border object-fit-cover" style="width: 44px; height: 44px;" />
-                                                <div class="text-truncate" style="max-width: 200px;">
-                                                    <span class="x-small text-success fw-bold d-block">
-                                                        <i class="fa-solid fa-circle-check me-1"></i>تم رفع ومعالجة الروشتة (WebP)
+                                                <img src="@ImagePathResolver.Order(_attachmentUrl)" alt="Prescription" class="attachment-img" />
+                                                <div class="text-truncate" style="max-width: 220px;">
+                                                    <span class="fs-8 text-success fw-bold d-block">
+                                                        <i class="fa-solid fa-circle-check me-1"></i>تم رفع ومعالجة الصورة بنجاح
                                                     </span>
                                                     <span class="xx-small text-muted text-truncate d-block">@_attachmentUrl</span>
                                                 </div>
                                             </div>
-                                            <button type="button" class="btn btn-sm btn-outline-danger border-0 rounded-circle p-1" @onclick="RemoveAttachment" title="حذف الصورة">
+                                            <button type="button" class="btn-remove-attachment" @onclick="RemoveAttachment" title="حذف الصورة">
                                                 <i class="fa-solid fa-trash-can"></i>
                                             </button>
                                         </div>
@@ -213,7 +269,7 @@
 
                                     @if (!string.IsNullOrEmpty(_uploadError))
                                     {
-                                        <div class="xx-small text-danger mt-1">
+                                        <div class="validation-msg mt-1">
                                             <i class="fa-solid fa-circle-exclamation me-1"></i>@_uploadError
                                         </div>
                                     }
@@ -221,104 +277,69 @@
                             </div>
                         </div>
                     </div>
+
+                    <TransactionDisclaimer Compact="true" CssClass="mt-2 mb-0" />
                 </div>
 
-                <!-- Footer Summary & CTA -->
-                <div class="p-3 border-top bg-light">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <span class="text-muted small">المجموع الكلي التقديري:</span>
-                        <span class="fw-bold fs-5 text-primary">@Cart.TotalPrice.ToString("N0") ج.م</span>
+                <!-- 4. فوتر السلة والأزرار الحيوية لتأكيد الطلب -->
+                <div class="cart-footer-summary p-3 border-top">
+                    <!-- تفصيل المجموع المالي -->
+                    <div class="total-row-card d-flex justify-content-between align-items-center mb-3 p-2.5 rounded-3">
+                        <div>
+                            <span class="text-muted fs-8 d-block">المجموع الكلي التقديري:</span>
+                            <span class="xx-small text-muted">يشمل جميع الأصناف المختارة</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="final-price-total">@Cart.TotalPrice.ToString("N0") ج.م</span>
+                        </div>
                     </div>
 
+                    <!-- أزرار الإرسال والطلب -->
                     @if (!string.IsNullOrEmpty(Cart.ProviderWhatsApp))
                     {
-                        <button class="btn btn-success w-100 py-2.5 rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 mb-2"
+                        <button type="button"
+                                class="btn-order-whatsapp w-100 py-3 rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2"
                                 disabled="@_isSubmitting"
                                 @onclick="SendOrderByWhatsApp">
                             @if (_isSubmitting)
                             {
                                 <span class="spinner-border spinner-border-sm"></span>
-                                <span>جاري تسجيل وإرسال الطلب...</span>
+                                <span>جاري تسجيل وإرسال طلبك...</span>
                             }
                             else
                             {
-                                <i class="fa-brands fa-whatsapp fs-5"></i>
-                                <span>إرسال وتأكيد الطلب عبر واتساب</span>
+                                <i class="fa-brands fa-whatsapp fs-4 whatsapp-bounce-icon"></i>
+                                <span class="fs-6">تأكيد الطلب عبر واتساب 🚀</span>
                             }
                         </button>
                     }
                     else if (!string.IsNullOrEmpty(Cart.ProviderPhone))
                     {
-                        <a href="tel:@Cart.ProviderPhone" class="btn btn-primary w-100 py-2.5 rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 mb-2">
+                        <a href="tel:@Cart.ProviderPhone" class="btn-order-phone w-100 py-3 rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2 text-decoration-none">
                             <i class="fa-solid fa-phone fs-5"></i>
-                            <span>الاتصال بمقدم الخدمة للطلب (@Cart.ProviderPhone)</span>
+                            <span class="fs-6">الاتصال بمقدم الخدمة للطلب (@Cart.ProviderPhone)</span>
                         </a>
                     }
                     else
                     {
-                        <button class="btn btn-secondary w-100 py-2.5 rounded-pill fw-bold mb-2" disabled>
+                        <button class="btn btn-secondary w-100 py-3 rounded-pill fw-bold" disabled>
                             لا تتوفر وسيلة تواصل مباشرة
                         </button>
                     }
 
-                    <p class="x-small text-muted text-center mb-0">
-                        🔒 لن يتم سحب أي أموال منك الآن، سيتم التواصل المباشر مع مقدم الخدمة لتأكيد التنفيذ أو التوصيل.
-                    </p>
+                    <div class="cart-trust-badge text-center mt-2">
+                        <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+                        <span>التطبيق والموقع منصة وصل فقط وغير مسؤولين عن الطلبات أو المعاملات المالية — الدفع والتأكيد مباشرة مع مقدم الخدمة</span>
+                    </div>
                 </div>
             </div>
         </div>
     }
 }
 
-<style>
-    .cart-floating-bar-wrapper {
-        position: fixed;
-        bottom: 80px;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 92%;
-        max-width: 600px;
-        z-index: 1040;
-    }
-    .cart-floating-bar {
-        background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
-        border: 1px solid rgba(255,255,255,0.2);
-    }
-    .cart-badge-circle {
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.15);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .cart-drawer {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        max-width: 640px;
-        margin: 0 auto;
-        border-radius: 20px 20px 0 0;
-        overflow: hidden;
-        box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
-        padding-bottom: max(15px, env(safe-area-inset-bottom));
-    }
-    .cart-step-btn {
-        width: 26px;
-        height: 26px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .btn-white {
-        background: #ffffff;
-    }
-</style>
-
 @code {
     private bool _isOpen = false;
+    private bool _isClosing = false;
     private bool _isSubmitting = false;
     private bool _showValidationErrors = false;
     private bool _isPhoneInvalid = false;
@@ -341,6 +362,21 @@
         {
             _attachmentUrl = Cart.AttachmentUrl;
         }
+    }
+
+    private void OpenDrawer()
+    {
+        _isClosing = false;
+        _isOpen = true;
+    }
+
+    private async Task CloseDrawer()
+    {
+        _isClosing = true;
+        StateHasChanged();
+        await Task.Delay(200); // إتاحة وقت لتشغيل حركة الانزلاق للخروج
+        _isOpen = false;
+        _isClosing = false;
     }
 
     private void ClearCart()
@@ -407,7 +443,6 @@
     {
         if (string.IsNullOrEmpty(Cart.ProviderWhatsApp) || !Cart.HasItems || !Cart.CurrentServiceId.HasValue) return;
 
-        // Reset validation flags
         _showValidationErrors = false;
         _isPhoneInvalid = false;
 
@@ -416,7 +451,6 @@
         var cleanAddress = _customerAddress?.Trim() ?? "";
         var normalizedPhone = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeDigits(cleanPhoneInput);
 
-        // Required fields check: Name, Phone, and Address
         if (string.IsNullOrWhiteSpace(cleanName) || string.IsNullOrWhiteSpace(normalizedPhone) || string.IsNullOrWhiteSpace(cleanAddress))
         {
             _showValidationErrors = true;
@@ -425,7 +459,6 @@
             return;
         }
 
-        // Phone format validation (must be at least 10-11 digits)
         if (normalizedPhone.Length < 10)
         {
             _showValidationErrors = true;
@@ -452,7 +485,7 @@
                 Items = Cart.Items.Select(i => new CreateOrderItemRequest
                 {
                     MenuItemId = i.ItemId,
-                    ItemName = i.Name,
+                    ItemName = i.DisplayName,
                     UnitPrice = i.EffectivePrice,
                     Quantity = i.Quantity,
                     Notes = i.Notes
@@ -483,7 +516,6 @@
 
         await JS.InvokeVoidAsync("open", url, "_blank");
 
-        // Clear cart and close drawer after order is placed
         Cart.Clear();
         _isOpen = false;
         _isSubmitting = false;
@@ -507,3 +539,609 @@
         Cart.OnChange -= StateHasChanged;
     }
 }
+
+<style>
+    /* ── Floating Circular Cart Button (FAB) ─────────────────────────────────── */
+    .cart-fab-container {
+        position: fixed;
+        bottom: 85px;
+        left: 20px;
+        z-index: 1045;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+        transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        user-select: none;
+        animation: fabEntrance 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @@keyframes fabEntrance {
+        from { opacity: 0; transform: scale(0.5) translateY(20px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .cart-fab-container:hover {
+        transform: translateY(-5px) scale(1.08);
+    }
+
+    .cart-fab-container:active {
+        transform: translateY(0) scale(0.95);
+    }
+
+    .cart-fab-btn {
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #e11d48 0%, #f43f5e 50%, #fb7185 100%);
+        border: 3px solid #ffffff;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        box-shadow: 0 10px 28px rgba(225, 29, 72, 0.5), 0 3px 10px rgba(0, 0, 0, 0.2);
+        transition: all 0.25s ease;
+    }
+
+    .cart-fab-btn:hover {
+        background: linear-gradient(135deg, #be123c 0%, #e11d48 100%);
+        box-shadow: 0 14px 34px rgba(225, 29, 72, 0.65);
+    }
+
+    .cart-fab-icon {
+        font-size: 1.45rem;
+        color: #ffffff;
+    }
+
+    .cart-fab-badge {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        min-width: 25px;
+        height: 25px;
+        padding: 0 6px;
+        border-radius: 13px;
+        background: #0f172a;
+        color: #facc15;
+        font-size: 0.78rem;
+        font-weight: 900;
+        border: 2px solid #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        animation: cartPulse 2s infinite ease-in-out;
+    }
+
+    @@keyframes cartPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.15); }
+    }
+
+    .cart-fab-price-pill {
+        margin-top: 6px;
+        background: rgba(15, 23, 42, 0.92);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: #ffffff;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 3px 11px;
+        border-radius: 20px;
+        white-space: nowrap;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .fab-price-val {
+        color: #fde047;
+    }
+
+    @@media (min-width: 992px) {
+        .cart-fab-container {
+            bottom: 35px;
+            left: 35px;
+        }
+        .cart-fab-btn {
+            width: 68px;
+            height: 68px;
+        }
+        .cart-fab-icon {
+            font-size: 1.6rem;
+        }
+    }
+
+    /* ── الخلفية الشفافة للدرج ── */
+    .cart-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 2050 !important;
+        background: rgba(15, 23, 42, 0.72) !important;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+
+    .cart-modal-backdrop.fade-in {
+        animation: backdropFadeIn 0.28s ease-out forwards;
+    }
+    .cart-modal-backdrop.fade-out {
+        animation: backdropFadeOut 0.2s ease-in forwards;
+    }
+
+    /* ── ورقة السلة السفلية ── */
+    .cart-drawer-sheet {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-width: 640px;
+        margin: 0 auto;
+        border-radius: 32px 32px 0 0;
+        overflow: hidden;
+        box-shadow: 0 -15px 50px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+        padding-bottom: max(15px, env(safe-area-inset-bottom));
+        max-height: 92vh;
+        direction: rtl;
+        text-align: right;
+    }
+
+    .cart-drawer-sheet.slide-up {
+        animation: sheetSlideUp 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .cart-drawer-sheet.slide-down {
+        animation: sheetSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @@keyframes sheetSlideUp {
+        from { transform: translateY(100%); }
+        to { transform: translateY(0); }
+    }
+    @@keyframes sheetSlideDown {
+        from { transform: translateY(0); }
+        to { transform: translateY(100%); }
+    }
+
+    /* مقبض السحب الحديث */
+    .drawer-drag-handle-bar {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        padding-top: 8px;
+        padding-bottom: 2px;
+        background: #f8fafc;
+    }
+
+    .drawer-drag-handle {
+        width: 44px;
+        height: 5px;
+        border-radius: 4px;
+        background: #cbd5e1;
+    }
+
+    /* الرأس */
+    .cart-header-section {
+        background: #ffffff;
+    }
+
+    .cart-header-icon-box {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        box-shadow: 0 4px 10px rgba(225, 29, 72, 0.3);
+    }
+
+    .badge-cart-count {
+        background: #fee2e2;
+        color: #e11d48;
+        font-weight: 800;
+        font-size: 0.72rem;
+        padding: 2px 8px;
+        border-radius: 12px;
+    }
+
+    .btn-clear-cart {
+        background: #fff1f2;
+        border: 1px solid #fecdd3;
+        color: #e11d48;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 16px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        transition: all 0.2s ease;
+    }
+
+    .btn-clear-cart:hover {
+        background: #e11d48;
+        color: #ffffff;
+        border-color: #e11d48;
+    }
+
+    .btn-close-drawer {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #f1f5f9;
+        border: none;
+        color: #64748b;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-close-drawer:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+        transform: rotate(90deg) scale(1.1);
+    }
+
+    /* ── بطاقات الأصناف ── */
+    .cart-items-container {
+        max-height: 48vh;
+        background: #f8fafc;
+    }
+
+    .cart-item-card {
+        background: #ffffff;
+        border-color: #e2e8f0 !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cart-item-card:hover {
+        border-color: #cbd5e1 !important;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    .cart-item-thumb {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #fef2f2;
+        border: 1px solid #fecdd3;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .thumb-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .thumb-fallback {
+        color: #e11d48;
+        font-size: 1.15rem;
+    }
+
+    .item-title-name {
+        font-size: 0.88rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.3;
+    }
+
+    .unit-price {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .old-price {
+        font-size: 0.7rem;
+        color: #94a3b8;
+        text-decoration: line-through;
+    }
+
+    .item-discount-tag {
+        font-size: 0.65rem;
+        background: #fee2e2;
+        color: #dc2626;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 6px;
+    }
+
+    /* محدد الكمية */
+    .item-stepper-wrap {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 20px;
+        padding: 3px 6px;
+    }
+
+    .btn-qty-step {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: none;
+        background: #ffffff;
+        color: #1e293b;
+        font-size: 0.72rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-qty-step:hover {
+        transform: scale(1.15);
+    }
+
+    .btn-qty-minus.is-remove {
+        color: #dc2626;
+        background: #fee2e2;
+    }
+
+    .btn-qty-plus {
+        color: #059669;
+        background: #d1fae5;
+    }
+
+    .qty-display {
+        font-size: 0.88rem;
+        font-weight: 900;
+        color: #0f172a;
+        min-width: 20px;
+        text-align: center;
+    }
+
+    .item-subtotal-badge {
+        font-size: 0.88rem;
+        font-weight: 900;
+        color: #e11d48;
+        min-width: 55px;
+        text-align: left;
+    }
+
+    .notes-input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .notes-icon {
+        position: absolute;
+        right: 8px;
+        font-size: 0.75rem;
+        pointer-events: none;
+    }
+
+    .form-control-notes {
+        width: 100%;
+        border: none;
+        background: #f8fafc;
+        border-radius: 10px;
+        padding: 6px 28px 6px 10px;
+        font-size: 0.74rem;
+        color: #334155;
+        outline: none;
+        transition: background 0.2s ease;
+    }
+
+    .form-control-notes:focus {
+        background: #ffffff;
+        box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.15);
+    }
+
+    /* ── بيانات العميل والتوصيل ── */
+    .customer-info-section {
+        background: #ffffff;
+        border-color: #e2e8f0 !important;
+    }
+
+    .customer-section-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: #eff6ff;
+        color: #2563eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+    }
+
+    .required-indicator-pill {
+        font-size: 0.68rem;
+        background: #fef2f2;
+        color: #dc2626;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 8px;
+        border: 1px solid #fecdd3;
+    }
+
+    .input-icon-group {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-prefix-icon {
+        position: absolute;
+        right: 12px;
+        font-size: 0.8rem;
+        pointer-events: none;
+    }
+
+    .form-input-styled {
+        width: 100%;
+        border-radius: 14px;
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+        padding: 9px 34px 9px 12px;
+        font-size: 0.82rem;
+        color: #1e293b;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+
+    .form-textarea-styled {
+        padding: 9px 12px;
+        resize: none;
+    }
+
+    .form-input-styled:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-input-styled.input-invalid {
+        border-color: #ef4444;
+        background: #fff5f5;
+    }
+
+    .validation-msg {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #ef4444;
+        display: block;
+        margin-top: 3px;
+        padding-right: 4px;
+    }
+
+    /* مرفق الروشتة/الصورة */
+    .attachment-upload-card {
+        background: #f8fafc;
+        border-color: #e2e8f0 !important;
+    }
+
+    .btn-upload-dropzone {
+        width: 100%;
+        border: 1.5px dashed #3b82f6;
+        border-radius: 14px;
+        background: #ffffff;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        color: #2563eb;
+        cursor: pointer;
+        margin-bottom: 0;
+        transition: all 0.2s ease;
+    }
+
+    .btn-upload-dropzone:hover {
+        background: #eff6ff;
+        border-color: #2563eb;
+        transform: translateY(-1px);
+    }
+
+    .upload-drop-icon {
+        font-size: 1.1rem;
+    }
+
+    .attachment-preview-box {
+        background: #ffffff;
+        border-color: #e2e8f0 !important;
+    }
+
+    .attachment-img {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        object-fit: cover;
+        border: 1px solid #cbd5e1;
+    }
+
+    .btn-remove-attachment {
+        background: #fee2e2;
+        border: none;
+        color: #dc2626;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .btn-remove-attachment:hover {
+        background: #dc2626;
+        color: #ffffff;
+    }
+
+    /* ── الفوتر وزر الطلب ── */
+    .cart-footer-summary {
+        background: #ffffff;
+    }
+
+    .total-row-card {
+        background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+        border: 1px solid #fecdd3;
+    }
+
+    .final-price-total {
+        font-size: 1.35rem;
+        font-weight: 900;
+        color: #e11d48;
+        letter-spacing: -0.4px;
+    }
+
+    .btn-order-whatsapp {
+        background: linear-gradient(135deg, #22c55e 0%, #16a34a 50%, #15803d 100%);
+        border: none;
+        color: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 8px 24px -4px rgba(34, 197, 94, 0.45);
+        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .btn-order-whatsapp:hover:not(:disabled) {
+        transform: translateY(-2px) scale(1.02);
+        box-shadow: 0 12px 30px -4px rgba(34, 197, 94, 0.6);
+    }
+
+    .btn-order-whatsapp:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+
+    .whatsapp-bounce-icon {
+        animation: pulseBounce 2s infinite ease-in-out;
+    }
+
+    @@keyframes pulseBounce {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.18); }
+    }
+
+    .btn-order-phone {
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        border: none;
+        color: #ffffff;
+        box-shadow: 0 8px 24px -4px rgba(37, 99, 235, 0.45);
+        transition: all 0.25s ease;
+    }
+
+    .btn-order-phone:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 30px -4px rgba(37, 99, 235, 0.6);
+        color: #ffffff;
+    }
+
+    .cart-trust-badge {
+        font-size: 0.72rem;
+        color: #64748b;
+        font-weight: 600;
+    }
+</style>
