@@ -7,6 +7,7 @@ namespace Khadamat.Application.Features.Services.Queries;
 public record GetServiceQuery : IRequest<PaginatedResult<ServiceDto>>
 {
     public string? Search { get; init; }
+    public int? MainCategoryId { get; init; }
     public int? CategoryId { get; init; }
     public int? SubCategoryId { get; init; }
     public int? GovernorateId { get; init; }

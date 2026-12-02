@@ -228,7 +228,7 @@ public class FacebookPostService : IFacebookPostService
 
                     if (!string.IsNullOrEmpty(pageResult.PostId))
                     {
-                        _ = PostCommentToFacebookPostAsync(pageResult.PostId, page.AccessToken, commentText, cancellationToken);
+                        await PostCommentToFacebookPostAsync(pageResult.PostId, page.AccessToken, commentText, cancellationToken);
                     }
                 }
                 else

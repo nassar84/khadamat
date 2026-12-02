@@ -906,6 +906,16 @@
             if (selectedGovId.HasValue) availableCities = await Api.GetCitiesAsync(selectedGovId.Value);
             shouldSearch = true;
         }
+        if (CityIdFromUrl.HasValue && CityIdFromUrl != selectedCityId)
+        {
+            selectedCityId = CityIdFromUrl;
+            shouldSearch = true;
+        }
+        if (CatIdFromUrl.HasValue && CatIdFromUrl != selectedCategoryId)
+        {
+            selectedCategoryId = CatIdFromUrl;
+            shouldSearch = true;
+        }
         if (shouldSearch)
         {
             await DoSearch();
@@ -1080,9 +1090,9 @@
                 search: currentQuery, 
                 governorateId: selectedGovId, 
                 cityId: selectedCityId, 
-                categoryId: selectedCategoryId, 
+                mainCategoryId: selectedCategoryId, 
                 sortBy: string.IsNullOrEmpty(selectedSortBy) ? null : selectedSortBy,
-                pageSize: 30
+                pageSize: 50
             );
             var searchAdsTask = Api.GetSearchAdsAsync();
             await Task.WhenAll(searchResultTask, searchAdsTask);

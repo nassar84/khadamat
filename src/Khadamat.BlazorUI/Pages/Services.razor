@@ -12,14 +12,20 @@
     <!-- Header with Search/Filter -->
     <div class="d-flex align-items-center justify-content-between mb-4">
         <h3 class="fw-bold mb-0 gradient-text">استكشف الخدمات</h3>
-        <button class="btn btn-filter-icon" @onclick="ToggleFilters">
+        <button class="btn btn-filter-icon position-relative" @onclick="ToggleFilters">
             <i class="fa-solid fa-sliders"></i>
             <span class="ms-1 d-none d-md-inline">الفلاتر</span>
+            @if (ActiveFiltersCount > 0)
+            {
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary" style="font-size: 0.65rem;">
+                    @ActiveFiltersCount
+                </span>
+            }
         </button>
     </div>
 
     <div class="mb-4">
-        <SearchBar OnSearch="HandleSearch" />
+        <SearchBar OnSearch="HandleSearch" InitialValue="@currentSearch" />
     </div>
 
     <div class="d-flex gap-2 mb-3 overflow-auto py-1 no-scrollbar">
@@ -29,14 +35,14 @@
         <button class="btn btn-filter @(currentFilter == "price-asc" ? "active" : "")" @onclick='() => ApplyFilter("price-asc")'>الأقل سعراً</button>
     </div>
 
-    <!-- تبويبات المواد الدراسية / التخصصات للفلترة والتصنيف السريع -->
-    @if (availableSpecializations.Any() || !string.IsNullOrEmpty(selectedSpecialization))
+    <!-- تبويبات المواد الدراسية / التخصصات للفلترة السريعة (تظهر فقط للتصنيفات التعليمية أو عند تحديد تخصص) -->
+    @if (availableSpecializations.Any())
     {
         <div class="mb-4 p-2 rounded-4 bg-light border border-light-subtle animate-fade-in">
             <div class="d-flex align-items-center justify-content-between px-2 mb-2">
                 <span class="small fw-bold text-dark">
-                    <i class="fa-solid @(selectedCategoryName != null && selectedCategoryName.Contains("تعليم") ? "fa-graduation-cap" : "fa-tag") text-primary me-1"></i>
-                    @(selectedCategoryName != null && selectedCategoryName.Contains("تعليم") ? "تصفية حسب المادة الدراسية:" : "تصفية حسب التخصص:")
+                    <i class="fa-solid fa-graduation-cap text-primary me-1"></i>
+                    تصفية حسب المادة الدراسية:
                 </span>
                 @if (!string.IsNullOrEmpty(selectedSpecialization))
                 {
@@ -62,35 +68,54 @@
     }
 
     <!-- Active Filters Display -->
-    @if (selectedCategoryId.HasValue || selectedGovId.HasValue || selectedCityId.HasValue || !string.IsNullOrEmpty(selectedSpecialization))
+    @if (HasAnyActiveFilter)
     {
-        <div class="mb-3 d-flex flex-wrap gap-2 animate-fade-in">
+        <div class="mb-3 d-flex flex-wrap align-items-center gap-2 animate-fade-in">
+            @if (!string.IsNullOrWhiteSpace(currentSearch))
+            {
+                <span class="badge bg-dark-subtle text-dark border border-dark-subtle rounded-pill px-3 py-2">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>بحث: @currentSearch
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveSearchFilter"></i>
+                </span>
+            }
+            @if (!string.IsNullOrEmpty(selectedMainCategoryName))
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
+                    <i class="fa-solid fa-layer-group me-1"></i>@selectedMainCategoryName
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveMainCategoryFilter"></i>
+                </span>
+            }
+            @if (!string.IsNullOrEmpty(selectedCategoryName))
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
+                    <i class="fa-solid fa-tag me-1"></i>@selectedCategoryName
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveCategoryFilter"></i>
+                </span>
+            }
             @if (!string.IsNullOrEmpty(selectedSpecialization))
             {
                 <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
-                    <i class="fa-solid fa-book-bookmark me-1"></i>المادة: @selectedSpecialization 
-                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="async () => { selectedSpecialization = null; await LoadServices(); }"></i>
+                    <i class="fa-solid fa-book-bookmark me-1"></i>التخصص: @selectedSpecialization 
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveSpecializationFilter"></i>
                 </span>
             }
-            @if (selectedCategoryName != null)
-            {
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
-                    @selectedCategoryName <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="async () => { selectedCategoryId = null; selectedCategoryName = null; await LoadServices(); }"></i>
-                </span>
-            }
-            @if (selectedGovName != null)
+            @if (!string.IsNullOrEmpty(selectedGovName))
             {
                 <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2">
-                    @selectedGovName <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="async () => { selectedGovId = null; selectedGovName = null; selectedCityId = null; await LoadServices(); }"></i>
+                    <i class="fa-solid fa-map-pin me-1"></i>@selectedGovName
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveGovFilter"></i>
                 </span>
             }
-            @if (selectedCityName != null)
+            @if (!string.IsNullOrEmpty(selectedCityName))
             {
                 <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3 py-2">
-                    @selectedCityName <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="async () => { selectedCityId = null; selectedCityName = null; await LoadServices(); }"></i>
+                    <i class="fa-solid fa-location-dot me-1"></i>@selectedCityName
+                    <i class="fa-solid fa-xmark ms-2 cursor-pointer" @onclick="RemoveCityFilter"></i>
                 </span>
             }
-            <button class="btn btn-link btn-sm text-muted p-0 ms-auto" @onclick="ClearAllFilters">مسح الكل</button>
+            <button class="btn btn-link btn-sm text-danger fw-bold p-0 ms-auto text-decoration-none" @onclick="ClearAllFilters">
+                <i class="fa-solid fa-trash-can me-1"></i>مسح الكل
+            </button>
         </div>
     }
 
@@ -102,13 +127,21 @@
                 <i class="fa-solid fa-location-dot text-primary"></i>
                 <span class="small fw-bold">يتم عرض الخدمات في: <strong>@_autoFilterLabel</strong></span>
             </div>
-            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+            <button class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold"
                     @onclick="ShowAllServices">
                 <i class="fa-solid fa-globe me-1"></i>عرض الكل
             </button>
         </div>
     }
 
+    @if (services != null && services.Any())
+    {
+        <div class="d-flex align-items-center justify-content-between mb-3 px-1">
+            <span class="small text-muted fw-bold">
+                عرض @services.Count من أصل @totalCount خدمة
+            </span>
+        </div>
+    }
 
     <!-- Services List with Virtualize for performance -->
     <div class="row g-3">
@@ -117,9 +150,11 @@
             @if (!services.Any())
             {
                 <div class="col-12 animate-fade-in">
-                    @if (selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedCategoryName) || !string.IsNullOrEmpty(selectedSpecialization))
+                    @if (selectedMainCategoryId.HasValue || selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedMainCategoryName) || !string.IsNullOrEmpty(selectedCategoryName) || !string.IsNullOrEmpty(selectedSpecialization))
                     {
-                        var activeCategoryLabel = !string.IsNullOrEmpty(selectedSpecialization) ? selectedSpecialization : selectedCategoryName;
+                        var activeCategoryLabel = !string.IsNullOrEmpty(selectedSpecialization)
+                            ? selectedSpecialization
+                            : (!string.IsNullOrEmpty(selectedCategoryName) ? selectedCategoryName : selectedMainCategoryName);
                         <Khadamat.BlazorUI.Components.Category.EmptyCategoryState 
                             CategoryName="@activeCategoryLabel" 
                             OnNominate="() => OpenNominateModal(activeCategoryLabel)" />
@@ -146,6 +181,26 @@
                         <ServiceCard Service="service" OnClick="OnServiceSelected" />
                     </div>
                 </Virtualize>
+
+                @if (services.Count < totalCount)
+                {
+                    <div class="col-12 text-center mt-3">
+                        <button class="btn btn-outline-primary rounded-pill px-4 fw-bold"
+                                disabled="@isLoadingMore"
+                                @onclick="LoadMoreServicesAsync">
+                            @if (isLoadingMore)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                <span>جاري التحميل...</span>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-angles-down me-1"></i>
+                                <span>عرض المزيد (@(totalCount - services.Count) متبقي)</span>
+                            }
+                        </button>
+                    </div>
+                }
             }
         }
         else
@@ -170,38 +225,52 @@
                 <button class="btn-close" @onclick="ToggleFilters"></button>
             </div>
 
-            <div class="mb-4">
+            <div class="mb-3">
                 <label class="form-label fw-bold">التصنيف الرئيسي</label>
-                <select class="form-select custom-select" @onchange="OnMainCategoryChanged">
+                <select class="form-select custom-select" value="@(selectedMainCategoryId?.ToString() ?? "")" @onchange="OnMainCategoryChanged">
                     <option value="">كل التصنيفات الرئيسية</option>
                     @if (mainCategories != null)
                     {
                         @foreach (var cat in mainCategories)
                         {
-                            <option value="@cat.Id" selected="@(selectedCategoryId == cat.Id)">@cat.Name</option>
+                            <option value="@cat.Id">@cat.Name</option>
                         }
                     }
                 </select>
             </div>
 
-            <div class="mb-4">
+            @if (categories != null && categories.Any())
+            {
+                <div class="mb-3 animate-fade-in">
+                    <label class="form-label fw-bold">التصنيف الفرعي</label>
+                    <select class="form-select custom-select" value="@(selectedCategoryId?.ToString() ?? "")" @onchange="OnCategoryChanged">
+                        <option value="">كل التصنيفات الفرعية</option>
+                        @foreach (var sub in categories)
+                        {
+                            <option value="@sub.Id">@sub.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div class="mb-3">
                 <label class="form-label fw-bold">
-                    <i class="fa-solid fa-graduation-cap text-primary me-1"></i> المادة / التخصص
+                    <i class="fa-solid fa-tag text-primary me-1"></i> المادة / التخصص (اختياري)
                 </label>
                 <input type="text" class="form-control rounded-3 border bg-light py-2" 
-                       placeholder="مثال: لغة عربية، رياضيات، فيزياء..." 
+                       placeholder="مثال: لغة عربية، رياضيات..." 
                        @bind="selectedSpecialization" />
             </div>
 
-            <div class="mb-4">
+            <div class="mb-3">
                 <label class="form-label fw-bold">المحافظة</label>
-                <select class="form-select custom-select" @onchange="OnGovChanged">
+                <select class="form-select custom-select" value="@(selectedGovId?.ToString() ?? "")" @onchange="OnGovChanged">
                     <option value="">كل المحافظات</option>
                     @if (governorates != null)
                     {
                         @foreach (var gov in governorates)
                         {
-                            <option value="@gov.Id" selected="@(selectedGovId == gov.Id)">@gov.NameAr</option>
+                            <option value="@gov.Id">@gov.NameAr</option>
                         }
                     }
                 </select>
@@ -211,11 +280,11 @@
             {
                 <div class="mb-4 animate-fade-in">
                     <label class="form-label fw-bold">المدينة</label>
-                    <select class="form-select custom-select" @onchange="OnCityChanged">
+                    <select class="form-select custom-select" value="@(selectedCityId?.ToString() ?? "")" @onchange="OnCityChanged">
                         <option value="">كل المدن</option>
                         @foreach (var city in cities)
                         {
-                            <option value="@city.Id" selected="@(selectedCityId == city.Id)">@city.NameAr</option>
+                            <option value="@city.Id">@city.NameAr</option>
                         }
                     </select>
                 </div>
@@ -364,6 +433,32 @@
 </style>
 
 @code {
+    private const int PageSize = 50;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "search")]
+    public string? QuerySearch { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "mainCategoryId")]
+    public int? QueryMainCategoryId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "categoryId")]
+    public int? QueryCategoryId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "subCategoryId")]
+    public int? QuerySubCategoryId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "govId")]
+    public int? QueryGovId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "cityId")]
+    public int? QueryCityId { get; set; }
+
     private List<ServiceDto>? services;
     private List<GovernorateDto>? governorates;
     private List<CityDto>? cities;
@@ -374,10 +469,18 @@
     private string currentFilter = "";
     private bool showFilters = false;
     private bool isFilterClosing = false;
+    private int currentPage = 1;
+    private int totalCount = 0;
+    private bool isLoadingMore = false;
+    private bool _hasInitialized = false;
+    private string? _lastQuerySignature;
 
     // Filter values
+    private int? selectedMainCategoryId;
+    private string? selectedMainCategoryName;
     private int? selectedCategoryId;
     private string? selectedCategoryName;
+    private int? selectedSubCategoryId;
     private int? selectedGovId;
     private string? selectedGovName;
     private int? selectedCityId;
@@ -387,6 +490,17 @@
     private bool showNominateModal = false;
     private string? nominateCategoryName;
 
+    private int ActiveFiltersCount =>
+        (selectedMainCategoryId.HasValue ? 1 : 0) +
+        (selectedCategoryId.HasValue ? 1 : 0) +
+        (selectedSubCategoryId.HasValue ? 1 : 0) +
+        (selectedGovId.HasValue ? 1 : 0) +
+        (selectedCityId.HasValue ? 1 : 0) +
+        (!string.IsNullOrWhiteSpace(selectedSpecialization) ? 1 : 0);
+
+    private bool HasAnyActiveFilter =>
+        !string.IsNullOrWhiteSpace(currentSearch) || ActiveFiltersCount > 0;
+
     private void OpenNominateModal(string? catName)
     {
         nominateCategoryName = catName;
@@ -394,32 +508,123 @@
     }
 
     // فلترة تلقائية بالموقع
-    private bool   _autoFilteredByLocation = false;
+    private bool _autoFilteredByLocation = false;
     private string? _autoFilterLabel;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        // Subscribe to LocationChanged to close filters on navigate
         Navigation.LocationChanged += OnLocationChanged;
+        await LoadAllDataAsync();
+        _hasInitialized = true;
+    }
 
-        _ = LoadAllDataAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_hasInitialized) return;
+
+        var sig = BuildQuerySignature();
+        if (sig != _lastQuerySignature)
+        {
+            _lastQuerySignature = sig;
+            ApplyUrlFilters();
+            await ResolveSelectedFilterNamesAsync();
+            await LoadServices();
+        }
+    }
+
+    private string BuildQuerySignature() =>
+        $"{QuerySearch}|{QueryMainCategoryId}|{QueryCategoryId}|{QuerySubCategoryId}|{QueryGovId}|{QueryCityId}";
+
+    private bool HasUrlFilters() =>
+        !string.IsNullOrWhiteSpace(QuerySearch) ||
+        QueryMainCategoryId.HasValue ||
+        QueryCategoryId.HasValue ||
+        QuerySubCategoryId.HasValue ||
+        QueryGovId.HasValue ||
+        QueryCityId.HasValue;
+
+    private void ApplyUrlFilters()
+    {
+        currentSearch = string.IsNullOrWhiteSpace(QuerySearch) ? null : QuerySearch.Trim();
+        selectedMainCategoryId = QueryMainCategoryId;
+        selectedMainCategoryName = null;
+        selectedCategoryId = QueryCategoryId;
+        selectedCategoryName = null;
+        selectedSubCategoryId = QuerySubCategoryId;
+        selectedGovId = QueryGovId;
+        selectedGovName = null;
+        selectedCityId = QueryCityId;
+        selectedCityName = null;
+        _autoFilteredByLocation = false;
+        _autoFilterLabel = null;
     }
 
     private async Task LoadAllDataAsync()
     {
-        // ضبط فلتر الموقع مسبقاً من بيانات المستخدم
-        if (State.IsLoggedIn && State.CityId.HasValue)
+        _lastQuerySignature = BuildQuerySignature();
+
+        if (HasUrlFilters())
         {
-            selectedCityId   = State.CityId;
-            selectedGovId    = State.GovernorateId;
+            ApplyUrlFilters();
+        }
+        else if (State.IsLoggedIn && (State.CityId.HasValue || State.GovernorateId.HasValue))
+        {
+            selectedCityId = State.CityId;
+            selectedGovId = State.GovernorateId;
             _autoFilteredByLocation = true;
         }
 
-        var initTask     = LoadInitialData();
-        var servicesTask = LoadServices();
-        var favsTask     = LoadFavoritesAsync();
+        var initTask = LoadInitialData();
+        var favsTask = LoadFavoritesAsync();
+        await Task.WhenAll(initTask, favsTask);
 
-        await Task.WhenAll(initTask, servicesTask, favsTask);
+        await ResolveSelectedFilterNamesAsync();
+        await LoadServices();
+    }
+
+    private async Task ResolveSelectedFilterNamesAsync()
+    {
+        if (selectedMainCategoryId.HasValue)
+        {
+            selectedMainCategoryName = mainCategories?.FirstOrDefault(c => c.Id == selectedMainCategoryId.Value)?.Name;
+            if (categories == null || !categories.Any())
+            {
+                categories = await Api.GetCategoriesByMainIdAsync(selectedMainCategoryId.Value);
+            }
+        }
+
+        if (selectedCategoryId.HasValue && string.IsNullOrEmpty(selectedCategoryName))
+        {
+            selectedCategoryName = categories?.FirstOrDefault(c => c.Id == selectedCategoryId.Value)?.Name;
+            if (string.IsNullOrEmpty(selectedCategoryName))
+            {
+                var cat = await Api.GetCategoryByIdAsync(selectedCategoryId.Value);
+                if (cat != null)
+                {
+                    selectedCategoryName = cat.Name;
+                    if (!selectedMainCategoryId.HasValue && cat.MainCategoryId > 0)
+                    {
+                        selectedMainCategoryId = cat.MainCategoryId;
+                        selectedMainCategoryName = mainCategories?.FirstOrDefault(m => m.Id == cat.MainCategoryId)?.Name;
+                        categories = await Api.GetCategoriesByMainIdAsync(cat.MainCategoryId);
+                    }
+                }
+            }
+        }
+
+        if (selectedGovId.HasValue)
+        {
+            selectedGovName = governorates?.FirstOrDefault(g => g.Id == selectedGovId.Value)?.NameAr;
+            if (!_autoFilteredByLocation && (cities == null || !cities.Any()))
+            {
+                try { cities = await Api.GetCitiesAsync(selectedGovId.Value); } catch { }
+            }
+        }
+
+        if (selectedCityId.HasValue && !_autoFilteredByLocation)
+        {
+            selectedCityName = cities?.FirstOrDefault(c => c.Id == selectedCityId.Value)?.NameAr;
+        }
     }
 
     private async Task LoadFavoritesAsync()
@@ -440,7 +645,6 @@
         catch { }
     }
 
-    // ✅ FIX: Memory Leak — unsubscribe from LocationChanged event
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
@@ -448,7 +652,6 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        // Close filters drawer when user navigates
         if (showFilters)
         {
             showFilters = false;
@@ -461,66 +664,70 @@
     {
         try 
         {
-            governorates = await Api.GetGovernoratesAsync();
+            var govTask = Api.GetGovernoratesAsync();
+            var mainCatTask = Api.GetMainCategoriesAsync();
+            await Task.WhenAll(govTask, mainCatTask);
+
+            governorates = govTask.Result;
             if (governorates == null || !governorates.Any())
             {
-                 governorates = new List<GovernorateDto>
-                 {
-                     new() { Id = 1, NameAr = "القاهرة", NameEn = "Cairo" },
-                     new() { Id = 2, NameAr = "الجيزة", NameEn = "Giza" },
-                     new() { Id = 3, NameAr = "الإسكندرية", NameEn = "Alexandria" }
-                 };
-            }
-
-            var mainCats = await Api.GetMainCategoriesAsync();
-            if (mainCats != null && mainCats.Any())
-            {
-                mainCategories = mainCats;
-            }
-            
-            if (categories == null || !categories.Any())
-            {
-                categories = new List<CategoryDto>
+                governorates = new List<GovernorateDto>
                 {
-                    new() { Id = 1, Name = "صيانة" },
-                    new() { Id = 2, Name = "كهرباء" },
-                    new() { Id = 3, Name = "سباكة" },
-                    new() { Id = 4, Name = "نظافة" }
+                    new() { Id = 1, NameAr = "القاهرة", NameEn = "Cairo" },
+                    new() { Id = 2, NameAr = "الجيزة", NameEn = "Giza" },
+                    new() { Id = 3, NameAr = "الإسكندرية", NameEn = "Alexandria" }
                 };
             }
+
+            mainCategories = mainCatTask.Result ?? new List<MainCategoryDto>();
         }
         catch (Exception ex)
         {
-             Console.WriteLine($"Initial Data Error: {ex.Message}");
-             governorates = new List<GovernorateDto> { new() { Id = 1, NameAr = "القاهرة" } };
-             categories = new List<CategoryDto> { new() { Id = 1, Name = "عام" } };
+            Console.WriteLine($"Initial Data Error: {ex.Message}");
+            governorates ??= new List<GovernorateDto> { new() { Id = 1, NameAr = "القاهرة" } };
+            mainCategories ??= new List<MainCategoryDto>();
         }
     }
 
-    private async Task LoadServices()
+    private async Task LoadServices(bool append = false)
     {
         try
         {
-            services = null;
-            _autoFilterLabel = null;
-
-            // ── المستخدم مسجل: فلترة تلقائية بالمدينة ثم المحافظة
-            if (_autoFilteredByLocation && State.IsLoggedIn)
+            if (!append)
             {
-                // أولاً: تجربة بالمدينة
+                currentPage = 1;
+                services = null;
+                _autoFilterLabel = null;
+            }
+            else
+            {
+                isLoadingMore = true;
+                StateHasChanged();
+            }
+
+            var sortBy = string.IsNullOrEmpty(currentFilter) ? "latest" : currentFilter;
+
+            // ── المستخدم مسجل ولم يفرض فلتراً يدوياً للموقع: فلترة تلقائية بالمدينة ثم المحافظة ثم الكل
+            if (!append && _autoFilteredByLocation && State.IsLoggedIn)
+            {
                 if (selectedCityId.HasValue)
                 {
                     var cityResult = await Api.GetServicesAsync(
                         search: currentSearch,
+                        mainCategoryId: selectedMainCategoryId,
                         categoryId: selectedCategoryId,
+                        subCategoryId: selectedSubCategoryId,
                         cityId: selectedCityId,
-                        sortBy: currentFilter == "" ? "latest" : currentFilter,
+                        sortBy: sortBy,
+                        page: 1,
+                        pageSize: PageSize,
                         specialization: selectedSpecialization
                     );
 
                     if (cityResult?.Items != null && cityResult.Items.Any())
                     {
                         services = cityResult.Items;
+                        totalCount = cityResult.TotalCount;
                         _autoFilterLabel = cityResult.Items.FirstOrDefault()?.CityName ?? selectedCityName;
                         UpdateAvailableSpecializations();
                         StateHasChanged();
@@ -528,20 +735,24 @@
                     }
                 }
 
-                // ثانياً: لا نتائج في المدينة → جرب المحافظة
                 if (selectedGovId.HasValue)
                 {
                     var govResult = await Api.GetServicesAsync(
                         search: currentSearch,
+                        mainCategoryId: selectedMainCategoryId,
                         categoryId: selectedCategoryId,
+                        subCategoryId: selectedSubCategoryId,
                         governorateId: selectedGovId,
-                        sortBy: currentFilter == "" ? "latest" : currentFilter,
+                        sortBy: sortBy,
+                        page: 1,
+                        pageSize: PageSize,
                         specialization: selectedSpecialization
                     );
 
                     if (govResult?.Items != null && govResult.Items.Any())
                     {
                         services = govResult.Items;
+                        totalCount = govResult.TotalCount;
                         _autoFilterLabel = govResult.Items.FirstOrDefault()?.GovernorateName ?? selectedGovName;
                         UpdateAvailableSpecializations();
                         StateHasChanged();
@@ -549,38 +760,63 @@
                     }
                 }
 
-                // ثالثاً: لا نتائج في المدينة ولا المحافظة → أظهر كل الخدمات
-                var allResult = await Api.GetServicesAsync(
-                    search: currentSearch,
-                    categoryId: selectedCategoryId,
-                    sortBy: currentFilter == "" ? "latest" : currentFilter,
-                    specialization: selectedSpecialization
-                );
-                services = allResult?.Items ?? new List<ServiceDto>();
-                _autoFilterLabel = null;
-                UpdateAvailableSpecializations();
+                // لا نتائج في المدينة ولا المحافظة → إلغاء القفل التلقائي وعرض الكل
+                _autoFilteredByLocation = false;
+                selectedCityId = null;
+                selectedCityName = null;
+                selectedGovId = null;
+                selectedGovName = null;
+            }
+
+            var result = await Api.GetServicesAsync(
+                search: currentSearch,
+                mainCategoryId: selectedMainCategoryId,
+                categoryId: selectedCategoryId,
+                subCategoryId: selectedSubCategoryId,
+                governorateId: _autoFilteredByLocation ? null : selectedGovId,
+                cityId: _autoFilteredByLocation ? null : selectedCityId,
+                sortBy: sortBy,
+                page: currentPage,
+                pageSize: PageSize,
+                specialization: selectedSpecialization
+            );
+
+            var items = result?.Items ?? new List<ServiceDto>();
+            totalCount = result?.TotalCount ?? items.Count;
+
+            if (append && services != null)
+            {
+                var existingIds = new HashSet<int>(services.Select(s => s.Id));
+                services.AddRange(items.Where(i => !existingIds.Contains(i.Id)));
             }
             else
             {
-                // الفلترة اليدوية العادية
-                var result = await Api.GetServicesAsync(
-                    search: currentSearch,
-                    categoryId: selectedCategoryId,
-                    governorateId: selectedGovId,
-                    cityId: selectedCityId,
-                    sortBy: currentFilter == "" ? "latest" : currentFilter,
-                    specialization: selectedSpecialization
-                );
-                services = result?.Items ?? new List<ServiceDto>();
-                UpdateAvailableSpecializations();
+                services = items;
             }
+
+            UpdateAvailableSpecializations();
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error loading services: {ex.Message}");
-            services = new List<ServiceDto>();
+            if (!append)
+            {
+                services = new List<ServiceDto>();
+                totalCount = 0;
+            }
         }
-        StateHasChanged();
+        finally
+        {
+            isLoadingMore = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadMoreServicesAsync()
+    {
+        if (isLoadingMore || services == null || services.Count >= totalCount) return;
+        currentPage++;
+        await LoadServices(append: true);
     }
 
     private void OnServiceSelected(ServiceDto service)
@@ -590,13 +826,22 @@
 
     private async Task HandleSearch(string term)
     {
-        currentSearch = term;
+        currentSearch = string.IsNullOrWhiteSpace(term) ? null : term.Trim();
         await LoadServices();
     }
 
     private async Task ApplyFilter(string filter)
     {
         currentFilter = filter;
+        if (string.IsNullOrEmpty(filter) && _autoFilteredByLocation)
+        {
+            _autoFilteredByLocation = false;
+            _autoFilterLabel = null;
+            selectedCityId = null;
+            selectedCityName = null;
+            selectedGovId = null;
+            selectedGovName = null;
+        }
         await LoadServices();
     }
 
@@ -619,17 +864,20 @@
 
     private async Task OnGovChanged(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int id))
+        _autoFilteredByLocation = false;
+        _autoFilterLabel = null;
+
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
         {
             selectedGovId = id;
             selectedGovName = governorates?.FirstOrDefault(g => g.Id == id)?.NameAr;
-            try 
+            try
             {
                 cities = await Api.GetCitiesAsync(id);
             }
-            catch 
+            catch
             {
-                cities = new List<CityDto> { new() { Id = 1, NameAr = "مدينة تجريبية 1" }, new() { Id = 2, NameAr = "مدينة تجريبية 2" } };
+                cities = new List<CityDto>();
             }
             selectedCityId = null;
             selectedCityName = null;
@@ -646,7 +894,10 @@
 
     private void OnCityChanged(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int id))
+        _autoFilteredByLocation = false;
+        _autoFilterLabel = null;
+
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
         {
             selectedCityId = id;
             selectedCityName = cities?.FirstOrDefault(c => c.Id == id)?.NameAr;
@@ -658,12 +909,34 @@
         }
     }
 
-    private void OnMainCategoryChanged(ChangeEventArgs e)
+    private async Task OnMainCategoryChanged(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int id))
+        selectedCategoryId = null;
+        selectedCategoryName = null;
+        selectedSubCategoryId = null;
+
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            selectedMainCategoryId = id;
+            selectedMainCategoryName = mainCategories?.FirstOrDefault(c => c.Id == id)?.Name;
+            categories = await Api.GetCategoriesByMainIdAsync(id);
+        }
+        else
+        {
+            selectedMainCategoryId = null;
+            selectedMainCategoryName = null;
+            categories = null;
+        }
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        selectedSubCategoryId = null;
+
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
         {
             selectedCategoryId = id;
-            selectedCategoryName = mainCategories?.FirstOrDefault(c => c.Id == id)?.Name;
+            selectedCategoryName = categories?.FirstOrDefault(c => c.Id == id)?.Name;
         }
         else
         {
@@ -678,20 +951,77 @@
         await LoadServices();
     }
 
+    private async Task RemoveSearchFilter()
+    {
+        currentSearch = null;
+        await LoadServices();
+    }
+
+    private async Task RemoveMainCategoryFilter()
+    {
+        selectedMainCategoryId = null;
+        selectedMainCategoryName = null;
+        selectedCategoryId = null;
+        selectedCategoryName = null;
+        selectedSubCategoryId = null;
+        categories = null;
+        await LoadServices();
+    }
+
+    private async Task RemoveCategoryFilter()
+    {
+        selectedCategoryId = null;
+        selectedCategoryName = null;
+        selectedSubCategoryId = null;
+        await LoadServices();
+    }
+
+    private async Task RemoveGovFilter()
+    {
+        _autoFilteredByLocation = false;
+        _autoFilterLabel = null;
+        selectedGovId = null;
+        selectedGovName = null;
+        selectedCityId = null;
+        selectedCityName = null;
+        cities = null;
+        await LoadServices();
+    }
+
+    private async Task RemoveCityFilter()
+    {
+        _autoFilteredByLocation = false;
+        _autoFilterLabel = null;
+        selectedCityId = null;
+        selectedCityName = null;
+        await LoadServices();
+    }
+
+    private async Task RemoveSpecializationFilter()
+    {
+        selectedSpecialization = null;
+        await LoadServices();
+    }
+
     private async Task ClearAllFilters()
     {
-        selectedCategoryId      = null;
-        selectedCategoryName    = null;
-        selectedGovId           = null;
-        selectedGovName         = null;
-        selectedCityId          = null;
-        selectedCityName        = null;
-        selectedSpecialization  = null;
-        currentSearch           = null;
-        currentFilter           = "";
-        cities                  = null;
+        selectedMainCategoryId = null;
+        selectedMainCategoryName = null;
+        selectedCategoryId = null;
+        selectedCategoryName = null;
+        selectedSubCategoryId = null;
+        categories = null;
+        selectedGovId = null;
+        selectedGovName = null;
+        selectedCityId = null;
+        selectedCityName = null;
+        selectedSpecialization = null;
+        availableSpecializations.Clear();
+        currentSearch = null;
+        currentFilter = "";
+        cities = null;
         _autoFilteredByLocation = false;
-        _autoFilterLabel        = null;
+        _autoFilterLabel = null;
         await LoadServices();
         if (showFilters) await ToggleFilters();
     }
@@ -702,35 +1032,47 @@
         await LoadServices();
     }
 
+    private bool IsEducationCategorySelected()
+    {
+        static bool MatchesEducation(string? name) =>
+            !string.IsNullOrEmpty(name) &&
+            (name.Contains("مدرس") || name.Contains("تعليم") || name.Contains("دروس"));
+
+        return MatchesEducation(selectedMainCategoryName) || MatchesEducation(selectedCategoryName);
+    }
+
     private void UpdateAvailableSpecializations()
     {
-        if (services != null)
+        // لا نعرض شريط التخصصات تلقائياً في التصفح العام حتى لا تظهر تخصصات خدمة مفردة (مثل أكل بيتي) كفلتر دائم
+        if (!IsEducationCategorySelected())
         {
-            var specs = services
-                .Where(s => !string.IsNullOrWhiteSpace(s.Specialization))
-                .Select(s => s.Specialization!.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (!specs.Any() && selectedCategoryName != null && 
-                (selectedCategoryName.Contains("مدرس") || selectedCategoryName.Contains("تعليم") || selectedCategoryName.Contains("دروس")))
-            {
-                specs = new List<string> { "لغة عربية", "رياضيات", "لغة إنجليزية", "علوم", "فيزياء", "كيمياء", "أحياء", "فرنساوي", "تاريخ", "جغرافيا" };
-            }
-
-            availableSpecializations = specs;
+            availableSpecializations.Clear();
+            return;
         }
+
+        var specs = (services ?? Enumerable.Empty<ServiceDto>())
+            .Where(s => !string.IsNullOrWhiteSpace(s.Specialization))
+            .Select(s => s.Specialization!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (!specs.Any())
+        {
+            specs = new List<string> { "لغة عربية", "رياضيات", "لغة إنجليزية", "علوم", "فيزياء", "كيمياء", "أحياء", "فرنساوي", "تاريخ", "جغرافيا" };
+        }
+
+        availableSpecializations = specs;
     }
 
     // عرض جميع الخدمات بإلغاء الفلترة التلقائية بالموقع
     private async Task ShowAllServices()
     {
         _autoFilteredByLocation = false;
-        _autoFilterLabel        = null;
-        selectedCityId          = null;
-        selectedCityName        = null;
-        selectedGovId           = null;
-        selectedGovName         = null;
+        _autoFilterLabel = null;
+        selectedCityId = null;
+        selectedCityName = null;
+        selectedGovId = null;
+        selectedGovName = null;
         await LoadServices();
     }
 }

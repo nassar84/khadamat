@@ -8,6 +8,13 @@
                @bind="SearchTerm" 
                @bind:event="oninput" 
                @onkeyup="HandleKeyUp" />
+
+        @if (!string.IsNullOrEmpty(SearchTerm))
+        {
+            <button type="button" class="modern-clear-btn" @onclick="ClearSearch" title="مسح البحث">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        }
         
         <button class="modern-search-btn" @onclick="Search" title="بحث">
             <span>بحث</span>
@@ -73,6 +80,26 @@
         color: var(--text-placeholder);
     }
 
+    .modern-clear-btn {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        padding: 4px 8px;
+        font-size: 0.9rem;
+        cursor: pointer;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        flex-shrink: 0;
+    }
+
+    .modern-clear-btn:hover {
+        color: #ef4444;
+        background: rgba(239, 68, 68, 0.1);
+    }
+
     .modern-search-btn {
         background: linear-gradient(135deg, var(--theme-primary, #2563eb), var(--theme-secondary, #0ea5e9));
         color: white;
@@ -123,7 +150,18 @@
 
 @code {
     [Parameter] public EventCallback<string> OnSearch { get; set; }
+    [Parameter] public string? InitialValue { get; set; }
     private string SearchTerm { get; set; } = "";
+    private string? _lastSyncedInitialValue;
+
+    protected override void OnParametersSet()
+    {
+        if (InitialValue != _lastSyncedInitialValue)
+        {
+            _lastSyncedInitialValue = InitialValue;
+            SearchTerm = InitialValue ?? "";
+        }
+    }
 
     private async Task HandleKeyUp(KeyboardEventArgs e)
     {
@@ -131,6 +169,12 @@
         {
             await Search();
         }
+    }
+
+    private async Task ClearSearch()
+    {
+        SearchTerm = "";
+        await Search();
     }
 
     private async Task SetAndSearch(string term)

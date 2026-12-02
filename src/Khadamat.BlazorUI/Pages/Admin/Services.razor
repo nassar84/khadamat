@@ -1005,7 +1005,10 @@
             var res = await Api.PostServiceToFacebookAsync(node.Id);
             if (res != null && res.Success)
             {
-                await JS.InvokeVoidAsync("alert", "تم نشر كارت وترحيب الخدمة على صفحة فيسبوك بنجاح! 🎉");
+                var msg = !string.IsNullOrWhiteSpace(res.Message)
+                    ? res.Message
+                    : "تم نشر كارت وترحيب الخدمة على صفحة فيسبوك بنجاح! 🎉";
+                await JS.InvokeVoidAsync("alert", msg);
             }
             else
             {

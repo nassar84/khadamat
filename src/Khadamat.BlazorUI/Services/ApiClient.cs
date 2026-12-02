@@ -369,10 +369,11 @@ public class ApiClient
     }
  
     // Services
-    public async Task<PaginatedResult<ServiceDto>> GetServicesAsync(string? search = null, int? categoryId = null, int? subCategoryId = null, int? governorateId = null, int? cityId = null, string? userId = null, bool? isApproved = true, string? sortBy = "latest", int page = 1, int pageSize = 10, string? specialization = null, bool? excludeGovernment = null)
+    public async Task<PaginatedResult<ServiceDto>> GetServicesAsync(string? search = null, int? categoryId = null, int? subCategoryId = null, int? governorateId = null, int? cityId = null, string? userId = null, bool? isApproved = true, string? sortBy = "latest", int page = 1, int pageSize = 10, string? specialization = null, bool? excludeGovernment = null, int? mainCategoryId = null)
     {
         var url = $"v1/services?page={page}&pageSize={pageSize}";
         if (!string.IsNullOrEmpty(search)) url += $"&search={Uri.EscapeDataString(search)}";
+        if (mainCategoryId.HasValue) url += $"&mainCategoryId={mainCategoryId}";
         if (categoryId.HasValue) url += $"&categoryId={categoryId}";
         if (subCategoryId.HasValue) url += $"&subCategoryId={subCategoryId}";
         if (governorateId.HasValue) url += $"&governorateId={governorateId}";

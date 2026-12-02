@@ -444,10 +444,15 @@ public class AdminController : ControllerBase
     {
         var stats = new AdminStatsDto
         {
-            TotalUsers = await _userManager.Users.CountAsync(),
-            TotalProviders = await _context.ProviderProfiles.CountAsync(),
-            TotalServices = await _context.Services.CountAsync(),
-            TotalOrders = 0 // Placeholder until orders are implemented
+            TotalUsers = await _userManager.Users
+                .CountAsync(u => !u.IsDeleted && u.IsActive),
+            TotalProviders = await _context.ProviderProfiles
+                .CountAsync(p => !p.IsDeleted && p.Verified &&
+                    _context.Users.Any(u => u.Id == p.UserId && !u.IsDeleted && u.IsActive)),
+            TotalServices = await _context.Services
+                .CountAsync(s => !s.IsDeleted && s.Approved),
+            TotalOrders = await _context.Orders
+                .CountAsync(o => !o.IsDeleted && o.Status != OrderStatus.Pending && o.Status != OrderStatus.Cancelled)
         };
 
         return Ok(ApiResponse<AdminStatsDto>.Succeed(stats));

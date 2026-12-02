@@ -37,7 +37,7 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
         var pageSize = request.PageSize > 0 ? request.PageSize : 10;
         var rawSearch = request.Search?.Trim();
         var isSearching = !string.IsNullOrWhiteSpace(rawSearch);
-        var isFilteringCategory = request.CategoryId.HasValue || request.SubCategoryId.HasValue;
+        var isFilteringCategory = request.MainCategoryId.HasValue || request.CategoryId.HasValue || request.SubCategoryId.HasValue;
 
         // User requirement:
         // الخدمات الحكومية . اجعلها لا تظهر فى الخدمات المقترحة او القريبة او المميزة . هى لا تظهر الا اذا بحث عنها المستخدم
@@ -80,6 +80,9 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
 
         Expression<Func<Service, bool>> baseFilter = s => 
             (!request.IsApproved.HasValue || s.Approved == request.IsApproved.Value) &&
+            (!request.MainCategoryId.HasValue ||
+                (s.Category != null && s.Category.MainCategoryId == request.MainCategoryId) ||
+                (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategoryId == request.MainCategoryId)) &&
             (!request.CategoryId.HasValue || s.CategoryId == request.CategoryId || (s.SubCategory != null && s.SubCategory.CategoryId == request.CategoryId)) &&
             (!request.SubCategoryId.HasValue || s.SubCategoryId == request.SubCategoryId) &&
             (!request.CityId.HasValue || s.CityId == request.CityId) &&
