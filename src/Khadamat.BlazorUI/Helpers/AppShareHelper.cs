@@ -14,11 +14,22 @@ public static class AppShareHelper
         return "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
     }
 
+    public static string GetFacebookPageUrl(AppState state)
+    {
+        if (!string.IsNullOrWhiteSpace(state.FacebookUrl) &&
+            !state.FacebookUrl.Contains("61590135956284") &&
+            !state.FacebookUrl.Contains("1bpy2Jh2NF"))
+        {
+            return state.FacebookUrl.Trim();
+        }
+        return "https://www.facebook.com/1449319534921261";
+    }
+
     public static string GetInvitationText(AppState state, string baseUri)
     {
         var appName = !string.IsNullOrEmpty(state.AppNameAr) ? state.AppNameAr : (!string.IsNullOrEmpty(state.AppName) ? state.AppName : "خدماوي");
         var downloadUrl = GetDownloadUrl(state, baseUri);
-        var fbUrl = !string.IsNullOrEmpty(state.FacebookUrl) && !state.FacebookUrl.Contains("61590135956284") && !state.FacebookUrl.Contains("1bpy2Jh2NF") ? state.FacebookUrl : "https://www.facebook.com/1449319534921261";
+        var fbUrl = GetFacebookPageUrl(state);
         return $"📱 منصة وتطبيق {appName} — دليلك الشامل لخدمات بلدك!\n\n" +
                "تواصل مباشرة مع أمهر الحرفيين والمهنيين ومقدمي الخدمات بكل سهولة وأمان وبدون أي وسيط أو عمولة.\n\n" +
                "🎁 بشرى سارة: التسجيل مجاناً تماماً، والاشتراك أول 3 شهور مجاناً 100% لجميع مقدمي الخدمات والعملاء!\n\n" +
@@ -45,8 +56,7 @@ public static class AppShareHelper
         }
         else if (js != null)
         {
-            var downloadUrl = GetDownloadUrl(state, baseUri);
-            await js.InvokeVoidAsync("shareApp", title, text, downloadUrl, logoUrl);
+            await js.InvokeVoidAsync("shareApp", title, text, "", logoUrl);
         }
     }
 }

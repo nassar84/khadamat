@@ -1080,6 +1080,35 @@ public class ApiClient
         return response?.Data ?? new List<UserDto>();
     }
 
+    public async Task<UserLookupPagedResult> LookupAdminUsersAsync(
+        string? query = null,
+        string? filter = "all",
+        int skip = 0,
+        int take = 30,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var url = $"v1/admin/users/lookup?filter={Uri.EscapeDataString(filter ?? "all")}&skip={skip}&take={take}";
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                url += $"&q={Uri.EscapeDataString(query.Trim())}";
+            }
+
+            var response = await _http.GetFromJsonAsync<ApiResponse<UserLookupPagedResult>>(url, cancellationToken);
+            return response?.Data ?? new UserLookupPagedResult();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error looking up admin users: {ex.Message}");
+            return new UserLookupPagedResult();
+        }
+    }
+
     public async Task<List<PendingProviderDto>> GetPendingProvidersAsync()
     {
         var response = await _http.GetFromJsonAsync<ApiResponse<List<PendingProviderDto>>>("v1/admin/providers/pending");

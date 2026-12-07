@@ -159,6 +159,143 @@ public class AdminController : ControllerBase
         return Ok(ApiResponse<List<UserDto>>.Succeed(userDtos));
     }
 
+    [HttpGet("users/lookup")]
+    public async Task<ActionResult<ApiResponse<UserLookupPagedResult>>> LookupUsers(
+        [FromQuery] string? q = null,
+        [FromQuery] string? filter = "all",
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 30)
+    {
+        var currentUser = await _userManager.GetUserAsync(User);
+        var currentUserRoles = currentUser != null ? await _userManager.GetRolesAsync(currentUser) : new List<string>();
+        var currentUserRole = currentUserRoles.FirstOrDefault() ?? "Guest";
+        var isSuperAdmin = currentUserRole == "SuperAdmin";
+
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, 100);
+
+        // Batch-load lightweight user records (no N+1 queries)
+        var rawUsers = await _context.Users
+            .AsNoTracking()
+            .Where(u => !u.IsDeleted)
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                u.UserName,
+                u.Email,
+                u.PhoneNumber,
+                u.ProfileImageUrl,
+                u.Gender,
+                u.Role,
+                u.IsProvider,
+                u.IsActive,
+                u.IsVerified,
+                u.CityId,
+                CityName = u.City != null ? u.City.City_Name_AR : null,
+                GovernorateName = u.City != null && u.City.Governorate != null ? u.City.Governorate.Governorate_Name_AR : null,
+                u.CreatedAt
+            })
+            .ToListAsync();
+
+        // Batch-load Identity role names per user
+        var userRolesMap = await (
+            from ur in _context.UserRoles.AsNoTracking()
+            join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            select new { ur.UserId, RoleName = r.Name ?? "User" }
+        ).ToListAsync();
+
+        var roleByUserId = userRolesMap
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => g.First().RoleName);
+
+        // Batch-load provider profiles and service counts
+        var profiles = await _context.ProviderProfiles
+            .AsNoTracking()
+            .Where(p => !p.IsDeleted)
+            .Select(p => new { p.Id, p.UserId, p.BusinessName })
+            .ToListAsync();
+
+        var profileByUserId = profiles
+            .Where(p => !string.IsNullOrEmpty(p.UserId))
+            .GroupBy(p => p.UserId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var serviceCountsByProvider = await _context.Services
+            .AsNoTracking()
+            .Where(s => !s.IsDeleted)
+            .GroupBy(s => s.ProviderProfileId)
+            .Select(g => new { ProviderProfileId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ProviderProfileId, x => x.Count);
+
+        var candidates = new List<(UserLookupDto Dto, int Score)>();
+        var normalizedFilter = (filter ?? "all").Trim().ToLowerInvariant();
+        var hasQuery = !string.IsNullOrWhiteSpace(q);
+
+        foreach (var u in rawUsers)
+        {
+            var identityRole = roleByUserId.TryGetValue(u.Id, out var rName) ? rName : "User";
+
+            bool canSee = isSuperAdmin
+                || u.Id == currentUser?.Id
+                || identityRole == "User"
+                || identityRole == "Provider"
+                || u.Role == UserRole.User;
+
+            if (!canSee) continue;
+
+            profileByUserId.TryGetValue(u.Id, out var prof);
+            var servicesCount = (prof != null && serviceCountsByProvider.TryGetValue(prof.Id, out var cnt)) ? cnt : 0;
+
+            bool isProviderUser = u.IsProvider || identityRole == "Provider";
+            if (normalizedFilter == "providers" && !isProviderUser) continue;
+            if (normalizedFilter == "clients" && isProviderUser) continue;
+            if (normalizedFilter == "no_services" && servicesCount > 0) continue;
+
+            int score = hasQuery
+                ? SmartSearchHelper.ScoreUserMatch(q, u.FullName, u.PhoneNumber, u.UserName, u.Email, prof?.BusinessName, u.CityName)
+                : 1;
+
+            if (score <= 0) continue;
+
+            candidates.Add((new UserLookupDto
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                UserName = u.UserName ?? string.Empty,
+                Email = u.Email ?? string.Empty,
+                PhoneNumber = u.PhoneNumber,
+                ProfileImageUrl = u.ProfileImageUrl,
+                Gender = u.Gender,
+                Role = identityRole,
+                IsProvider = u.IsProvider,
+                IsActive = u.IsActive,
+                IsVerified = u.IsVerified,
+                CityId = u.CityId,
+                CityName = u.CityName,
+                GovernorateName = u.GovernorateName,
+                ProviderProfileId = prof?.Id,
+                BusinessName = prof?.BusinessName,
+                ServicesCount = servicesCount,
+                CreatedAt = u.CreatedAt
+            }, score));
+        }
+
+        var ordered = hasQuery
+            ? candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Dto.IsActive).ThenByDescending(c => c.Dto.CreatedAt)
+            : candidates.OrderByDescending(c => c.Dto.IsActive).ThenByDescending(c => c.Dto.CreatedAt);
+
+        var totalCount = candidates.Count;
+        var pageItems = ordered.Skip(skip).Take(take).Select(c => c.Dto).ToList();
+
+        return Ok(ApiResponse<UserLookupPagedResult>.Succeed(new UserLookupPagedResult
+        {
+            Items = pageItems,
+            TotalCount = totalCount,
+            HasMore = skip + pageItems.Count < totalCount
+        }));
+    }
+
     [HttpPost("users")]
     public async Task<IActionResult> CreateUser([FromBody] CreateUserDto dto)
     {

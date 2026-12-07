@@ -1,32 +1,27 @@
 ﻿# ==============================================================================
 # Script: publish_huawei.ps1
-# Description: Uploads Khadamat (خدماوي) AAB or APK to Huawei AppGallery Connect
+# Description: Uploads Khadamat (خدماوي) APK or AAB to Huawei AppGallery Connect
 #              via the official Publishing API v2 (OBS upload flow).
 #
-# Prerequisites:
-#   1. Create the app once in AppGallery Connect Console (My apps -> New app)
-#      with Package name: com.nassar84.khadamawy
-#   2. Create a Connect API client (Users and permissions -> API key ->
-#      Connect API -> Create) with Project = N/A and Administrator/Operations role.
-#   3. Set environment variables (do NOT commit secrets to git):
-#        $env:HUAWEI_CLIENT_ID     = "<your_client_id>"
-#        $env:HUAWEI_CLIENT_SECRET = "<your_client_secret>"
-#        $env:HUAWEI_APP_ID        = "<optional_app_id>"
+# Credentials lookup order (first non-empty wins):
+#   1. Script parameters: -ClientId / -ClientSecret / -AppId
+#   2. Environment variables: HUAWEI_CLIENT_ID / HUAWEI_CLIENT_SECRET / HUAWEI_APP_ID
+#   3. Local gitignored file: .huawei.secrets.json (copy from .huawei.secrets.example.json)
 #
 # Usage:
-#   # Upload AAB to draft only (recommended for first release):
+#   # Upload APK to draft only:
 #   powershell -ExecutionPolicy Bypass -File .\publish_huawei.ps1
 #
-#   # Upload AAB and submit for review:
-#   powershell -ExecutionPolicy Bypass -File .\publish_huawei.ps1 -Submit
+#   # Build fresh APK first, upload, and submit for review:
+#   powershell -ExecutionPolicy Bypass -File .\publish_huawei.ps1 -BuildFirst -Submit
 #
-#   # Upload APK instead of AAB:
-#   powershell -ExecutionPolicy Bypass -File .\publish_huawei.ps1 -PackageType apk
+#   # Upload AAB instead (requires App Signing enabled in AppGallery Connect):
+#   powershell -ExecutionPolicy Bypass -File .\publish_huawei.ps1 -PackageType aab -Submit
 # ==============================================================================
 
 param(
-    [ValidateSet("aab", "apk")]
-    [string]$PackageType = "aab",
+    [ValidateSet("apk", "aab")]
+    [string]$PackageType = "apk",
     [string]$PackagePath = "",
     [string]$AppId = $env:HUAWEI_APP_ID,
     [string]$ClientId = $env:HUAWEI_CLIENT_ID,
@@ -36,6 +31,7 @@ param(
     [int]$ReleaseType = 1,
     [ValidateSet(0, 1)]
     [int]$ChineseMainlandFlag = 0,
+    [switch]$BuildFirst,
     [switch]$Submit,
     [int]$ParseWaitSeconds = 120
 )
@@ -43,17 +39,58 @@ param(
 $ErrorActionPreference = "Stop"
 
 $baseUrl = "https://connect-api.cloud.huawei.com"
+$secretsFile = Join-Path $PSScriptRoot ".huawei.secrets.json"
 
-if ([string]::IsNullOrWhiteSpace($ClientId) -or [string]::IsNullOrWhiteSpace($ClientSecret)) {
+if (Test-Path $secretsFile -PathType Leaf) {
+    try {
+        $localSecrets = Get-Content -Path $secretsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]::IsNullOrWhiteSpace($ClientId) -and $localSecrets.ClientId) {
+            $ClientId = [string]$localSecrets.ClientId
+        }
+        if ([string]::IsNullOrWhiteSpace($ClientSecret) -and $localSecrets.ClientSecret) {
+            $ClientSecret = [string]$localSecrets.ClientSecret
+        }
+        if ([string]::IsNullOrWhiteSpace($AppId) -and $localSecrets.AppId) {
+            $AppId = [string]$localSecrets.AppId
+        }
+    }
+    catch {
+        Write-Error "Failed to parse ${secretsFile}: $($_.Exception.Message)"
+        exit 1
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($AppId)) {
+    $AppId = "120086739"
+}
+
+if ([string]::IsNullOrWhiteSpace($ClientId) -or
+    [string]::IsNullOrWhiteSpace($ClientSecret) -or
+    $ClientId -like "PUT_YOUR_*" -or
+    $ClientSecret -like "PUT_YOUR_*") {
     Write-Error @"
 Missing Huawei Connect API credentials.
-Set environment variables first:
+Option A (recommended local file, gitignored):
+  Copy '.huawei.secrets.example.json' to '.huawei.secrets.json' and fill ClientId & ClientSecret.
+Option B (environment variables):
   `$env:HUAWEI_CLIENT_ID = '<your_client_id>'
   `$env:HUAWEI_CLIENT_SECRET = '<your_client_secret>'
-Optional:
-  `$env:HUAWEI_APP_ID = '<your_app_id>'
 "@
     exit 1
+}
+
+if ($BuildFirst) {
+    $buildScript = Join-Path $PSScriptRoot "build_mobile_release.ps1"
+    if (-not (Test-Path $buildScript -PathType Leaf)) {
+        Write-Error "Build script not found: $buildScript"
+        exit 1
+    }
+    Write-Host "Building release $PackageType via build_mobile_release.ps1..." -ForegroundColor Cyan
+    & powershell -ExecutionPolicy Bypass -File $buildScript -Target $PackageType
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Build failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
 }
 
 if ([string]::IsNullOrWhiteSpace($PackagePath)) {
@@ -73,14 +110,14 @@ $fileSha256 = (Get-FileHash -Path $PackagePath -Algorithm SHA256).Hash.ToLowerIn
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host " Huawei AppGallery Connect Publishing API Upload" -ForegroundColor Cyan
+Write-Host " App ID  : $AppId ($PackageName)" -ForegroundColor Cyan
 Write-Host " Package : $fileName ($([Math]::Round($fileSize / 1MB, 2)) MB)" -ForegroundColor Cyan
-Write-Host " Pkg ID  : $PackageName" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # ------------------------------------------------------------------------------
 # Step 1: Obtain OAuth2 Access Token
 # ------------------------------------------------------------------------------
-Write-Host "[1/5] Obtaining OAuth2 access token..." -ForegroundColor Yellow
+Write-Host "[1/4] Obtaining OAuth2 access token..." -ForegroundColor Yellow
 $tokenBody = @{
     grant_type    = "client_credentials"
     client_id     = $ClientId
@@ -105,34 +142,9 @@ $apiHeaders = @{
 }
 
 # ------------------------------------------------------------------------------
-# Step 2: Resolve App ID if not provided
+# Step 2: Request OBS Upload URL
 # ------------------------------------------------------------------------------
-if ([string]::IsNullOrWhiteSpace($AppId)) {
-    Write-Host "[2/5] Resolving App ID for package '$PackageName'..." -ForegroundColor Yellow
-    $appIdUri = "$baseUrl/api/publish/v2/appid-list?packageName=$([Uri]::EscapeDataString($PackageName))"
-    $appIdResp = Invoke-RestMethod -Method Get -Uri $appIdUri -Headers $apiHeaders
-
-    if ($appIdResp.ret.code -ne 0) {
-        Write-Error "Huawei appid-list failed (code $($appIdResp.ret.code)): $($appIdResp.ret.msg)"
-        exit 1
-    }
-
-    if (-not $appIdResp.appids -or $appIdResp.appids.Count -eq 0) {
-        Write-Error "No App ID found in AppGallery Connect for package '$PackageName'. Create the app in the console first."
-        exit 1
-    }
-
-    $AppId = $appIdResp.appids[0].value
-    Write-Host "      Resolved App ID: $AppId" -ForegroundColor Green
-}
-else {
-    Write-Host "[2/5] Using provided App ID: $AppId" -ForegroundColor Green
-}
-
-# ------------------------------------------------------------------------------
-# Step 3: Request OBS Upload URL
-# ------------------------------------------------------------------------------
-Write-Host "[3/5] Requesting OBS upload URL..." -ForegroundColor Yellow
+Write-Host "[2/4] Requesting OBS upload URL..." -ForegroundColor Yellow
 $queryParams = @(
     "appId=$([Uri]::EscapeDataString($AppId))",
     "fileName=$([Uri]::EscapeDataString($fileName))",
@@ -162,9 +174,9 @@ if ([string]::IsNullOrWhiteSpace($obsUrl) -or [string]::IsNullOrWhiteSpace($obje
 }
 
 # ------------------------------------------------------------------------------
-# Step 4: Upload Binary via HTTP PUT to OBS
+# Step 3: Upload Binary via HTTP PUT to OBS
 # ------------------------------------------------------------------------------
-Write-Host "[4/5] Uploading $fileName to Huawei OBS..." -ForegroundColor Yellow
+Write-Host "[3/4] Uploading $fileName to Huawei OBS..." -ForegroundColor Yellow
 Add-Type -AssemblyName System.Net.Http
 
 $httpClient = [System.Net.Http.HttpClient]::new()
@@ -211,9 +223,9 @@ finally {
 }
 
 # ------------------------------------------------------------------------------
-# Step 5: Link Uploaded Package to App Version (app-file-info)
+# Step 4: Link Uploaded Package to App Version (app-file-info)
 # ------------------------------------------------------------------------------
-Write-Host "[5/5] Linking package to AppGallery draft (app-file-info)..." -ForegroundColor Yellow
+Write-Host "[4/4] Linking package to AppGallery draft (app-file-info)..." -ForegroundColor Yellow
 $fileInfoPayload = @{
     fileType = 5
     files    = @(
@@ -246,7 +258,7 @@ if ($fileInfoResp.ret.code -ne 0) {
 Write-Host "Package successfully attached to AppGallery draft!" -ForegroundColor Green
 
 # ------------------------------------------------------------------------------
-# Optional Step 6: Submit App for Review
+# Optional Step 5: Submit App for Review
 # ------------------------------------------------------------------------------
 if ($Submit) {
     Write-Host "Waiting $ParseWaitSeconds seconds for Huawei async package parsing..." -ForegroundColor Yellow
@@ -269,6 +281,5 @@ if ($Submit) {
 }
 else {
     Write-Host ""
-    Write-Host "Draft updated. Review store listing/screenshots in AppGallery Connect Console," -ForegroundColor Cyan
-    Write-Host "or re-run with -Submit once ready to send for review." -ForegroundColor Cyan
+    Write-Host "Draft updated. Review in AppGallery Connect Console or re-run with -Submit." -ForegroundColor Cyan
 }

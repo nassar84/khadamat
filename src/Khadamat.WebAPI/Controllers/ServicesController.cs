@@ -200,10 +200,46 @@ public class ServicesController : ControllerBase
         }
         else
         {
-            // If created by Admin: Search for user by service contact phone number
+            // 0. If Admin explicitly selected a user by UserId
+            if (!string.IsNullOrWhiteSpace(command.UserId))
+            {
+                var selectedUser = await _userManager.Users
+                    .FirstOrDefaultAsync(u => u.Id == command.UserId && !u.IsDeleted);
 
-            // 1. If Admin explicitly selected an existing provider profile
-            if (command.ProviderProfileId.HasValue && command.ProviderProfileId.Value > 0)
+                if (selectedUser != null)
+                {
+                    targetUserId = selectedUser.Id;
+                    resolvedPhone = !string.IsNullOrWhiteSpace(selectedUser.PhoneNumber)
+                        ? selectedUser.PhoneNumber
+                        : (!string.IsNullOrWhiteSpace(selectedUser.UserName) ? selectedUser.UserName : command.Phone1);
+
+                    if (!selectedUser.IsProvider || !selectedUser.IsVerified)
+                    {
+                        selectedUser.IsProvider = true;
+                        selectedUser.IsVerified = true;
+                        await _userManager.UpdateAsync(selectedUser);
+                    }
+
+                    try
+                    {
+                        if (_roleManager != null && !await _roleManager.RoleExistsAsync("Provider"))
+                        {
+                            await _roleManager.CreateAsync(new IdentityRole("Provider"));
+                        }
+                        if (!await _userManager.IsInRoleAsync(selectedUser, "Provider"))
+                        {
+                            await _userManager.AddToRoleAsync(selectedUser, "Provider");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[CreateService] Role assignment warning for selected user: {ex.Message}");
+                    }
+                }
+            }
+
+            // 1. If Admin explicitly selected an existing provider profile (fallback / backward-compatibility)
+            if (string.IsNullOrEmpty(targetUserId) && command.ProviderProfileId.HasValue && command.ProviderProfileId.Value > 0)
             {
                 var profile = await _context.ProviderProfiles.FindAsync(command.ProviderProfileId.Value);
                 // If it's a specific provider (not the default "إدارة خدماوي" placeholder), link to that provider:
@@ -363,7 +399,7 @@ public class ServicesController : ControllerBase
             command.UserId = targetUserId ?? currentUserId;
 
             // Link to the user's provider profile if one already exists; otherwise set to null so CreateServiceHandler creates a fresh one for this user!
-            if (!string.IsNullOrEmpty(targetUserId) && targetUserId != currentUserId)
+            if (!string.IsNullOrEmpty(targetUserId))
             {
                 var userProfile = await _context.ProviderProfiles.FirstOrDefaultAsync(p => p.UserId == targetUserId && !p.IsDeleted);
                 command.ProviderProfileId = userProfile?.Id;

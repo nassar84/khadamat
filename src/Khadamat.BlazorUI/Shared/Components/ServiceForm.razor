@@ -23,50 +23,40 @@
             <EditForm Model="@Model" OnValidSubmit="HandleSubmit">
                 <DataAnnotationsValidator />
                 
-                @if (State.IsAdmin || State.IsSuperAdmin)
+                @if ((State.IsAdmin || State.IsSuperAdmin) && Id == 0)
                 {
                     <div class="card border-0 bg-primary-subtle bg-opacity-10 rounded-4 p-3 mb-4 shadow-sm border-start border-primary border-4">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
                             <div class="d-flex align-items-center">
                                 <i class="fa-solid fa-user-shield text-primary fs-5 me-2"></i>
-                                <span class="fw-bold text-primary">خيارات الإدارة وصاحب الخدمة</span>
+                                <span class="fw-bold text-primary">خيارات الإدارة وربط الخدمة بمستخدم</span>
                             </div>
                             <span class="badge bg-primary text-white rounded-pill px-2 py-1 small">لوحة الإدارة</span>
                         </div>
-                        
-                        <div class="row g-3 align-items-center">
-                            <div class="col-md-7">
-                                <label class="form-label fw-bold small text-dark mb-1">
-                                    <i class="fa-solid fa-id-card text-muted me-1"></i> مقدم الخدمة / صاحب الخدمة <span class="text-danger">*</span>
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fw-bold small text-dark mb-2">
+                                    <i class="fa-solid fa-user-check text-primary me-1"></i> ربط الخدمة بمستخدم مسجل (اختياري — بحث ذكي)
                                 </label>
-                                @if (isLoadingProviders)
-                                {
-                                    <div class="text-muted small py-2"><span class="spinner-border spinner-border-sm me-1"></span> جاري تحميل مقدمي الخدمة...</div>
-                                }
-                                else
-                                {
-                                    <select class="form-select rounded-3 border-0 bg-white shadow-sm" @bind="Model.ProviderProfileId" disabled="@ReadOnly">
-                                        <option value="">-- ربط تلقائي برقم الهاتف (إنشاء حساب جديد إذا لم يكن مسجلاً) --</option>
-                                        @foreach (var provider in availableProviders)
-                                        {
-                                            <option value="@provider.Id">@provider.DisplayName</option>
-                                        }
-                                    </select>
-                                }
-                                <div class="form-text x-small text-muted mt-1">
-                                    الافتراضي هو <strong>الربط التلقائي برقم هاتف الخدمة</strong> وإنشاء حساب للمزود، أو يمكنك تحديد مزود مسجل يدوياً.
+                                <SmartUserPicker @bind-SelectedUserId="Model.UserId"
+                                                 @bind-SelectedProviderProfileId="Model.ProviderProfileId"
+                                                 ServicePhone="@Model.Phone1"
+                                                 Disabled="@ReadOnly" />
+                                <div class="form-text x-small text-muted mt-2">
+                                    الافتراضي هو <strong>الربط التلقائي برقم هاتف الخدمة</strong> (أو إنشاء حساب جديد إذا لم يكن مسجلاً)، أو يمكنك البحث الذكي واختيار أي مستخدم يدوياً بالاسم أو الهاتف أو البريد أو المدينة.
                                 </div>
                             </div>
 
-                            <div class="col-md-5">
-                                <div class="form-check form-switch mt-md-4 pt-1">
+                            <div class="col-12 pt-2 border-top border-primary border-opacity-10">
+                                <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" id="autoApproveSwitch" @bind="Model.AutoApprove" disabled="@ReadOnly" />
                                     <label class="form-check-label fw-bold small text-dark" for="autoApproveSwitch">
                                         <i class="fa-solid fa-circle-check text-success me-1"></i> نشر فوري للخدمة
                                     </label>
-                                    <div class="form-text x-small text-muted">
-                                        عند التفعيل، يتم اعتماد ونشر الخدمة فوراً وتخطي قائمة الموافقات المعلقة.
-                                    </div>
+                                    <span class="text-muted x-small ms-2">
+                                        (عند التفعيل، يتم اعتماد ونشر الخدمة فوراً وتخطي قائمة الموافقات المعلقة)
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -617,41 +607,9 @@
          public List<string> Images { get; set; } = new();
          public List<string> MenuImages { get; set; } = new();
 
+         public string? UserId { get; set; }
          public int? ProviderProfileId { get; set; }
          public bool AutoApprove { get; set; } = true;
-    }
-
-    private List<ProviderLookupDto> availableProviders = new();
-    private bool isLoadingProviders = false;
-
-    private async Task LoadProvidersAsync()
-    {
-        if (State.IsAdmin || State.IsSuperAdmin)
-        {
-            isLoadingProviders = true;
-            try
-            {
-                availableProviders = await Api.GetProvidersLookupAsync();
-                if (Id != 0 && (!Model.ProviderProfileId.HasValue || Model.ProviderProfileId.Value == 0))
-                {
-                    var defaultProvider = availableProviders.FirstOrDefault(p => p.BusinessName.Contains("إدارة خدماوي"))
-                                          ?? availableProviders.FirstOrDefault(p => p.UserId == State.UserId)
-                                          ?? availableProviders.FirstOrDefault();
-                    if (defaultProvider != null)
-                    {
-                        Model.ProviderProfileId = defaultProvider.Id;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[ServiceForm] Failed to load providers: {ex.Message}");
-            }
-            finally
-            {
-                isLoadingProviders = false;
-            }
-        }
     }
 
     private List<SpecializationDto> specializations = new();
@@ -935,7 +893,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadProvidersAsync();
         try
         {
             var settings = await Api.GetSettingsAsync();

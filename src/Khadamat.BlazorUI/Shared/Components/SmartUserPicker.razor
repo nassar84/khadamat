@@ -1,0 +1,625 @@
+@using System.Threading
+@using Khadamat.Application.DTOs
+@using Khadamat.BlazorUI.Helpers
+@using Khadamat.BlazorUI.Services
+@using Khadamat.Domain.Common
+@implements IDisposable
+@inject ApiClient Api
+
+<div class="smart-user-picker">
+    @if (selectedUser != null)
+    {
+        <!-- بطاقة المستخدم المختار -->
+        <div class="selected-user-card bg-white rounded-3 p-3 border border-primary border-opacity-50 shadow-sm">
+            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+                    <img src="@DefaultImages.GetUserAvatar(selectedUser.FullName, selectedUser.Gender, selectedUser.ProfileImageUrl)"
+                         class="rounded-circle border flex-shrink-0"
+                         style="width: 44px; height: 44px; object-fit: cover;"
+                         alt="@selectedUser.FullName" />
+                    <div class="overflow-hidden">
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="fw-bold text-dark text-truncate">@selectedUser.FullName</span>
+                            @if (selectedUser.IsProvider || selectedUser.Role == "Provider")
+                            {
+                                <span class="badge bg-primary-subtle text-primary rounded-pill x-small">مقدم خدمة</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary rounded-pill x-small">عميل</span>
+                            }
+                            @if (selectedUser.ServicesCount > 0)
+                            {
+                                <span class="badge bg-info-subtle text-info-emphasis rounded-pill x-small">@selectedUser.ServicesCount خدمة</span>
+                            }
+                            @if (!selectedUser.IsActive)
+                            {
+                                <span class="badge bg-danger-subtle text-danger rounded-pill x-small">حساب معطل</span>
+                            }
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 text-muted x-small mt-1">
+                            @if (!string.IsNullOrWhiteSpace(selectedUser.PhoneNumber))
+                            {
+                                <span dir="ltr"><i class="fa-solid fa-phone text-success me-1"></i>@selectedUser.PhoneNumber</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(selectedUser.Email))
+                            {
+                                <span class="text-truncate" style="max-width: 180px;"><i class="fa-regular fa-envelope me-1"></i>@selectedUser.Email</span>
+                            }
+                            <span><i class="fa-solid fa-location-dot text-danger me-1"></i>@selectedUser.LocationDisplay</span>
+                        </div>
+                    </div>
+                </div>
+
+                @if (!Disabled)
+                {
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 x-small"
+                                @onclick="OpenSearchPanel">
+                            <i class="fa-solid fa-repeat me-1"></i>تغيير
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 x-small"
+                                title="العودة للربط التلقائي برقم الهاتف"
+                                @onclick="ClearSelection">
+                            <i class="fa-solid fa-xmark me-1"></i>تلقائي
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- وضع الربط التلقائي الافتراضي -->
+        <div class="d-flex align-items-center justify-content-between gap-2 bg-white bg-opacity-75 rounded-3 px-3 py-2 border border-dashed mb-2">
+            <div class="d-flex align-items-center gap-2 small text-dark">
+                <i class="fa-solid fa-wand-magic-sparkles text-primary"></i>
+                <span>
+                    <strong>ربط تلقائي برقم هاتف الخدمة</strong>
+                    <span class="text-muted x-small d-none d-sm-inline"> (أو ابحث أدناه لاختيار مستخدم مسجل يدوياً)</span>
+                </span>
+            </div>
+            @if (!isPanelOpen && !Disabled)
+            {
+                <button type="button" class="btn btn-sm btn-primary-subtle text-primary fw-bold rounded-pill px-3 py-1 x-small flex-shrink-0"
+                        @onclick="OpenSearchPanel">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>بحث عن مستخدم
+                </button>
+            }
+        </div>
+    }
+
+    @if (phoneMatchedUser != null && selectedUser == null && !Disabled)
+    {
+        <!-- اقتراح ذكي تلقائي عند تطابق رقم هاتف الخدمة مع مستخدم مسجل -->
+        <div class="alert alert-success border-0 rounded-3 py-2 px-3 mb-2 d-flex align-items-center justify-content-between gap-2 flex-wrap shadow-2xs">
+            <div class="small">
+                <i class="fa-solid fa-lightbulb text-warning me-1"></i>
+                تم العثور على مستخدم مطابق لرقم الهاتف:
+                <strong>@phoneMatchedUser.FullName</strong>
+                @if (!string.IsNullOrWhiteSpace(phoneMatchedUser.PhoneNumber))
+                {
+                    <span class="text-muted ms-1" dir="ltr">(@phoneMatchedUser.PhoneNumber)</span>
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-success rounded-pill px-3 py-1 x-small fw-bold"
+                    @onclick="() => SelectUser(phoneMatchedUser)">
+                <i class="fa-solid fa-link me-1"></i>ربط بهذا المستخدم
+            </button>
+        </div>
+    }
+
+    @if ((isPanelOpen || selectedUser == null) && !Disabled)
+    {
+        <!-- مربع البحث الذكي -->
+        <div class="user-search-container position-relative">
+            <div class="input-group input-group-sm shadow-sm rounded-3 overflow-hidden bg-white border @(isDropdownVisible ? "border-primary" : "border-light-subtle")">
+                <span class="input-group-text bg-white border-0 text-primary">
+                    @if (isSearching)
+                    {
+                        <span class="spinner-border spinner-border-sm" style="width: 14px; height: 14px;"></span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    }
+                </span>
+                <input type="text"
+                       class="form-control border-0 bg-white shadow-none py-2"
+                       placeholder="ابحث بالاسم، رقم الهاتف، اسم المستخدم، البريد، أو المدينة..."
+                       value="@searchTerm"
+                       @oninput="OnSearchInput"
+                       @onfocus="OnSearchFocus"
+                       @onkeydown="OnSearchKeyDown"
+                       autocomplete="off" />
+                @if (!string.IsNullOrEmpty(searchTerm))
+                {
+                    <button type="button" class="btn btn-link text-muted border-0 px-2" title="مسح البحث" @onclick="ClearSearchQuery">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </button>
+                }
+                @if (isDropdownVisible)
+                {
+                    <button type="button" class="btn btn-link text-muted border-0 px-2" title="إغلاق القائمة" @onclick="CloseDropdown">
+                        <i class="fa-solid fa-chevron-up"></i>
+                    </button>
+                }
+            </div>
+
+            @if (isDropdownVisible)
+            {
+                <div class="user-lookup-dropdown bg-white rounded-4 shadow-lg border mt-2 p-2">
+                    <!-- شريط الفلاتر السريعة وعداد النتائج -->
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 px-1 pb-2 mb-2 border-bottom">
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            @foreach (var f in filterOptions)
+                            {
+                                var isFilterActive = activeFilter == f.Key;
+                                <button type="button"
+                                        class="btn btn-sm rounded-pill px-2 py-0 x-small @(isFilterActive ? "btn-primary text-white" : "btn-light text-muted border")"
+                                        style="font-size: 0.74rem; line-height: 1.7;"
+                                        @onclick="() => ChangeFilterAsync(f.Key)">
+                                    @f.Label
+                                </button>
+                            }
+                        </div>
+                        <span class="text-muted x-small">
+                            @if (isSearching && !visibleResults.Any())
+                            {
+                                <span>جاري البحث...</span>
+                            }
+                            else
+                            {
+                                <span>النتائج: <strong>@totalCount</strong></span>
+                            }
+                        </span>
+                    </div>
+
+                    <!-- قائمة النتائج -->
+                    <div class="user-lookup-list overflow-auto" style="max-height: 280px;">
+                        @if (isSearching && !visibleResults.Any())
+                        {
+                            <div class="text-center py-4 text-muted small">
+                                <div class="spinner-border spinner-border-sm text-primary mb-2"></div>
+                                <div>جاري البحث في قائمة المستخدمين...</div>
+                            </div>
+                        }
+                        else if (!visibleResults.Any())
+                        {
+                            <div class="text-center py-4 text-muted small">
+                                <i class="fa-solid fa-user-slash fs-4 mb-2 opacity-50 d-block"></i>
+                                <div>لا يوجد مستخدمون مطابقون لـ "@searchTerm"</div>
+                                <div class="x-small mt-1">يمكنك الإبقاء على «الربط التلقائي برقم الهاتف» لإنشاء حساب جديد عند الحفظ</div>
+                            </div>
+                        }
+                        else
+                        {
+                            @for (int i = 0; i < visibleResults.Count; i++)
+                            {
+                                var user = visibleResults[i];
+                                var idx = i;
+                                var isHighlighted = idx == highlightedIndex;
+                                var isCurrent = selectedUser?.Id == user.Id;
+
+                                <button type="button"
+                                        class="user-lookup-item w-100 text-start btn btn-link text-decoration-none p-2 rounded-3 mb-1 d-flex align-items-center justify-content-between gap-2 @(isCurrent ? "bg-primary-subtle border border-primary" : (isHighlighted ? "bg-light border border-primary-subtle" : "hover-bg-light border border-transparent"))"
+                                        @onclick="() => SelectUser(user)">
+                                    <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+                                        <img src="@DefaultImages.GetUserAvatar(user.FullName, user.Gender, user.ProfileImageUrl)"
+                                             class="rounded-circle border flex-shrink-0"
+                                             style="width: 36px; height: 36px; object-fit: cover;"
+                                             alt="@user.FullName" />
+                                        <div class="overflow-hidden">
+                                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                                <span class="fw-bold text-dark small text-truncate" style="max-width: 190px;">@user.FullName</span>
+                                                @if (!string.IsNullOrWhiteSpace(user.BusinessName) && user.BusinessName != user.FullName)
+                                                {
+                                                    <span class="text-muted x-small text-truncate" style="max-width: 130px;">(@user.BusinessName)</span>
+                                                }
+                                                @if (user.IsProvider || user.Role == "Provider")
+                                                {
+                                                    <span class="badge bg-primary-subtle text-primary rounded-pill" style="font-size: 0.68rem;">مقدم خدمة</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-light text-secondary border rounded-pill" style="font-size: 0.68rem;">عميل</span>
+                                                }
+                                                @if (user.ServicesCount > 0)
+                                                {
+                                                    <span class="badge bg-info-subtle text-info-emphasis rounded-pill" style="font-size: 0.68rem;">@user.ServicesCount خدمة</span>
+                                                }
+                                                @if (!user.IsActive)
+                                                {
+                                                    <span class="badge bg-danger-subtle text-danger rounded-pill" style="font-size: 0.68rem;">معطل</span>
+                                                }
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 text-muted mt-0.5" style="font-size: 0.74rem;">
+                                                @if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+                                                {
+                                                    <span dir="ltr" class="text-dark"><i class="fa-solid fa-phone text-success me-1"></i>@user.PhoneNumber</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-warning-emphasis"><i class="fa-solid fa-phone-slash me-1"></i>بدون هاتف</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(user.UserName) && user.UserName != user.PhoneNumber)
+                                                {
+                                                    <span class="text-truncate" style="max-width: 120px;"><i class="fa-solid fa-at me-1"></i>@user.UserName</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(user.CityName))
+                                                {
+                                                    <span><i class="fa-solid fa-location-dot text-danger me-1"></i>@user.LocationDisplay</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="text-primary x-small flex-shrink-0">
+                                        @if (isCurrent)
+                                        {
+                                            <i class="fa-solid fa-circle-check fs-6"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="fa-solid fa-arrow-left"></i>
+                                        }
+                                    </span>
+                                </button>
+                            }
+
+                            @if (hasMore)
+                            {
+                                <div class="text-center pt-1 pb-1">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill px-4 x-small fw-bold"
+                                            disabled="@isLoadingMore"
+                                            @onclick="LoadMoreAsync">
+                                        @if (isLoadingMore)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-1"></span>
+                                            <span>جاري التحميل...</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="fa-solid fa-angles-down me-1"></i>
+                                            <span>تحميل المزيد (@(totalCount - visibleResults.Count) متبقي)</span>
+                                        }
+                                    </button>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .smart-user-picker .user-lookup-dropdown {
+        position: relative;
+        z-index: 20;
+    }
+    .smart-user-picker .user-lookup-item {
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+        text-align: right;
+    }
+    .smart-user-picker .hover-bg-light:hover {
+        background-color: #f8f9fa;
+        border-color: #dee2e6 !important;
+    }
+    .smart-user-picker .border-dashed {
+        border-style: dashed !important;
+    }
+</style>
+
+@code {
+    [Parameter] public string? SelectedUserId { get; set; }
+    [Parameter] public EventCallback<string?> SelectedUserIdChanged { get; set; }
+
+    [Parameter] public int? SelectedProviderProfileId { get; set; }
+    [Parameter] public EventCallback<int?> SelectedProviderProfileIdChanged { get; set; }
+
+    [Parameter] public string? ServicePhone { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private const int PageSize = 25;
+
+    private string searchTerm = string.Empty;
+    private string activeFilter = "all";
+    private bool isPanelOpen = false;
+    private bool isDropdownVisible = false;
+    private bool isSearching = false;
+    private bool isLoadingMore = false;
+    private bool hasMore = false;
+    private int totalCount = 0;
+    private int highlightedIndex = -1;
+
+    private UserLookupDto? selectedUser;
+    private UserLookupDto? phoneMatchedUser;
+    private string? _lastCheckedServicePhone;
+
+    private List<UserLookupDto> cachedInitialUsers = new();
+    private List<UserLookupDto> visibleResults = new();
+
+    private CancellationTokenSource? _searchCts;
+    private CancellationTokenSource? _phoneMatchCts;
+
+    private static readonly (string Key, string Label)[] filterOptions =
+    {
+        ("all", "الكل"),
+        ("providers", "مقدمو خدمات"),
+        ("clients", "عملاء"),
+        ("no_services", "بدون خدمات")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // تحميل الدفعة الأولى في الخلفية ليكون البحث فورياً عند النقر
+        await ExecuteSearchAsync(reset: true, showSpinner: false);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(SelectedUserId) && (selectedUser == null || selectedUser.Id != SelectedUserId))
+        {
+            var fromCache = visibleResults.FirstOrDefault(u => u.Id == SelectedUserId)
+                            ?? cachedInitialUsers.FirstOrDefault(u => u.Id == SelectedUserId);
+            if (fromCache != null)
+            {
+                selectedUser = fromCache;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(SelectedUserId) && selectedUser != null)
+        {
+            selectedUser = null;
+        }
+
+        // فحص تلقائي إذا كان رقم هاتف الخدمة يطابق مستخدماً مسجلاً
+        var cleanServicePhone = SmartSearchHelper.ExtractComparablePhoneDigits(ServicePhone);
+        if (cleanServicePhone != _lastCheckedServicePhone)
+        {
+            _lastCheckedServicePhone = cleanServicePhone;
+            await CheckPhoneMatchAsync(cleanServicePhone);
+        }
+    }
+
+    private async Task CheckPhoneMatchAsync(string cleanPhone)
+    {
+        _phoneMatchCts?.Cancel();
+        _phoneMatchCts?.Dispose();
+        _phoneMatchCts = null;
+
+        if (string.IsNullOrEmpty(cleanPhone) || cleanPhone.Length < 8 || selectedUser != null)
+        {
+            phoneMatchedUser = null;
+            return;
+        }
+
+        // فحص محلي سريع أولاً
+        var localMatch = cachedInitialUsers.FirstOrDefault(u =>
+            SmartSearchHelper.MatchPhone(u.PhoneNumber, cleanPhone) ||
+            SmartSearchHelper.MatchPhone(u.UserName, cleanPhone));
+
+        if (localMatch != null)
+        {
+            phoneMatchedUser = localMatch;
+            return;
+        }
+
+        _phoneMatchCts = new CancellationTokenSource();
+        var token = _phoneMatchCts.Token;
+
+        try
+        {
+            await Task.Delay(350, token);
+            var res = await Api.LookupAdminUsersAsync(cleanPhone, "all", 0, 5, token);
+            if (!token.IsCancellationRequested)
+            {
+                phoneMatchedUser = res.Items.FirstOrDefault(u =>
+                    SmartSearchHelper.MatchPhone(u.PhoneNumber, cleanPhone) ||
+                    SmartSearchHelper.MatchPhone(u.UserName, cleanPhone));
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[SmartUserPicker] Phone match check error: {ex.Message}");
+        }
+    }
+
+    private async Task OpenSearchPanel()
+    {
+        isPanelOpen = true;
+        isDropdownVisible = true;
+        highlightedIndex = -1;
+        if (!visibleResults.Any())
+        {
+            await ExecuteSearchAsync(reset: true, showSpinner: true);
+        }
+    }
+
+    private void CloseDropdown()
+    {
+        isDropdownVisible = false;
+        if (selectedUser != null)
+        {
+            isPanelOpen = false;
+        }
+    }
+
+    private async Task OnSearchFocus()
+    {
+        isDropdownVisible = true;
+        if (!visibleResults.Any() && !isSearching)
+        {
+            await ExecuteSearchAsync(reset: true, showSpinner: true);
+        }
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? string.Empty;
+        isDropdownVisible = true;
+        highlightedIndex = -1;
+
+        // فلترة فورية على النتائج المحملة مسبقاً أثناء انتظار الخادم
+        if (cachedInitialUsers.Any() && activeFilter == "all" && !string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var instant = cachedInitialUsers
+                .Select(u => new
+                {
+                    User = u,
+                    Score = SmartSearchHelper.ScoreUserMatch(searchTerm, u.FullName, u.PhoneNumber, u.UserName, u.Email, u.BusinessName, u.CityName)
+                })
+                .Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score)
+                .Take(PageSize)
+                .Select(x => x.User)
+                .ToList();
+
+            if (instant.Any())
+            {
+                visibleResults = instant;
+            }
+        }
+
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _searchCts = new CancellationTokenSource();
+        var token = _searchCts.Token;
+
+        try
+        {
+            isSearching = true;
+            await Task.Delay(220, token);
+            await ExecuteSearchAsync(reset: true, showSpinner: true, cancellationToken: token);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task ClearSearchQuery()
+    {
+        searchTerm = string.Empty;
+        highlightedIndex = -1;
+        await ExecuteSearchAsync(reset: true, showSpinner: true);
+    }
+
+    private async Task ChangeFilterAsync(string filterKey)
+    {
+        if (activeFilter == filterKey) return;
+        activeFilter = filterKey;
+        highlightedIndex = -1;
+        await ExecuteSearchAsync(reset: true, showSpinner: true);
+    }
+
+    private async Task OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseDropdown();
+            return;
+        }
+
+        if (!isDropdownVisible || !visibleResults.Any()) return;
+
+        if (e.Key == "ArrowDown")
+        {
+            highlightedIndex = (highlightedIndex + 1) % visibleResults.Count;
+        }
+        else if (e.Key == "ArrowUp")
+        {
+            highlightedIndex = highlightedIndex <= 0 ? visibleResults.Count - 1 : highlightedIndex - 1;
+        }
+        else if (e.Key == "Enter" && highlightedIndex >= 0 && highlightedIndex < visibleResults.Count)
+        {
+            await SelectUser(visibleResults[highlightedIndex]);
+        }
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (isLoadingMore || !hasMore) return;
+        isLoadingMore = true;
+        try
+        {
+            var res = await Api.LookupAdminUsersAsync(searchTerm, activeFilter, visibleResults.Count, PageSize);
+            if (res.Items.Any())
+            {
+                var existingIds = visibleResults.Select(x => x.Id).ToHashSet();
+                visibleResults.AddRange(res.Items.Where(x => !existingIds.Contains(x.Id)));
+            }
+            totalCount = res.TotalCount;
+            hasMore = res.HasMore;
+        }
+        finally
+        {
+            isLoadingMore = false;
+        }
+    }
+
+    private async Task ExecuteSearchAsync(bool reset, bool showSpinner, CancellationToken cancellationToken = default)
+    {
+        if (showSpinner) isSearching = true;
+        try
+        {
+            var res = await Api.LookupAdminUsersAsync(searchTerm, activeFilter, 0, PageSize, cancellationToken);
+            if (cancellationToken.IsCancellationRequested) return;
+
+            visibleResults = res.Items ?? new List<UserLookupDto>();
+            totalCount = res.TotalCount;
+            hasMore = res.HasMore;
+
+            if (string.IsNullOrWhiteSpace(searchTerm) && activeFilter == "all" && visibleResults.Any())
+            {
+                cachedInitialUsers = new List<UserLookupDto>(visibleResults);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[SmartUserPicker] Search error: {ex.Message}");
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                isSearching = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task SelectUser(UserLookupDto user)
+    {
+        selectedUser = user;
+        phoneMatchedUser = null;
+        isDropdownVisible = false;
+        isPanelOpen = false;
+        highlightedIndex = -1;
+
+        await SelectedUserIdChanged.InvokeAsync(user.Id);
+        await SelectedProviderProfileIdChanged.InvokeAsync(user.ProviderProfileId);
+    }
+
+    private async Task ClearSelection()
+    {
+        selectedUser = null;
+        isPanelOpen = false;
+        isDropdownVisible = false;
+
+        await SelectedUserIdChanged.InvokeAsync(null);
+        await SelectedProviderProfileIdChanged.InvokeAsync(null);
+
+        var cleanServicePhone = SmartSearchHelper.ExtractComparablePhoneDigits(ServicePhone);
+        await CheckPhoneMatchAsync(cleanServicePhone);
+    }
+
+    public void Dispose()
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _phoneMatchCts?.Cancel();
+        _phoneMatchCts?.Dispose();
+    }
+}

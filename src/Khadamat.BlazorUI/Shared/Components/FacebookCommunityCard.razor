@@ -1,0 +1,379 @@
+@using Khadamat.BlazorUI.State
+@using Khadamat.BlazorUI.Helpers
+@inject AppState State
+
+@{
+    var fbUrl = AppShareHelper.GetFacebookPageUrl(State);
+    var appName = !string.IsNullOrEmpty(State.AppNameAr) ? State.AppNameAr : (!string.IsNullOrEmpty(State.AppName) ? State.AppName : "خدماوي");
+}
+
+@if (Compact)
+{
+    <a href="@fbUrl"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="fb-community-compact text-decoration-none @CssClass"
+       @onclick="HandleClick"
+       title="تابع صفحة @appName الرسمية على فيسبوك">
+        <div class="fb-cc-icon">
+            <i class="fa-brands fa-facebook-f"></i>
+        </div>
+        <div class="fb-cc-body">
+            <div class="fb-cc-title">
+                <span>صفحة @appName الرسمية</span>
+                <i class="fa-solid fa-circle-check fb-verified-mini" title="الصفحة الرسمية"></i>
+            </div>
+            <div class="fb-cc-sub">أخبار المجتمع • الخدمات الجديدة • العروض</div>
+        </div>
+        <span class="fb-cc-cta">
+            متابعة <i class="fa-solid fa-arrow-left ms-1"></i>
+        </span>
+    </a>
+}
+else
+{
+    <a href="@fbUrl"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="fb-community-banner d-block text-decoration-none @CssClass"
+       @onclick="HandleClick">
+        <div class="fb-glow-orb fb-glow-1" aria-hidden="true"></div>
+        <div class="fb-glow-orb fb-glow-2" aria-hidden="true"></div>
+        <div class="fb-bg-watermark" aria-hidden="true">
+            <i class="fa-brands fa-facebook"></i>
+        </div>
+
+        <div class="fb-banner-inner">
+            <div class="fb-banner-main">
+                <div class="fb-badges-row mb-2">
+                    <span class="fb-official-pill">
+                        <i class="fa-brands fa-facebook-f"></i>
+                        <span>الصفحة الرسمية على فيسبوك</span>
+                    </span>
+                    <span class="fb-verified-pill">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span>مجتمع @appName</span>
+                    </span>
+                </div>
+
+                <h5 class="fb-banner-title mb-2">
+                    تابع صفحة @appName الرسمية واشترك بها الآن!
+                </h5>
+
+                <p class="fb-banner-desc mb-3">
+                    كن قريباً من مجتمع @appName وتابع أحدث الأخبار، والجديد في المنصة، والخدمات المضافة يومياً، وأقوى العروض والخصومات فور نشرها.
+                </p>
+
+                <div class="fb-topics-row mb-3">
+                    <span class="fb-topic-chip"><i class="fa-solid fa-bullhorn"></i> أخبار مجتمع @appName</span>
+                    <span class="fb-topic-chip"><i class="fa-solid fa-circle-plus"></i> كل جديد والخدمات المضافة</span>
+                    <span class="fb-topic-chip"><i class="fa-solid fa-tags"></i> العروض الحصرية</span>
+                </div>
+
+                <div class="fb-cta-row">
+                    <span class="fb-cta-btn">
+                        <i class="fa-brands fa-facebook"></i>
+                        <span>متابعة والاشتراك في الصفحة</span>
+                        <i class="fa-solid fa-arrow-left fb-cta-arrow"></i>
+                    </span>
+                </div>
+            </div>
+
+            <div class="fb-banner-emblem d-none d-sm-flex" aria-hidden="true">
+                <div class="fb-emblem-ring">
+                    <i class="fa-brands fa-facebook-f"></i>
+                </div>
+            </div>
+        </div>
+    </a>
+}
+
+<style>
+    /* ── Compact Sidebar Variant ── */
+    .fb-community-compact {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #1877f2 0%, #1d4ed8 100%);
+        color: #fff;
+        box-shadow: 0 6px 18px rgba(24, 119, 242, 0.25);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .fb-community-compact:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(24, 119, 242, 0.35);
+        color: #fff;
+    }
+
+    .fb-cc-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        flex-shrink: 0;
+        color: #fff;
+    }
+
+    .fb-cc-body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .fb-cc-title {
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .fb-verified-mini {
+        font-size: 0.72rem;
+        color: #bae6fd;
+    }
+
+    .fb-cc-sub {
+        font-size: 0.68rem;
+        color: rgba(255, 255, 255, 0.85);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .fb-cc-cta {
+        background: #fff;
+        color: #1877f2;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    /* ── Full Community Showcase Banner ── */
+    .fb-community-banner {
+        position: relative;
+        overflow: hidden;
+        border-radius: 22px;
+        padding: 22px 24px;
+        background: linear-gradient(135deg, #1877f2 0%, #1d4ed8 55%, #1e3a8a 100%);
+        color: #ffffff;
+        box-shadow: 0 14px 32px rgba(24, 119, 242, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .fb-community-banner:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 18px 40px rgba(24, 119, 242, 0.36);
+        color: #ffffff;
+    }
+
+    .fb-community-banner:active {
+        transform: scale(0.99);
+    }
+
+    .fb-glow-orb {
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .fb-glow-1 {
+        width: 220px;
+        height: 220px;
+        top: -90px;
+        left: -60px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
+    }
+
+    .fb-glow-2 {
+        width: 170px;
+        height: 170px;
+        bottom: -70px;
+        right: -40px;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 70%);
+    }
+
+    .fb-bg-watermark {
+        position: absolute;
+        left: 16px;
+        bottom: -24px;
+        font-size: 7.5rem;
+        color: rgba(255, 255, 255, 0.08);
+        transform: rotate(-12deg);
+        pointer-events: none;
+        line-height: 1;
+    }
+
+    .fb-banner-inner {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+    }
+
+    .fb-banner-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .fb-badges-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .fb-official-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.32);
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: #fff;
+    }
+
+    .fb-verified-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: rgba(16, 185, 129, 0.24);
+        border: 1px solid rgba(167, 243, 208, 0.45);
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #ecfdf5;
+    }
+
+    .fb-banner-title {
+        font-size: 1.18rem;
+        font-weight: 800;
+        color: #fff;
+        line-height: 1.4;
+    }
+
+    .fb-banner-desc {
+        font-size: 0.86rem;
+        color: rgba(255, 255, 255, 0.92);
+        line-height: 1.6;
+        max-width: 640px;
+    }
+
+    .fb-topics-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .fb-topic-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        padding: 4px 11px;
+        border-radius: 10px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #fff;
+    }
+
+    .fb-cta-row {
+        display: flex;
+        align-items: center;
+    }
+
+    .fb-cta-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ffffff;
+        color: #1877f2;
+        padding: 9px 20px;
+        border-radius: 999px;
+        font-size: 0.88rem;
+        font-weight: 800;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+        transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .fb-community-banner:hover .fb-cta-btn {
+        transform: scale(1.03);
+        background: #f8fafc;
+    }
+
+    .fb-banner-emblem {
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fb-emblem-ring {
+        width: 78px;
+        height: 78px;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.18);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.35rem;
+        color: #ffffff;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.15);
+        backdrop-filter: blur(8px);
+    }
+
+    @@media (max-width: 576px) {
+        .fb-community-banner {
+            padding: 18px 16px;
+            border-radius: 18px;
+        }
+        .fb-banner-title {
+            font-size: 1.04rem;
+        }
+        .fb-banner-desc {
+            font-size: 0.81rem;
+        }
+        .fb-cta-btn {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public bool Compact { get; set; } = false;
+    [Parameter] public string CssClass { get; set; } = "";
+    [Parameter] public EventCallback OnOpened { get; set; }
+
+    private async Task HandleClick()
+    {
+        if (OnOpened.HasDelegate)
+        {
+            await OnOpened.InvokeAsync();
+        }
+    }
+}

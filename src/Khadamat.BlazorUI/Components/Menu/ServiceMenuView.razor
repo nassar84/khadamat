@@ -62,37 +62,43 @@
 
         <!-- شريط التنقل بين المجموعات / الأقسام (أفقي وسهل التمرير) -->
         <div class="menu-nav-wrapper">
-            <div class="menu-category-nav" id="menu-category-nav" @ref="_navRef">
-                <!-- زر عرض الكل -->
-                <button id="menu-cat-btn-0"
-                        class="menu-cat-btn @(_selectedCategoryId == 0 ? "active" : "")"
-                        @onclick="() => SelectCategory(0)">
-                    <span class="cat-icon">🍽️</span>
-                    <span class="cat-name">الكل</span>
-                    <span class="cat-badge">@GetTotalItemsCount()</span>
+            <div class="menu-nav-scroll-container">
+                <button type="button" class="menu-scroll-hint-btn right-hint" @onclick="() => ScrollCategories(180)" title="تمرير لليمين" aria-label="تمرير لليمين">
+                    <i class="fa-solid fa-chevron-right"></i>
                 </button>
-
-                @foreach (var cat in VisibleCategories)
-                {
-                    var isSelected = _selectedCategoryId == cat.Id;
-                    <button id="menu-cat-btn-@cat.Id"
-                            class="menu-cat-btn @(isSelected ? "active" : "")"
-                            @onclick="() => SelectCategory(cat.Id)">
-                        @if (!string.IsNullOrEmpty(cat.Icon))
-                        {
-                            <span class="cat-icon">@cat.Icon</span>
-                        }
-                        <span class="cat-name">@cat.Name</span>
-                        <span class="cat-badge">@cat.Items.Count</span>
+                <div class="menu-category-nav" id="menu-category-nav" @ref="_navRef">
+                    <!-- زر عرض الكل -->
+                    <button id="menu-cat-btn-0"
+                            class="menu-cat-btn @(_selectedCategoryId == 0 ? "active" : "")"
+                            @onclick="() => SelectCategory(0)">
+                        <span class="cat-icon">🍽️</span>
+                        <span class="cat-name">الكل</span>
+                        <span class="cat-badge">@GetTotalItemsCount()</span>
                     </button>
-                }
+
+                    @foreach (var cat in VisibleCategories)
+                    {
+                        var isSelected = _selectedCategoryId == cat.Id;
+                        <button id="menu-cat-btn-@cat.Id"
+                                class="menu-cat-btn @(isSelected ? "active" : "")"
+                                @onclick="() => SelectCategory(cat.Id)">
+                            @if (!string.IsNullOrEmpty(cat.Icon))
+                            {
+                                <span class="cat-icon">@cat.Icon</span>
+                            }
+                            <span class="cat-name">@cat.Name</span>
+                            <span class="cat-badge">@cat.Items.Count</span>
+                        </button>
+                    }
+                </div>
+                <button type="button" class="menu-scroll-hint-btn left-hint" @onclick="() => ScrollCategories(-180)" title="تمرير لليسار" aria-label="تمرير لليسار">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
             </div>
         </div>
 
         <!-- نقطة الانزلاق (Anchor) للتمرير السلس إليها عند اختيار مجموعة -->
         <div id="menu-content-anchor" class="menu-content-anchor"></div>
-
-        <TransactionDisclaimer Compact="true" CssClass="mb-3" />
 
         <!-- نتائج البحث إن وجدت -->
         @if (!string.IsNullOrWhiteSpace(_searchQuery))
@@ -283,6 +289,15 @@
             .ToList();
     }
 
+    private async Task ScrollCategories(int offset)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", $"document.getElementById('menu-category-nav')?.scrollBy({{ left: {offset}, behavior: 'smooth' }})");
+        }
+        catch { }
+    }
+
     private async Task SelectCategory(int categoryId)
     {
         _selectedCategoryId = categoryId;
@@ -436,14 +451,73 @@
         box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.04);
     }
 
+    .menu-nav-scroll-container {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
     .menu-category-nav {
         display: flex;
         gap: 8px;
         overflow-x: auto;
-        padding: 4px 2px;
+        padding: 4px 28px;
         scrollbar-width: none;
         -ms-overflow-style: none;
         scroll-behavior: smooth;
+        width: 100%;
+    }
+
+    .menu-scroll-hint-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 5;
+        width: 28px;
+        height: 34px;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: var(--bs-primary, #0d6efd);
+        font-size: 0.78rem;
+        padding: 0;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .menu-scroll-hint-btn.right-hint {
+        right: -4px;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0.96) 55%, rgba(255, 255, 255, 0));
+        border-radius: 0 12px 12px 0;
+    }
+
+    .menu-scroll-hint-btn.left-hint {
+        left: -4px;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0.96) 55%, rgba(255, 255, 255, 0));
+        border-radius: 12px 0 0 12px;
+    }
+
+    .menu-scroll-hint-btn.left-hint i {
+        animation: nudgeLeft 1.6s ease-in-out infinite;
+    }
+
+    .menu-scroll-hint-btn.right-hint i {
+        animation: nudgeRight 1.6s ease-in-out infinite;
+    }
+
+    .menu-scroll-hint-btn:hover {
+        color: #0a58ca;
+    }
+
+    @@keyframes nudgeLeft {
+        0%, 100% { transform: translateX(0); opacity: 0.75; }
+        50% { transform: translateX(-3px); opacity: 1; }
+    }
+
+    @@keyframes nudgeRight {
+        0%, 100% { transform: translateX(0); opacity: 0.75; }
+        50% { transform: translateX(3px); opacity: 1; }
     }
 
     .menu-category-nav::-webkit-scrollbar {

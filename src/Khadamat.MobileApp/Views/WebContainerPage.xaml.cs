@@ -708,6 +708,7 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
             url.Contains("wa.me") ||
             url.Contains("api.whatsapp.com") ||
             url.Contains("facebook.com/sharer") ||
+            (url.Contains("facebook.com/", StringComparison.OrdinalIgnoreCase) && !url.Contains("dialog/oauth", StringComparison.OrdinalIgnoreCase) && !url.Contains("/login", StringComparison.OrdinalIgnoreCase)) ||
             url.Contains("t.me/share") ||
             url.Contains("play.google.com/store"))
         {

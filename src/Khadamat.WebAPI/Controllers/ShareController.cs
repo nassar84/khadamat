@@ -241,7 +241,7 @@ public class ShareController : ControllerBase
 
         // App download & official social URLs
         var appStoreUrl = "https://play.google.com/store/apps/details?id=com.nassar84.khadamawy";
-        var fbPageUrl = "https://www.facebook.com/share/1bpy2Jh2NF/";
+        var fbPageUrl = "https://www.facebook.com/1449319534921261";
 
         // OG description — Must be PROMOTIONAL with app invitation and download link
         var inviteText = $"📲 حمّل تطبيق ومنصة خدماوي مجاناً وتصفح آلاف الخدمات والمهنيين وتواصل مباشرة: {appStoreUrl} | تابع صفحتنا على فيسبوك: {fbPageUrl}";
