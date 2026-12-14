@@ -176,11 +176,51 @@
             }
             else
             {
-                <Virtualize Items="@services" Context="service" OverscanCount="3">
-                    <div class="col-12 col-md-6">
-                        <ServiceCard Service="service" OnClick="OnServiceSelected" />
+                var hasSpecializations = services.Any(s => !string.IsNullOrWhiteSpace(s.Specialization));
+                @if (hasSpecializations)
+                {
+                    var groupedServices = services
+                        .GroupBy(s => string.IsNullOrWhiteSpace(s.Specialization) ? "خدمات أخرى" : s.Specialization.Trim())
+                        .OrderBy(g => g.Key == "خدمات أخرى" ? 1 : 0)
+                        .ThenBy(g => g.Key)
+                        .ToList();
+
+                    <div class="col-12 d-flex flex-column gap-4">
+                        @foreach (var group in groupedServices)
+                        {
+                            var groupList = group.ToList();
+                            <div class="specialization-strip rounded-4 p-3 shadow-sm border bg-white animate-fade-in">
+                                <div class="d-flex align-items-center justify-content-between pb-2 mb-3 border-bottom">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fw-bold">
+                                            <i class="fa-solid fa-layer-group me-1"></i>التخصص
+                                        </span>
+                                        <h5 class="fw-bold mb-0 text-dark">@group.Key</h5>
+                                    </div>
+                                    <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 fw-semibold">
+                                        @groupList.Count @(groupList.Count == 1 ? "خدمة" : "خدمات")
+                                    </span>
+                                </div>
+                                <div class="row g-3">
+                                    @foreach (var service in groupList)
+                                    {
+                                        <div class="col-12 col-md-6">
+                                            <ServiceCard Service="service" OnClick="OnServiceSelected" />
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
                     </div>
-                </Virtualize>
+                }
+                else
+                {
+                    <Virtualize Items="@services" Context="service" OverscanCount="3">
+                        <div class="col-12 col-md-6">
+                            <ServiceCard Service="service" OnClick="OnServiceSelected" />
+                        </div>
+                    </Virtualize>
+                }
 
                 @if (services.Count < totalCount)
                 {

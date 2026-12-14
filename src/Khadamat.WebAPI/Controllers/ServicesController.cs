@@ -336,7 +336,26 @@ public class ServicesController : ControllerBase
                             CreatedAt = DateTime.UtcNow
                         };
 
-                        var createResult = await _userManager.CreateAsync(newUser, "Khadamat123");
+                        var softDeleted = await _userManager.Users
+                            .IgnoreQueryFilters()
+                            .Where(u => u.IsDeleted && (u.UserName == standardPhone || u.NormalizedUserName == standardPhone.ToUpperInvariant() || u.PhoneNumber == standardPhone))
+                            .ToListAsync();
+                        foreach (var oldUser in softDeleted)
+                        {
+                            var suffix = $"_del_{DateTime.UtcNow.Ticks}";
+                            if (!string.IsNullOrEmpty(oldUser.UserName))
+                            {
+                                oldUser.UserName = $"{oldUser.UserName}{suffix}";
+                                oldUser.NormalizedUserName = oldUser.UserName.ToUpperInvariant();
+                            }
+                            if (!string.IsNullOrEmpty(oldUser.PhoneNumber))
+                            {
+                                oldUser.PhoneNumber = $"{oldUser.PhoneNumber}{suffix}";
+                            }
+                            await _userManager.UpdateAsync(oldUser);
+                        }
+
+                        var createResult = await _userManager.CreateAsync(newUser, standardPhone);
                         if (createResult.Succeeded)
                         {
                             targetUserId = newUser.Id;
@@ -520,7 +539,7 @@ public class ServicesController : ControllerBase
         var baseUrl = GetBaseUrl();
         var serviceUrl = $"{baseUrl}/service/{serviceId}";
         var phoneForMsg = resolvedPhone ?? command.Phone1 ?? command.WhatsApp ?? "";
-        var defaultPassword = "Khadamat123";
+        var defaultPassword = !string.IsNullOrWhiteSpace(phoneForMsg) ? phoneForMsg : "Khadamat123";
         var serviceTitle = service?.Name ?? command.Title;
 
         var welcomeMessage =

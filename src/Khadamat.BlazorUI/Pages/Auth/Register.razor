@@ -69,25 +69,7 @@
                 </div>
 
                 <div class="col-md-6 mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label class="form-label mb-0">اسم المستخدم</label>
-                        @if (!string.IsNullOrWhiteSpace(registerModel.PhoneNumber) && registerModel.UserName != registerModel.PhoneNumber)
-                        {
-                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none xx-small text-primary fw-semibold" @onclick="UsePhoneAsUserName">
-                                <i class="fas fa-mobile-alt me-1"></i>استخدام رقم الهاتف
-                            </button>
-                        }
-                    </div>
-                    <div class="input-group">
-                         <span class="input-group-text glass-input-addon"><i class="fas fa-user-tag"></i></span>
-                         <input value="@registerModel.UserName" @oninput="OnUserNameInput" class="form-control glass-input allow-all-chars" placeholder="مثال: 01012345678 أو ahmed_2024" autocomplete="username" inputmode="text" dir="auto" data-allow-all="true" />
-                    </div>
-                    <div class="form-text xx-small text-muted"><i class="fas fa-info-circle me-1"></i>يمكنك استخدام رقم هاتفك كاسم مستخدم لتسجيل الدخول بسهولة</div>
-                    <ValidationMessage For="@(() => registerModel.UserName)" />
-                </div>
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">البريد الإلكتروني</label>
+                    <label class="form-label">البريد الإلكتروني <span class="text-muted small fw-normal">(اختياري)</span></label>
                     <div class="input-group">
                          <span class="input-group-text glass-input-addon"><i class="fas fa-envelope"></i></span>
                          <InputText @bind-Value="registerModel.Email" class="form-control glass-input" placeholder="example@mail.com" />
@@ -96,11 +78,12 @@
                 </div>
 
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">رقم الهاتف</label>
+                    <label class="form-label">رقم الهاتف <span class="text-primary small fw-normal">(سيكون هو اسم المستخدم)</span></label>
                     <div class="input-group">
                          <span class="input-group-text glass-input-addon"><i class="fas fa-phone"></i></span>
                          <input value="@registerModel.PhoneNumber" @oninput="OnPhoneNumberInput" type="tel" dir="ltr" lang="en" inputmode="tel" class="form-control glass-input text-start" placeholder="01xxxxxxxxx" pattern="[0-9]*" />
                     </div>
+                    <div class="form-text xx-small text-muted"><i class="fas fa-info-circle me-1"></i>سيكون رقم الهاتف هو اسم المستخدم الخاص بك لتسجيل الدخول</div>
                      <ValidationMessage For="@(() => registerModel.PhoneNumber)" />
                 </div>
 
@@ -150,7 +133,7 @@
                     <label class="form-label">كلمة المرور</label>
                     <div class="input-group">
                         <span class="input-group-text glass-input-addon"><i class="fas fa-lock"></i></span>
-                        <InputText type="@(showPassword ? "text" : "password")" @bind-Value="registerModel.Password" class="form-control glass-input flex-grow-1" placeholder="••••••••" />
+                        <InputText type="@(showPassword ? "text" : "password")" @bind-Value="registerModel.Password" class="form-control glass-input flex-grow-1" placeholder="••••••••" autocomplete="new-password" />
                         <button type="button" class="btn input-group-text glass-input-addon" @onclick="TogglePasswordVisibility" aria-label="إظهار أو إخفاء كلمة المرور">
                             <i class="fa-solid @(showPassword ? "fa-eye-slash" : "fa-eye")"></i>
                         </button>
@@ -162,7 +145,7 @@
                     <label class="form-label">تأكيد كلمة المرور</label>
                     <div class="input-group">
                         <span class="input-group-text glass-input-addon"><i class="fas fa-lock"></i></span>
-                        <InputText type="@(showConfirmPassword ? "text" : "password")" @bind-Value="confirmPassword" class="form-control glass-input flex-grow-1" placeholder="••••••••" />
+                        <InputText type="@(showConfirmPassword ? "text" : "password")" @bind-Value="confirmPassword" class="form-control glass-input flex-grow-1" placeholder="••••••••" autocomplete="new-password" />
                         <button type="button" class="btn input-group-text glass-input-addon" @onclick="ToggleConfirmPasswordVisibility" aria-label="إظهار أو إخفاء كلمة المرور">
                             <i class="fa-solid @(showConfirmPassword ? "fa-eye-slash" : "fa-eye")"></i>
                         </button>
@@ -563,8 +546,19 @@
 
     private void OnUserNameInput(ChangeEventArgs e)
     {
-        registerModel.UserName = e.Value?.ToString() ?? string.Empty;
-        isUserNameManuallyEdited = !string.IsNullOrWhiteSpace(registerModel.UserName) && registerModel.UserName != registerModel.PhoneNumber;
+        var val = e.Value?.ToString() ?? string.Empty;
+        registerModel.UserName = val;
+        isUserNameManuallyEdited = !string.IsNullOrWhiteSpace(val) && val != registerModel.PhoneNumber;
+
+        var trimmed = val.Trim();
+        if (!string.IsNullOrEmpty(trimmed) && System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^\+?[0-9]+$"))
+        {
+            registerModel.PhoneNumber = trimmed;
+            if (!isWhatsAppManuallyEdited)
+            {
+                registerModel.WhatsApp = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeForWhatsApp(trimmed);
+            }
+        }
     }
 
     private void OnPhoneNumberInput(ChangeEventArgs e)
@@ -572,6 +566,7 @@
         var raw = e.Value?.ToString() ?? string.Empty;
         var previousPhone = registerModel.PhoneNumber;
         registerModel.PhoneNumber = raw;
+        registerModel.UserName = raw;
         if (!isWhatsAppManuallyEdited)
         {
             registerModel.WhatsApp = Khadamat.Domain.Common.PhoneNumberHelper.NormalizeForWhatsApp(raw);
@@ -719,12 +714,8 @@
                             if (isProvider && !AppState.IsAdmin)
                             {
                                 AppState.IsProviderMode = true;
-                                Navigation.NavigateTo("/provider/dashboard");
                             }
-                            else
-                            {
-                                Navigation.NavigateTo("/");
-                            }
+                            Navigation.NavigateTo("/", forceLoad: true);
                         }
                     }
                     else if (!string.IsNullOrEmpty(result.Error) && result.Error != "user_cancelled")

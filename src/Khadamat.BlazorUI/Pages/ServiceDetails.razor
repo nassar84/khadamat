@@ -3102,35 +3102,51 @@
                             State.IsAdmin;
 
                 _isRealAdmin = isAdm;
+                _isOwner = !string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(current?.UserId) && string.Equals(current.UserId, myUserId, StringComparison.OrdinalIgnoreCase);
+                await InvokeAsync(StateHasChanged);
 
-                var profile = await AuthService.GetProfileAsync();
-                if (profile?.Success == true && profile.Data != null)
+                try
                 {
-                    if (!string.IsNullOrEmpty(profile.Data.Id))
+                    var profile = await AuthService.GetProfileAsync();
+                    if (profile?.Success == true && profile.Data != null)
                     {
-                        myUserId = profile.Data.Id;
-                    }
-                    if (profile.Data.Roles.Any(r => r == "Admin" || r == "SuperAdmin" || r == "SystemAdmin"))
-                    {
-                        _isRealAdmin = true;
+                        if (!string.IsNullOrEmpty(profile.Data.Id))
+                        {
+                            myUserId = profile.Data.Id;
+                        }
+                        if (profile.Data.Roles.Any(r => r == "Admin" || r == "SuperAdmin" || r == "SystemAdmin"))
+                        {
+                            _isRealAdmin = true;
+                        }
+                        _isOwner = !string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(current?.UserId) && string.Equals(current.UserId, myUserId, StringComparison.OrdinalIgnoreCase);
+                        await InvokeAsync(StateHasChanged);
                     }
                 }
-
-                _isOwner = !string.IsNullOrEmpty(myUserId) && !string.IsNullOrEmpty(current?.UserId) && string.Equals(current.UserId, myUserId, StringComparison.OrdinalIgnoreCase);
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Profile check error: {ex.Message}");
+                }
 
                 // Sync favorite status
-                if (State.FavoriteServiceIds.Any())
+                try
                 {
-                    current.IsFavorite = State.IsServiceFavorite(current.Id);
-                }
-                else
-                {
-                    var favIds = await Api.GetMyFavoriteIdsAsync();
-                    if (favIds.Any())
+                    if (State.FavoriteServiceIds.Any())
                     {
-                        State.FavoriteServiceIds = new HashSet<int>(favIds);
                         current.IsFavorite = State.IsServiceFavorite(current.Id);
                     }
+                    else
+                    {
+                        var favIds = await Api.GetMyFavoriteIdsAsync();
+                        if (favIds.Any())
+                        {
+                            State.FavoriteServiceIds = new HashSet<int>(favIds);
+                            current.IsFavorite = State.IsServiceFavorite(current.Id);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Favorite sync error: {ex.Message}");
                 }
 
                 await InvokeAsync(StateHasChanged);

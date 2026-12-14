@@ -186,9 +186,9 @@
     private async Task SaveChanges(ServiceForm.ServiceFormModel submittedModel)
     {
          // Validation
-        if (submittedModel.CategoryId == null && submittedModel.SubCategoryId == null)
+        if (submittedModel.MainCategoryId == null && submittedModel.CategoryId == null && submittedModel.SubCategoryId == null)
         {
-             await JS.InvokeVoidAsync("alert", "يرجى اختيار القسم والتصنيف");
+             await JS.InvokeVoidAsync("alert", "يرجى اختيار الفئة الرئيسية أو القسم");
              return;
         }
 
@@ -210,6 +210,7 @@
                     Address = submittedModel.Address,
                     Price = submittedModel.Price,
                     Location = submittedModel.Location,
+                    MainCategoryId = submittedModel.MainCategoryId,
                     CategoryId = submittedModel.CategoryId, // Can be null in Model but CreateCommand might need logic
                     SubCategoryId = submittedModel.SubCategoryId,
                     CityId = submittedModel.CityId,

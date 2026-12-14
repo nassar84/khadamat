@@ -421,12 +421,15 @@
         public string? ServiceUrl { get; set; }
     }
 
+    private bool _wasShowing = false;
+
     protected override void OnParametersSet()
     {
-        if (Show && Model.Id != (User?.Id ?? "New"))
+        if (Show && (!_wasShowing || Model.Id != (User?.Id ?? "New")))
         {
             ResetForm();
         }
+        _wasShowing = Show;
     }
 
     private void ResetForm()

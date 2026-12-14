@@ -534,6 +534,67 @@
     }
 </style>
 
+@if (showCompletePhoneModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.65); z-index: 9999;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+                <div class="modal-header bg-primary text-white border-0 py-3 px-4">
+                    <h5 class="modal-title fw-bold mb-0">
+                        <i class="fa-solid fa-phone-volume me-2"></i>استكمال بيانات التواصل
+                    </h5>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">
+                        مرحباً بك! يرجى إدخال رقم التليفون الخاص بك لإتمام تسجيل الدخول والتواصل معك.
+                    </p>
+                    @if (!string.IsNullOrEmpty(phoneModalError))
+                    {
+                        <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                            <i class="fa-solid fa-circle-exclamation me-1"></i>@phoneModalError
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">رقم التليفون <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="fa-solid fa-phone text-primary"></i></span>
+                            <input type="tel" class="form-control" placeholder="مثال: 01012345678"
+                                   value="@modalPhoneNumber"
+                                   @oninput="OnModalPhoneInput" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">رقم الواتساب</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="fa-brands fa-whatsapp text-success"></i></span>
+                            <input type="tel" class="form-control" placeholder="نفس رقم التليفون تلقائياً"
+                                   value="@modalWhatsAppNumber"
+                                   @oninput="OnModalWhatsAppInput" />
+                        </div>
+                        <div class="form-text x-small">يتم تعبئته تلقائياً بنفس رقم التليفون ما لم تقم بتعديله.</div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-primary w-100 rounded-pill py-2 fw-bold"
+                            disabled="@isSavingPhone"
+                            @onclick="SaveModalPhoneAsync">
+                        @if (isSavingPhone)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>جاري الحفظ...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-check me-1"></i>
+                            <span>حفظ ومتابعة</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @inject NavigationManager Navigation
 @inject Khadamat.BlazorUI.Services.Auth.IAuthService AuthService
 @inject Khadamat.BlazorUI.State.AppState AppState
@@ -543,6 +604,61 @@
 @inject Khadamat.BlazorUI.Services.SoundService SoundService
 
 @code {
+    private bool showCompletePhoneModal = false;
+    private string modalPhoneNumber = string.Empty;
+    private string modalWhatsAppNumber = string.Empty;
+    private bool whatsappManuallyEdited = false;
+    private bool isSavingPhone = false;
+    private string? phoneModalError = null;
+
+    private void OnModalPhoneInput(ChangeEventArgs e)
+    {
+        modalPhoneNumber = e.Value?.ToString() ?? string.Empty;
+        if (!whatsappManuallyEdited)
+        {
+            modalWhatsAppNumber = modalPhoneNumber;
+        }
+    }
+
+    private void OnModalWhatsAppInput(ChangeEventArgs e)
+    {
+        modalWhatsAppNumber = e.Value?.ToString() ?? string.Empty;
+        whatsappManuallyEdited = true;
+    }
+
+    private async Task SaveModalPhoneAsync()
+    {
+        phoneModalError = null;
+        if (string.IsNullOrWhiteSpace(modalPhoneNumber) || modalPhoneNumber.Trim().Length < 8)
+        {
+            phoneModalError = "يرجى إدخال رقم تليفون صحيح.";
+            return;
+        }
+
+        isSavingPhone = true;
+        try
+        {
+            var result = await AuthService.CompletePhoneAsync(modalPhoneNumber.Trim());
+            if (result.Success)
+            {
+                AppState.PhoneNumber = modalPhoneNumber.Trim();
+                showCompletePhoneModal = false;
+                AppState.TriggerStateChanged();
+            }
+            else
+            {
+                phoneModalError = result.Message ?? "فشل حفظ رقم التليفون، يرجى المحاولة مرة أخرى.";
+            }
+        }
+        catch (Exception ex)
+        {
+            phoneModalError = $"حدث خطأ: {ex.Message}";
+        }
+        finally
+        {
+            isSavingPhone = false;
+        }
+    }
     private bool isSidebarCollapsed = true;
     private bool _disposed = false;
     private bool IsAdminPage => Navigation.Uri.Contains("/admin", StringComparison.OrdinalIgnoreCase);
@@ -804,8 +920,17 @@
                     AppState.CityId = profile.Data.CityId;
                     AppState.GovernorateId = profile.Data.GovernorateId;
                     AppState.PhoneNumber = profile.Data.PhoneNumber;
+                    if (string.IsNullOrWhiteSpace(AppState.PhoneNumber))
+                    {
+                        showCompletePhoneModal = true;
+                    }
                     AppState.TriggerStateChanged();
                 }
+            }
+            else if (AppState.IsAuthenticated && string.IsNullOrWhiteSpace(AppState.PhoneNumber))
+            {
+                showCompletePhoneModal = true;
+                await InvokeAsync(StateHasChanged);
             }
         }
         catch (Exception ex)

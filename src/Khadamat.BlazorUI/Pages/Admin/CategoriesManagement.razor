@@ -495,12 +495,28 @@
         currentTargetLevel = level;
         currentParentId = parentId;
         isEditing = false;
+
+        int nextOrder = 1;
+        if (level == 0)
+        {
+            nextOrder = mainCategories.Any() ? mainCategories.Max(x => x.DisplayOrder) + 1 : 1;
+        }
+        else if (level == 1 && parentId.HasValue && categoriesOf.TryGetValue(parentId.Value, out var cats) && cats.Any())
+        {
+            nextOrder = cats.Max(x => x.DisplayOrder) + 1;
+        }
+        else if (level == 2 && parentId.HasValue && subsOf.TryGetValue(parentId.Value, out var subs) && subs.Any())
+        {
+            nextOrder = subs.Max(x => x.DisplayOrder) + 1;
+        }
+
         categoryModel = new CategoryForm.CategoryFormModel
         {
             Level = level,
             ParentId = parentId,
             Icon = "fa-solid fa-layer-group",
-            Color = "#1a3a6b"
+            Color = "#1a3a6b",
+            DisplayOrder = nextOrder
         };
         showModal = true;
     }

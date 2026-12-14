@@ -31,7 +31,7 @@
             </button>
 
             <!-- Popup Card Shell -->
-            <div class="ad-popup-card shadow-2xl">
+            <div class="ad-popup-card shadow-2xl @Khadamat.BlazorUI.Helpers.AdImageSelector.GetRandomTransitionClass()" @key="@($"{currentAd.Id}_{currentIndex}")">
                 
                 <!-- Ambient Progress Countdown Bar (when multiple slides) -->
                 @if (hasMultiple)
@@ -142,6 +142,16 @@
 }
 
 <style>
+    .ad-trans-fade { animation: adFadeIn 0.65s ease-out; }
+    .ad-trans-slide-left { animation: adSlideLeft 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
+    .ad-trans-slide-right { animation: adSlideRight 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
+    .ad-trans-zoom { animation: adZoomIn 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
+    .ad-trans-flip { animation: adFlipIn 0.7s ease-out; }
+    @@keyframes adFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @@keyframes adSlideLeft { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+    @@keyframes adSlideRight { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: translateX(0); } }
+    @@keyframes adZoomIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    @@keyframes adFlipIn { from { opacity: 0; transform: perspective(600px) rotateY(15deg); } to { opacity: 1; transform: perspective(600px) rotateY(0); } }
     /* Full Overlay with Blur */
     .ad-popup-overlay {
         position: fixed;
@@ -640,7 +650,38 @@
             if (ads != null && ads.Any() && !_disposed)
             {
                 // Order by DisplayOrder or active
-                popupAds = ads.OrderBy(a => a.DisplayOrder > 0 ? a.DisplayOrder : 999).ToList();
+                var orderedAds = ads.OrderBy(a => a.DisplayOrder > 0 ? a.DisplayOrder : 999).ToList();
+                popupAds = new List<EnhancedAdDto>();
+                foreach (var ad in orderedAds)
+                {
+                    var selectedImgs = Khadamat.BlazorUI.Helpers.AdImageSelector.SelectWeightedImages(ad, 5);
+                    if (selectedImgs.Any())
+                    {
+                        foreach (var imgUrl in selectedImgs)
+                        {
+                            popupAds.Add(new EnhancedAdDto
+                            {
+                                Id = ad.Id,
+                                Title = ad.Title,
+                                Description = ad.Description,
+                                AdType = ad.AdType,
+                                ImageUrl = imgUrl,
+                                VideoUrl = ad.VideoUrl,
+                                TextContent = ad.TextContent,
+                                TargetUrl = ad.TargetUrl,
+                                ServiceId = ad.ServiceId,
+                                Placement = ad.Placement,
+                                DisplayOrder = ad.DisplayOrder,
+                                ShowText = ad.ShowText,
+                                ShowImage = ad.ShowImage
+                            });
+                        }
+                    }
+                    else
+                    {
+                        popupAds.Add(ad);
+                    }
+                }
                 if (popupAds.Any())
                 {
                     currentIndex = 0;

@@ -157,6 +157,22 @@ public class AuthController : ControllerBase
     }
 
     [Authorize]
+    [HttpPost("complete-phone")]
+    public async Task<IActionResult> CompletePhone([FromBody] CompletePhoneRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        var result = await _authService.CompletePhoneAsync(userId, request.PhoneNumber);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    public class CompletePhoneRequest
+    {
+        public string PhoneNumber { get; set; } = string.Empty;
+    }
+
+    [Authorize]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangeMyPasswordRequest request)
     {

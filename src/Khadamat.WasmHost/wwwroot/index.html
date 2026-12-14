@@ -1771,6 +1771,35 @@
             });
         }
     </script>
+    <script>
+        (function () {
+            function toEnglishDigits(str) {
+                if (!str) return str;
+                return str
+                    .replace(/[\u0660-\u0669]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x0660 + 48); })
+                    .replace(/[\u06F0-\u06F9]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x06F0 + 48); });
+            }
+
+            document.addEventListener('input', function (e) {
+                var el = e.target;
+                if (!el || el.tagName !== 'INPUT') return;
+                var type = (el.type || 'text').toLowerCase();
+                if (type === 'password' || type === 'file' || type === 'hidden' || type === 'checkbox' || type === 'radio' || type === 'date' || type === 'time' || type === 'color') return;
+
+                var original = el.value;
+                if (!original) return;
+                var converted = toEnglishDigits(original);
+                if (converted !== original) {
+                    var start = el.selectionStart;
+                    var end = el.selectionEnd;
+                    el.value = converted;
+                    if (typeof start === 'number' && typeof end === 'number') {
+                        try { el.setSelectionRange(start, end); } catch (_) { }
+                    }
+                }
+            }, true);
+        })();
+    </script>
 </body>
 
 </html>

@@ -363,19 +363,11 @@
         {
             if (!string.IsNullOrEmpty(returnUrl))
             {
-                Navigation.NavigateTo(returnUrl);
-            }
-            else if (AppState.IsAdmin && AppState.IsAdminMode)
-            {
-                Navigation.NavigateTo("/admin");
-            }
-            else if (AppState.IsProvider && !AppState.IsAdmin && AppState.IsProviderMode)
-            {
-                Navigation.NavigateTo("/provider/dashboard");
+                Navigation.NavigateTo(returnUrl, forceLoad: true);
             }
             else
             {
-                Navigation.NavigateTo("/");
+                Navigation.NavigateTo("/", forceLoad: true);
             }
             return;
         }
@@ -487,19 +479,11 @@
                         var success = await AuthService.LoginWithToken(result.Token, result.RefreshToken ?? "");
                         if (success)
                         {
-                            if (AppState.IsAdmin && AppState.IsAdminMode)
-                            {
-                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/admin");
-                            }
-                            else if (AppState.IsProvider && !AppState.IsAdmin)
+                            if (AppState.IsProvider && !AppState.IsAdmin)
                             {
                                 AppState.IsProviderMode = true;
-                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/provider/dashboard");
                             }
-                            else
-                            {
-                                Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/");
-                            }
+                            Navigation.NavigateTo(!string.IsNullOrEmpty(returnUrl) ? returnUrl : "/", forceLoad: true);
                         }
                         else errorMessage = "فشل التحقق من البيانات";
                     }
@@ -579,19 +563,11 @@
 
                 if (!string.IsNullOrEmpty(returnUrl))
                 {
-                    Navigation.NavigateTo(returnUrl);
-                }
-                else if (AppState.IsAdmin && AppState.IsAdminMode)
-                {
-                    Navigation.NavigateTo("/admin");
-                }
-                else if (AppState.IsProviderMode)
-                {
-                    Navigation.NavigateTo("/provider/dashboard");
+                    Navigation.NavigateTo(returnUrl, forceLoad: true);
                 }
                 else
                 {
-                    Navigation.NavigateTo("/");
+                    Navigation.NavigateTo("/", forceLoad: true);
                 }
             }
             else

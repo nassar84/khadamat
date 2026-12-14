@@ -46,6 +46,13 @@ public class AdsController : ControllerBase
                 Description = a.Description,
                 AdType = a.AdType,
                 ImageUrl = a.ImagePath,
+                Images = a.AdImages.Where(i => !i.IsDeleted).OrderBy(i => i.DisplayOrder).Select(i => new AdImageItemDto
+                {
+                    Id = i.Id,
+                    ImageUrl = i.ImagePath,
+                    DisplayOrder = i.DisplayOrder,
+                    PriorityPoints = i.PriorityPoints
+                }).ToList(),
                 VideoUrl = a.VideoUrl,
                 TextContent = a.TextContent,
                 TargetUrl = a.RedirectUrl,
@@ -129,7 +136,7 @@ public class AdsController : ControllerBase
     [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> GetAdById(int id)
     {
-        var ad = await _context.Ads.FindAsync(id);
+        var ad = await _context.Ads.Include(a => a.AdImages).FirstOrDefaultAsync(a => a.Id == id);
         if (ad == null || ad.IsDeleted) return NotFound();
 
         string? advertiserName = null;
@@ -291,15 +298,42 @@ public class AdsController : ControllerBase
             }
             await _context.SaveChangesAsync();
         }
+
+        if (dto.Images != null && dto.Images.Any())
+        {
+            for (int idx = 0; idx < dto.Images.Count; idx++)
+            {
+                var imgItem = dto.Images[idx];
+                string? savedPath = null;
+                if (!string.IsNullOrEmpty(imgItem.ImageBase64))
+                {
+                    savedPath = await SaveImage(imgItem.ImageBase64, ad.Id, idx);
+                }
+                else if (!string.IsNullOrEmpty(imgItem.ImageUrl))
+                {
+                    savedPath = ImageNamingHelper.ExtractFileName(imgItem.ImageUrl) ?? imgItem.ImageUrl;
+                }
+
+                if (!string.IsNullOrEmpty(savedPath))
+                {
+                    ad.AddImage(savedPath, idx, imgItem.PriorityPoints > 0 ? imgItem.PriorityPoints : 1);
+                }
+            }
+            if (string.IsNullOrEmpty(ad.ImagePath) && ad.AdImages.Any())
+            {
+                ad.SetMainImage(ad.AdImages.First().ImagePath);
+            }
+            await _context.SaveChangesAsync();
+        }
         
         return Ok(ApiResponse<int>.Succeed(ad.Id));
     }
 
-    private async Task<string> SaveImage(string base64Data, int adId)
+    private async Task<string> SaveImage(string base64Data, int adId, int index = 0)
     {
         try
         {
-            var fileName = $"ad_{adId}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.jpg";
+            var fileName = $"ad_{adId}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{index}.jpg";
             var filePath = _imageStorage.GetFilePath("ads", fileName);
 
             var data = base64Data.Contains(",") ? base64Data.Split(',')[1] : base64Data;
@@ -319,7 +353,7 @@ public class AdsController : ControllerBase
     [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> UpdateAd(int id, [FromBody] EnhancedAdDto dto)
     {
-        var ad = await _context.Ads.FindAsync(id);
+        var ad = await _context.Ads.Include(a => a.AdImages).FirstOrDefaultAsync(a => a.Id == id);
         if (ad == null || ad.IsDeleted) return NotFound();
 
         int? categoryId = int.TryParse(dto.TargetCategories, out int cid2) ? cid2 : null;
@@ -412,6 +446,33 @@ public class AdsController : ControllerBase
         ad.SetDisplayOrder(dto.DisplayOrder);
         ad.SetDisplayOptions(dto.ShowImage, dto.ShowText);
 
+        if (dto.Images != null)
+        {
+            ad.AdImages.Clear();
+            for (int idx = 0; idx < dto.Images.Count; idx++)
+            {
+                var imgItem = dto.Images[idx];
+                string? savedPath = null;
+                if (!string.IsNullOrEmpty(imgItem.ImageBase64))
+                {
+                    savedPath = await SaveImage(imgItem.ImageBase64, ad.Id, idx);
+                }
+                else if (!string.IsNullOrEmpty(imgItem.ImageUrl))
+                {
+                    savedPath = ImageNamingHelper.ExtractFileName(imgItem.ImageUrl) ?? imgItem.ImageUrl;
+                }
+
+                if (!string.IsNullOrEmpty(savedPath))
+                {
+                    ad.AddImage(savedPath, idx, imgItem.PriorityPoints > 0 ? imgItem.PriorityPoints : 1);
+                }
+            }
+            if (string.IsNullOrEmpty(ad.ImagePath) && ad.AdImages.Any())
+            {
+                ad.SetMainImage(ad.AdImages.First().ImagePath);
+            }
+        }
+
         if (dto.IsActive)
             ad.Approve();
         else
@@ -425,7 +486,7 @@ public class AdsController : ControllerBase
     [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> DeleteAd(int id)
     {
-        var ad = await _context.Ads.FindAsync(id);
+        var ad = await _context.Ads.Include(a => a.AdImages).FirstOrDefaultAsync(a => a.Id == id);
         if (ad == null) return NotFound();
 
         ad.IsDeleted = true;
@@ -462,7 +523,7 @@ public class AdsController : ControllerBase
     [HttpPost("{id}/track-view")]
     public async Task<IActionResult> TrackView(int id)
     {
-        var ad = await _context.Ads.FindAsync(id);
+        var ad = await _context.Ads.Include(a => a.AdImages).FirstOrDefaultAsync(a => a.Id == id);
         if (ad == null) return NotFound();
         ad.IncrementViews();
         await _context.SaveChangesAsync();
@@ -472,7 +533,7 @@ public class AdsController : ControllerBase
     [HttpPost("{id}/track-click")]
     public async Task<IActionResult> TrackClick(int id)
     {
-        var ad = await _context.Ads.FindAsync(id);
+        var ad = await _context.Ads.Include(a => a.AdImages).FirstOrDefaultAsync(a => a.Id == id);
         if (ad == null) return NotFound();
         ad.IncrementClicks();
         await _context.SaveChangesAsync();

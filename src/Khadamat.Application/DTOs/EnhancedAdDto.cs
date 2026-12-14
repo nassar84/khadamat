@@ -17,6 +17,7 @@ public class EnhancedAdDto
     // المحتوى - Content
     public string? ImageUrl { get; set; }
     public string? ImageBase64 { get; set; }
+    public List<AdImageItemDto> Images { get; set; } = new();
     public string? VideoUrl { get; set; } // YouTube URL
     public string? TextContent { get; set; }
     
@@ -81,4 +82,13 @@ public class AdOrderDto
 {
     public int Id { get; set; }
     public int DisplayOrder { get; set; }
+}
+
+public class AdImageItemDto
+{
+    public int Id { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? ImageBase64 { get; set; }
+    public int DisplayOrder { get; set; }
+    public int PriorityPoints { get; set; } = 1;
 }

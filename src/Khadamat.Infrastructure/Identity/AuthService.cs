@@ -125,23 +125,58 @@ public class AuthService : IAuthService
         if (!string.IsNullOrWhiteSpace(normalizedPhone))
         {
             request.PhoneNumber = normalizedPhone;
-            request.UserName = normalizedPhone;
+            if (string.IsNullOrWhiteSpace(request.UserName))
+            {
+                request.UserName = normalizedPhone;
+            }
         }
         else if (string.IsNullOrWhiteSpace(request.UserName) && !string.IsNullOrWhiteSpace(request.PhoneNumber))
         {
             request.UserName = request.PhoneNumber.Trim();
         }
 
-        var existingUserByEmail = await _userManager.Users.AnyAsync(u => u.Email.ToLower() == request.Email.ToLower());
-        if (existingUserByEmail)
+        if (!string.IsNullOrWhiteSpace(request.Email))
         {
-            return ApiResponse<AuthResponse>.Fail("البريد الإلكتروني مسجل مسبقاً.");
+            var normalizedEmail = request.Email.Trim().ToLower();
+            var existingUserByEmail = await _userManager.Users.AnyAsync(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == normalizedEmail);
+            if (existingUserByEmail)
+            {
+                return ApiResponse<AuthResponse>.Fail("البريد الإلكتروني مسجل مسبقاً.");
+            }
         }
 
-        var existingUserByName = await _userManager.Users.AnyAsync(u => u.UserName.ToLower() == request.UserName.ToLower());
+        var existingUserByName = await _userManager.Users.AnyAsync(u => !u.IsDeleted && u.UserName != null && u.UserName.ToLower() == request.UserName.ToLower());
         if (existingUserByName)
         {
             return ApiResponse<AuthResponse>.Fail("اسم المستخدم (أو رقم الهاتف) مسجل مسبقاً.");
+        }
+
+        // Free up any previously soft-deleted user holding the same UserName or Email
+        var softDeletedConflicts = await _userManager.Users
+            .IgnoreQueryFilters()
+            .Where(u => u.IsDeleted && (
+                (u.UserName != null && u.UserName.ToLower() == request.UserName.ToLower()) ||
+                (!string.IsNullOrWhiteSpace(request.Email) && u.Email != null && u.Email.ToLower() == request.Email.Trim().ToLower())))
+            .ToListAsync();
+
+        foreach (var oldUser in softDeletedConflicts)
+        {
+            var suffix = $"_del_{DateTime.UtcNow.Ticks}";
+            if (!string.IsNullOrEmpty(oldUser.UserName))
+            {
+                oldUser.UserName = $"{oldUser.UserName}{suffix}";
+                oldUser.NormalizedUserName = oldUser.UserName.ToUpperInvariant();
+            }
+            if (!string.IsNullOrEmpty(oldUser.Email))
+            {
+                oldUser.Email = $"{oldUser.Email}{suffix}";
+                oldUser.NormalizedEmail = oldUser.Email.ToUpperInvariant();
+            }
+            if (!string.IsNullOrEmpty(oldUser.PhoneNumber))
+            {
+                oldUser.PhoneNumber = $"{oldUser.PhoneNumber}{suffix}";
+            }
+            await _userManager.UpdateAsync(oldUser);
         }
 
         if (!Enum.TryParse<UserRole>(request.UserType, true, out var role))
@@ -152,7 +187,7 @@ public class AuthService : IAuthService
         var user = new ApplicationUser
         {
             UserName = request.UserName,
-            Email = request.Email,
+            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
             FullName = request.FullName,
             PhoneNumber = request.PhoneNumber,
             WhatsApp = !string.IsNullOrWhiteSpace(request.WhatsApp) ? PhoneNumberHelper.NormalizeForWhatsApp(request.WhatsApp) : PhoneNumberHelper.NormalizeForWhatsApp(request.PhoneNumber),
@@ -388,13 +423,17 @@ public class AuthService : IAuthService
         var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email!),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Name, user.UserName!), // Use UserName for the Name claim
             new Claim("is_provider", user.IsProvider.ToString().ToLower()),
             new Claim("is_verified", user.IsVerified.ToString().ToLower())
         };
+
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
+        }
 
         foreach (var role in roles)
         {
@@ -670,5 +709,37 @@ public class AuthService : IAuthService
 
         await _signInManager.SignOutAsync();
         return ApiResponse<bool>.Succeed(true, "تم حذف وتعطيل الحساب بنجاح");
+    }
+
+    public async Task<ApiResponse<AuthResponse>> CompletePhoneAsync(string userId, string phoneNumber)
+    {
+        var phone = phoneNumber?.Trim();
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            return ApiResponse<AuthResponse>.Fail("يرجى إدخال رقم التليفون");
+        }
+
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return ApiResponse<AuthResponse>.Fail("المستخدم غير موجود");
+        }
+
+        var exists = await _userManager.Users.AnyAsync(u => u.Id != user.Id && (u.PhoneNumber == phone || u.UserName == phone));
+        if (exists)
+        {
+            return ApiResponse<AuthResponse>.Fail("رقم التليفون مستخدم بالفعل بحساب آخر");
+        }
+
+        user.PhoneNumber = phone;
+        user.UserName = phone;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return ApiResponse<AuthResponse>.Fail("فشل تحديث رقم التليفون", updateResult.Errors.Select(e => e.Description).ToList());
+        }
+
+        return await GenerateAuthResponse(user, "تم حفظ رقم التليفون بنجاح");
     }
 }

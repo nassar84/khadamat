@@ -74,7 +74,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
                 ContactNumber = PhoneNumberHelper.NormalizeDigits(request.Phone1) ?? string.Empty,
                 CityId = request.CityId,
                 Location = request.Address ?? string.Empty,
-                Verified = false // Pending approval
+                Verified = request.AutoApprove // Auto-verify if requested by Admin/SuperAdmin
             };
             
             // Set image if available
@@ -112,7 +112,16 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
             }
         }
 
-        if (request.CategoryId.HasValue == false && request.SubCategoryId.HasValue == false)
+        int? effectiveCategoryId = request.CategoryId;
+        if (!effectiveCategoryId.HasValue && !request.SubCategoryId.HasValue && request.MainCategoryId.HasValue)
+        {
+            var mainCategories = await _categoryRepository.ListAsync(c => c.MainCategoryId == request.MainCategoryId.Value);
+            effectiveCategoryId = mainCategories
+                .OrderBy(c => c.DisplayOrder)
+                .FirstOrDefault()?.Id;
+        }
+
+        if (effectiveCategoryId.HasValue == false && request.SubCategoryId.HasValue == false)
             throw new Exception("Service must belong to a Category or SubCategory");
 
         string effectiveDescription = !string.IsNullOrWhiteSpace(request.Description)
@@ -126,7 +135,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         // 2. Create Service Entity using Rich Domain Constructor
         var service = new Service(
             request.SubCategoryId,
-            request.CategoryId,
+            effectiveCategoryId,
             request.CityId,
             formattedTitle,
             effectiveDescription,
@@ -162,6 +171,11 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         if (request.AutoApprove)
         {
             service.Approve("تم النشر الفوري بواسطة الإدارة");
+            if (!provider.Verified)
+            {
+                provider.Verified = true;
+                await _providerRepository.UpdateAsync(provider);
+            }
         }
 
         // Persist

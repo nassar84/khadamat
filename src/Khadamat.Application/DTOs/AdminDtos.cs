@@ -3,9 +3,46 @@ namespace Khadamat.Application.DTOs;
 public class AdminStatsDto
 {
     public int TotalUsers { get; set; }
+    public int InactiveUsers { get; set; }
+    public int DeletedUsers { get; set; }
+    public int AllUsers { get; set; }
+
     public int TotalProviders { get; set; }
+
     public int TotalServices { get; set; }
+    public int PendingServices { get; set; }
+    public int DeletedServices { get; set; }
+    public int AllServices { get; set; }
+
     public int TotalOrders { get; set; }
+}
+
+public class AdminServiceDetailDto
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public string MainCategoryName { get; set; } = string.Empty;
+    public string ProviderName { get; set; } = string.Empty;
+    public string UserName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string CityName { get; set; } = string.Empty;
+    public bool Approved { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class AdminUserDetailDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string UserName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? PhoneNumber { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public class UserDto

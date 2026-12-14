@@ -20,9 +20,13 @@ public class RegisterRequest
         set => _userName = PhoneNumberHelper.ToEnglishDigits(value?.Trim() ?? string.Empty);
     }
 
-    [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
+    private string? _email;
     [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email
+    {
+        get => _email;
+        set => _email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     [Required(ErrorMessage = "كلمة المرور مطلوبة")]
     [MinLength(6, ErrorMessage = "كلمة المرور يجب أن لا تقل عن 6 أحرف")]
@@ -172,9 +176,13 @@ public class CreateUserDto
     [Required(ErrorMessage = "الاسم الكامل مطلوب")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
+    private string? _email;
     [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email
+    {
+        get => _email;
+        set => _email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     [MinLength(6, ErrorMessage = "كلمة المرور يجب أن لا تقل عن 6 أحرف")]
     public string? Password { get; set; } = "Khadamat123";
@@ -196,16 +204,24 @@ public class ExternalTokenLoginRequest
 
 public class ForgotPasswordRequest
 {
-    [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
+    private string? _email;
     [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email
+    {
+        get => _email;
+        set => _email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 }
 
 public class ResetPasswordRequest
 {
-    [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
+    private string? _email;
     [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email
+    {
+        get => _email;
+        set => _email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
 
     [Required(ErrorMessage = "كود التحقق مطلوب")]
     public string Token { get; set; } = string.Empty;

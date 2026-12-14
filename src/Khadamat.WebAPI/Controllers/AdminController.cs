@@ -583,16 +583,132 @@ public class AdminController : ControllerBase
         {
             TotalUsers = await _userManager.Users
                 .CountAsync(u => !u.IsDeleted && u.IsActive),
+            InactiveUsers = await _userManager.Users
+                .CountAsync(u => !u.IsDeleted && !u.IsActive),
+            DeletedUsers = await _userManager.Users
+                .IgnoreQueryFilters()
+                .CountAsync(u => u.IsDeleted),
+            AllUsers = await _userManager.Users
+                .IgnoreQueryFilters()
+                .CountAsync(),
             TotalProviders = await _context.ProviderProfiles
                 .CountAsync(p => !p.IsDeleted && p.Verified &&
                     _context.Users.Any(u => u.Id == p.UserId && !u.IsDeleted && u.IsActive)),
             TotalServices = await _context.Services
                 .CountAsync(s => !s.IsDeleted && s.Approved),
+            PendingServices = await _context.Services
+                .CountAsync(s => !s.IsDeleted && !s.Approved),
+            DeletedServices = await _context.Services
+                .IgnoreQueryFilters()
+                .CountAsync(s => s.IsDeleted),
+            AllServices = await _context.Services
+                .IgnoreQueryFilters()
+                .CountAsync(),
             TotalOrders = await _context.Orders
                 .CountAsync(o => !o.IsDeleted && o.Status != OrderStatus.Pending && o.Status != OrderStatus.Cancelled)
         };
 
         return Ok(ApiResponse<AdminStatsDto>.Succeed(stats));
+    }
+
+    [HttpGet("stats/services")]
+    public async Task<ActionResult<ApiResponse<List<AdminServiceDetailDto>>>> GetServiceStatsDetails([FromQuery] string filter = "all")
+    {
+        var query = _context.Services
+            .IgnoreQueryFilters()
+            .Include(s => s.Category)
+                .ThenInclude(c => c!.MainCategory)
+            .Include(s => s.SubCategory)
+                .ThenInclude(sc => sc!.Category)
+                    .ThenInclude(c => c!.MainCategory)
+            .Include(s => s.City)
+            .AsQueryable();
+
+        query = filter?.ToLower() switch
+        {
+            "approved" => query.Where(s => !s.IsDeleted && s.Approved),
+            "pending" => query.Where(s => !s.IsDeleted && !s.Approved),
+            "deleted" => query.Where(s => s.IsDeleted),
+            _ => query
+        };
+
+        var services = await query
+            .OrderByDescending(s => s.CreatedAt)
+            .Select(s => new
+            {
+                s.Id,
+                Title = s.Name,
+                CategoryName = s.SubCategory != null ? s.SubCategory.Name : (s.Category != null ? s.Category.Name : "-"),
+                MainCategoryName = s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategory != null
+                    ? s.SubCategory.Category.MainCategory.Name
+                    : (s.Category != null && s.Category.MainCategory != null ? s.Category.MainCategory.Name : "-"),
+                CityName = s.City != null ? s.City.City_Name_AR : "-",
+                s.Phone1,
+                UserId = s.ProviderProfile != null ? s.ProviderProfile.UserId : "",
+                s.Approved,
+                s.IsDeleted,
+                s.CreatedAt
+            })
+            .ToListAsync();
+
+        var userIds = services.Select(s => s.UserId).Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
+        var users = await _userManager.Users
+            .IgnoreQueryFilters()
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => new { u.FullName, u.UserName });
+
+        var result = services.Select(s =>
+        {
+            users.TryGetValue(s.UserId ?? "", out var u);
+            return new AdminServiceDetailDto
+            {
+                Id = s.Id,
+                Title = s.Title,
+                CategoryName = s.CategoryName,
+                MainCategoryName = s.MainCategoryName,
+                ProviderName = u?.FullName ?? "-",
+                UserName = u?.UserName ?? "-",
+                Phone = s.Phone1,
+                CityName = s.CityName,
+                Approved = s.Approved,
+                IsDeleted = s.IsDeleted,
+                CreatedAt = s.CreatedAt
+            };
+        }).ToList();
+
+        return Ok(ApiResponse<List<AdminServiceDetailDto>>.Succeed(result));
+    }
+
+    [HttpGet("stats/users")]
+    public async Task<ActionResult<ApiResponse<List<AdminUserDetailDto>>>> GetUserStatsDetails([FromQuery] string filter = "all")
+    {
+        var query = _userManager.Users.IgnoreQueryFilters().AsQueryable();
+
+        query = filter?.ToLower() switch
+        {
+            "active" => query.Where(u => !u.IsDeleted && u.IsActive),
+            "inactive" => query.Where(u => !u.IsDeleted && !u.IsActive),
+            "deleted" => query.Where(u => u.IsDeleted),
+            _ => query
+        };
+
+        var result = await query
+            .OrderByDescending(u => u.CreatedAt)
+            .Select(u => new AdminUserDetailDto
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                UserName = u.UserName ?? "-",
+                Email = u.Email ?? "-",
+                PhoneNumber = u.PhoneNumber,
+                Role = u.Role.ToString(),
+                IsActive = u.IsActive,
+                IsDeleted = u.IsDeleted,
+                CreatedAt = u.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(ApiResponse<List<AdminUserDetailDto>>.Succeed(result));
     }
 
     [HttpGet("providers/pending")]
@@ -746,6 +862,22 @@ public class AdminController : ControllerBase
         user.DeletedAt = DateTime.UtcNow;
         user.DeletedBy = currentUserId;
         user.IsActive = false; // Also de-activate
+
+        var suffix = $"_del_{DateTime.UtcNow.Ticks}";
+        if (!string.IsNullOrEmpty(user.UserName))
+        {
+            user.UserName = $"{user.UserName}{suffix}";
+            user.NormalizedUserName = user.UserName.ToUpperInvariant();
+        }
+        if (!string.IsNullOrEmpty(user.Email))
+        {
+            user.Email = $"{user.Email}{suffix}";
+            user.NormalizedEmail = user.Email.ToUpperInvariant();
+        }
+        if (!string.IsNullOrEmpty(user.PhoneNumber))
+        {
+            user.PhoneNumber = $"{user.PhoneNumber}{suffix}";
+        }
 
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded) 
@@ -1043,7 +1175,7 @@ public class AdminController : ControllerBase
         var baseUrl = GetBaseUrl();
         var serviceUrl = $"{baseUrl}/service/{service.Id}";
         var phoneForMsg = user.PhoneNumber ?? user.UserName ?? "";
-        var defaultPassword = "Khadamat123";
+        var defaultPassword = !string.IsNullOrWhiteSpace(phoneForMsg) ? phoneForMsg : "Khadamat123";
 
         var welcomeMessage =
             $"مرحباً بك في منصة وتطبيق خدماوي! 🌸\n" +
@@ -1305,7 +1437,7 @@ public class AdminController : ControllerBase
         string targetUserId;
         bool isNewUserCreated = false;
         string resolvedPhone = standardPhone;
-        string defaultPassword = "Khadamat123";
+        string defaultPassword = !string.IsNullOrWhiteSpace(normalizedPhone) ? normalizedPhone : "Khadamat123";
 
         if (existingUser != null)
         {

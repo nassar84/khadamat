@@ -3,23 +3,63 @@
 @inject Khadamat.BlazorUI.Services.Auth.IAuthService AuthService
 @inject Khadamat.BlazorUI.State.AppState AppState
 
-<div class="d-flex flex-column align-items-center justify-content-center vh-100">
-    <div class="spinner-border text-primary mb-3" role="status">
-        <span class="visually-hidden">Loading...</span>
-    </div>
-    <h4 class="text-muted">جاري تسجيل الدخول...</h4>
-    @if (!string.IsNullOrEmpty(errorMessage))
+<div class="d-flex flex-column align-items-center justify-content-center vh-100 p-3" dir="rtl">
+    @if (needsPhoneNumber)
     {
-        <div class="alert alert-danger mt-3">
-            @errorMessage
-            <br />
-            <a href="/login" class="btn btn-sm btn-outline-danger mt-2">العودة لتسجيل الدخول</a>
+        <div class="card border-0 shadow-lg rounded-4 p-4" style="max-width: 420px; width: 100%;">
+            <div class="text-center mb-3">
+                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+                    <i class="fa-solid fa-phone fs-3"></i>
+                </div>
+                <h4 class="fw-bold mb-1">إكمال بيانات الحساب</h4>
+                <p class="text-muted small mb-0">
+                    يرجى إدخال رقم التليفون الخاص بك ليكون اسم المستخدم الخاص بك، ويمكنك الاستمرار في تسجيل الدخول عبر جوجل أو فيسبوك.
+                </p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(phoneError))
+            {
+                <div class="alert alert-danger py-2 small rounded-3">@phoneError</div>
+            }
+
+            <div class="mb-3">
+                <label class="form-label fw-bold small">رقم التليفون</label>
+                <input type="tel" class="form-control rounded-pill px-3 py-2" dir="ltr" placeholder="01xxxxxxxxx" @bind="phoneNumber" />
+            </div>
+
+            <button class="btn btn-primary rounded-pill w-100 py-2 fw-bold" @onclick="SubmitPhoneAsync" disabled="@isSavingPhone">
+                @if (isSavingPhone)
+                {
+                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                }
+                حفظ ومتابعة
+            </button>
         </div>
+    }
+    else
+    {
+        <div class="spinner-border text-primary mb-3" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <h4 class="text-muted">جاري تسجيل الدخول...</h4>
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger mt-3">
+                @errorMessage
+                <br />
+                <a href="/login" class="btn btn-sm btn-outline-danger mt-2">العودة لتسجيل الدخول</a>
+            </div>
+        }
     }
 </div>
 
 @code {
     private string errorMessage = "";
+    private bool needsPhoneNumber = false;
+    private bool isProviderTarget = false;
+    private string phoneNumber = "";
+    private string phoneError = "";
+    private bool isSavingPhone = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -57,16 +97,15 @@
                 {
                     // Fetch profile to update AppState
                     var profile = await AuthService.GetProfileAsync();
-                    bool isProvider = (profile?.Data?.IsProvider == true) || AppState.IsProvider;
-                    if (isProvider && !AppState.IsAdmin)
+                    isProviderTarget = (profile?.Data?.IsProvider == true) || AppState.IsProvider;
+
+                    if (string.IsNullOrWhiteSpace(profile?.Data?.PhoneNumber))
                     {
-                        AppState.IsProviderMode = true;
-                        Navigation.NavigateTo("/provider/dashboard", forceLoad: true);
+                        needsPhoneNumber = true;
+                        return;
                     }
-                    else
-                    {
-                        Navigation.NavigateTo("/", forceLoad: true);
-                    }
+
+                    NavigateToHome();
                 }
                 else
                 {
@@ -83,5 +122,46 @@
         {
             errorMessage = "لم يتم العثور على توكن تسجيل الدخول.";
         }
+    }
+
+    private async Task SubmitPhoneAsync()
+    {
+        phoneError = "";
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            phoneError = "يرجى إدخال رقم التليفون.";
+            return;
+        }
+
+        isSavingPhone = true;
+        try
+        {
+            var result = await AuthService.CompletePhoneAsync(phoneNumber.Trim());
+            if (result.Success)
+            {
+                NavigateToHome();
+            }
+            else
+            {
+                phoneError = result.Message ?? "فشل حفظ رقم التليفون.";
+            }
+        }
+        catch (Exception)
+        {
+            phoneError = "حدث خطأ غير متوقع أثناء حفظ رقم التليفون.";
+        }
+        finally
+        {
+            isSavingPhone = false;
+        }
+    }
+
+    private void NavigateToHome()
+    {
+        if (isProviderTarget && !AppState.IsAdmin)
+        {
+            AppState.IsProviderMode = true;
+        }
+        Navigation.NavigateTo("/", forceLoad: true);
     }
 }

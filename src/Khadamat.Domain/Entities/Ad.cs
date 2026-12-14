@@ -170,9 +170,9 @@ public class Ad : BaseEntity
         ImagePath = imagePath;
     }
 
-    public void AddImage(string imagePath, int displayOrder = 0)
+    public void AddImage(string imagePath, int displayOrder = 0, int priorityPoints = 1)
     {
-        var adImage = new AdImage(Id, imagePath, displayOrder);
+        var adImage = new AdImage(Id, imagePath, displayOrder, priorityPoints);
         AdImages.Add(adImage);
     }
 

@@ -631,7 +631,37 @@
             
             if (apiAds != null && apiAds.Any())
             {
-                ads = apiAds;
+                ads = new List<EnhancedAdDto>();
+                foreach (var ad in apiAds)
+                {
+                    var selectedImgs = Khadamat.BlazorUI.Helpers.AdImageSelector.SelectWeightedImages(ad, 5);
+                    if (selectedImgs.Any())
+                    {
+                        foreach (var imgUrl in selectedImgs)
+                        {
+                            ads.Add(new EnhancedAdDto
+                            {
+                                Id = ad.Id,
+                                Title = ad.Title,
+                                Description = ad.Description,
+                                AdType = ad.AdType,
+                                ImageUrl = imgUrl,
+                                VideoUrl = ad.VideoUrl,
+                                TextContent = ad.TextContent,
+                                TargetUrl = ad.TargetUrl,
+                                ServiceId = ad.ServiceId,
+                                Placement = ad.Placement,
+                                DisplayOrder = ad.DisplayOrder,
+                                ShowText = ad.ShowText,
+                                ShowImage = ad.ShowImage
+                            });
+                        }
+                    }
+                    else
+                    {
+                        ads.Add(ad);
+                    }
+                }
                 if (ads[0].Id > 0)
                 {
                     _ = Api.TrackAdViewAsync(ads[0].Id);

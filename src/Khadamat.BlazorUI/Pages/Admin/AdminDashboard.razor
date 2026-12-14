@@ -61,7 +61,7 @@
             }
             else
             {
-                <StatsWidget Icon="fa-solid fa-user-tie" Label="المزودين المعتمدين" Value="@(stats?.TotalProviders.ToString("N0") ?? "0")" Color="success" />
+                <StatsWidget Icon="fa-solid fa-user-tie" Label="أصحاب الخدمات المعتمدين" Value="@(stats?.TotalProviders.ToString("N0") ?? "0")" Color="success" />
             }
         </div>
         <div class="col-6 col-md-3">
@@ -93,6 +93,82 @@
             }
         </div>
     </div>
+
+    <!-- Detailed Breakdown Cards (Users & Services) -->
+    @if (!isLoadingStats && stats != null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-6">
+                <div class="glass-card p-3 rounded-4 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-users text-primary me-2"></i>تفصيل المستخدمين</h6>
+                        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">اضغط على أي رقم للتفاصيل</span>
+                    </div>
+                    <div class="row g-2 text-center">
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenUsersModal("active", "المستخدمين النشطين")'>
+                                <div class="fw-bold fs-5 text-success">@stats.TotalUsers.ToString("N0")</div>
+                                <div class="extra-small text-muted">نشط</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenUsersModal("inactive", "المستخدمين المعطلين")'>
+                                <div class="fw-bold fs-5 text-warning">@stats.InactiveUsers.ToString("N0")</div>
+                                <div class="extra-small text-muted">معطل</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenUsersModal("deleted", "المستخدمين المحذوفين")'>
+                                <div class="fw-bold fs-5 text-danger">@stats.DeletedUsers.ToString("N0")</div>
+                                <div class="extra-small text-muted">محذوف</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenUsersModal("all", "إجمالي المستخدمين")'>
+                                <div class="fw-bold fs-5 text-primary">@stats.AllUsers.ToString("N0")</div>
+                                <div class="extra-small text-muted">الإجمالي</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="glass-card p-3 rounded-4 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-screwdriver-wrench text-warning me-2"></i>تفصيل الخدمات</h6>
+                        <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill">اضغط على أي رقم للتفاصيل</span>
+                    </div>
+                    <div class="row g-2 text-center">
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenServicesModal("approved", "الخدمات المعتمدة")'>
+                                <div class="fw-bold fs-5 text-success">@stats.TotalServices.ToString("N0")</div>
+                                <div class="extra-small text-muted">معتمدة</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenServicesModal("pending", "الخدمات قيد المراجعة")'>
+                                <div class="fw-bold fs-5 text-warning">@stats.PendingServices.ToString("N0")</div>
+                                <div class="extra-small text-muted">قيد المراجعة</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenServicesModal("deleted", "الخدمات المحذوفة")'>
+                                <div class="fw-bold fs-5 text-danger">@stats.DeletedServices.ToString("N0")</div>
+                                <div class="extra-small text-muted">محذوفة</div>
+                            </button>
+                        </div>
+                        <div class="col-3">
+                            <button type="button" class="btn btn-light w-100 rounded-3 p-2 border" @onclick='() => OpenServicesModal("all", "إجمالي الخدمات")'>
+                                <div class="fw-bold fs-5 text-primary">@stats.AllServices.ToString("N0")</div>
+                                <div class="extra-small text-muted">الإجمالي</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 
     <!-- Floating Action Alert (Review Requests) -->
     @if (pendingCount > 0)
@@ -468,7 +544,7 @@
         {
             Order = 1,
             Title = "مركز الموافقات",
-            Description = "مراجعة واعتماد المزودين والخدمات والتعديلات",
+            Description = "مراجعة واعتماد أصحاب الخدمات والخدمات والتعديلات",
             Route = "/admin/approvals",
             Icon = "fa-solid fa-stamp",
             ColorClass = "icon-warning",
@@ -499,7 +575,7 @@
         new AdminModuleItem
         {
             Order = 3,
-            Title = "المستخدمين والمزودين",
+            Title = "المستخدمين وأصحاب الخدمات",
             Description = "إدارة الصلاحيات، الأدوار والتحقق وحظر الحسابات",
             Route = "/admin/users",
             Icon = "fa-solid fa-users-gear",
@@ -522,7 +598,7 @@
         {
             Order = 5,
             Title = "إدارة الاشتراكات والباقات",
-            Description = "خطط اشتراكات المزودين والتجديد والتعديل المجمع",
+            Description = "خطط اشتراكات أصحاب الخدمات والتجديد والتعديل المجمع",
             Route = "/admin/subscriptions",
             Icon = "fa-solid fa-crown",
             ColorClass = "icon-amber",
@@ -766,4 +842,219 @@
             Navigation.NavigateTo("/admin/approvals");
         }
     }
+
+    // ── Stats Details Modal ──
+    private bool showStatsModal = false;
+    private bool isLoadingModalData = false;
+    private string statsModalTitle = "";
+    private string statsModalType = "services"; // "services" or "users"
+    private string statsModalSearch = "";
+    private List<AdminServiceDetailDto> serviceDetailsList = new();
+    private List<AdminUserDetailDto> userDetailsList = new();
+
+    private IEnumerable<AdminServiceDetailDto> FilteredServiceDetails =>
+        string.IsNullOrWhiteSpace(statsModalSearch)
+            ? serviceDetailsList
+            : serviceDetailsList.Where(s =>
+                (s.Title?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (s.CategoryName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (s.MainCategoryName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (s.ProviderName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (s.UserName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (s.CityName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private IEnumerable<AdminUserDetailDto> FilteredUserDetails =>
+        string.IsNullOrWhiteSpace(statsModalSearch)
+            ? userDetailsList
+            : userDetailsList.Where(u =>
+                (u.FullName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (u.UserName?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (u.Email?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (u.PhoneNumber?.Contains(statsModalSearch, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private async Task OpenServicesModal(string filter, string title)
+    {
+        statsModalType = "services";
+        statsModalTitle = title;
+        statsModalSearch = "";
+        serviceDetailsList.Clear();
+        showStatsModal = true;
+        isLoadingModalData = true;
+        try
+        {
+            var res = await Api.GetAsync<ApiResponse<List<AdminServiceDetailDto>>>($"v1/admin/stats/services?filter={filter}");
+            if (res?.Success == true && res.Data != null)
+                serviceDetailsList = res.Data;
+        }
+        catch { }
+        finally
+        {
+            isLoadingModalData = false;
+        }
+    }
+
+    private async Task OpenUsersModal(string filter, string title)
+    {
+        statsModalType = "users";
+        statsModalTitle = title;
+        statsModalSearch = "";
+        userDetailsList.Clear();
+        showStatsModal = true;
+        isLoadingModalData = true;
+        try
+        {
+            var res = await Api.GetAsync<ApiResponse<List<AdminUserDetailDto>>>($"v1/admin/stats/users?filter={filter}");
+            if (res?.Success == true && res.Data != null)
+                userDetailsList = res.Data;
+        }
+        catch { }
+        finally
+        {
+            isLoadingModalData = false;
+        }
+    }
+
+    private void CloseStatsModal() => showStatsModal = false;
+}
+
+@if (showStatsModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.55); z-index: 1055;" dir="rtl">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 rounded-4 shadow-lg">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold">
+                        <i class="fa-solid @(statsModalType == "services" ? "fa-screwdriver-wrench text-warning" : "fa-users text-primary") me-2"></i>
+                        @statsModalTitle
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill ms-2 fs-6">
+                            @(statsModalType == "services" ? FilteredServiceDetails.Count() : FilteredUserDetails.Count())
+                        </span>
+                    </h5>
+                    <button type="button" class="btn-close ms-0 me-auto" @onclick="CloseStatsModal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <input type="text" class="form-control rounded-pill px-3" placeholder="بحث سريع في الجدول..." @bind="statsModalSearch" @bind:event="oninput" />
+                    </div>
+
+                    @if (isLoadingModalData)
+                    {
+                        <AdminListSkeleton Mode="table" Count="5" />
+                    }
+                    else if (statsModalType == "services")
+                    {
+                        @if (!FilteredServiceDetails.Any())
+                        {
+                            <div class="text-center py-5 text-muted">لا توجد خدمات مطابقة.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>#</th>
+                                            <th>الخدمة</th>
+                                            <th>الفئة الرئيسية / الفرعية</th>
+                                            <th>المزود / المستخدم</th>
+                                            <th>الهاتف</th>
+                                            <th>المدينة</th>
+                                            <th>الحالة</th>
+                                            <th>التاريخ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var s in FilteredServiceDetails)
+                                        {
+                                            <tr>
+                                                <td>@s.Id</td>
+                                                <td class="fw-bold">@s.Title</td>
+                                                <td>@s.MainCategoryName / @s.CategoryName</td>
+                                                <td>
+                                                    <div>@s.ProviderName</div>
+                                                    <div class="extra-small text-muted">@s.UserName</div>
+                                                </td>
+                                                <td dir="ltr">@(s.Phone ?? "-")</td>
+                                                <td>@s.CityName</td>
+                                                <td>
+                                                    @if (s.IsDeleted)
+                                                    {
+                                                        <span class="badge bg-danger rounded-pill">محذوفة</span>
+                                                    }
+                                                    else if (s.Approved)
+                                                    {
+                                                        <span class="badge bg-success rounded-pill">معتمدة</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-warning text-dark rounded-pill">قيد المراجعة</span>
+                                                    }
+                                                </td>
+                                                <td>@s.CreatedAt.ToString("yyyy-MM-dd")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        @if (!FilteredUserDetails.Any())
+                        {
+                            <div class="text-center py-5 text-muted">لا يوجد مستخدمون مطابقون.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>الاسم</th>
+                                            <th>اسم المستخدم</th>
+                                            <th>الهاتف</th>
+                                            <th>البريد الإلكتروني</th>
+                                            <th>الدور</th>
+                                            <th>الحالة</th>
+                                            <th>تاريخ التسجيل</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var u in FilteredUserDetails)
+                                        {
+                                            <tr>
+                                                <td class="fw-bold">@u.FullName</td>
+                                                <td dir="ltr">@u.UserName</td>
+                                                <td dir="ltr">@(u.PhoneNumber ?? "-")</td>
+                                                <td dir="ltr">@u.Email</td>
+                                                <td><span class="badge bg-info bg-opacity-10 text-info">@u.Role</span></td>
+                                                <td>
+                                                    @if (u.IsDeleted)
+                                                    {
+                                                        <span class="badge bg-danger rounded-pill">محذوف</span>
+                                                    }
+                                                    else if (u.IsActive)
+                                                    {
+                                                        <span class="badge bg-success rounded-pill">نشط</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-warning text-dark rounded-pill">معطل</span>
+                                                    }
+                                                </td>
+                                                <td>@u.CreatedAt.ToString("yyyy-MM-dd")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" @onclick="CloseStatsModal">إغلاق</button>
+                </div>
+            </div>
+        </div>
+    </div>
 }

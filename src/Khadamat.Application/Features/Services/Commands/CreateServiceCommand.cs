@@ -6,7 +6,7 @@ namespace Khadamat.Application.Features.Services.Commands;
 
 public record CreateServiceCommand : IRequest<int>
 {
-    [Required(ErrorMessage = "الرجاء اختيار القسم")]
+    public int? MainCategoryId { get; set; }
     public int? CategoryId { get; set; }
     
     public int? SubCategoryId { get; set; }

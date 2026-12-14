@@ -379,6 +379,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<int>("PriorityPoints")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -696,7 +699,7 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("AllowUserRegistration")
+                    b.Property<bool?>("AllowUserRegistration")
                         .HasColumnType("bit");
 
                     b.Property<string>("ApkFilename")
@@ -715,23 +718,18 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ApplicationName")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ApplicationNameAr")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ApplicationNameEn")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ContactEmail")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ContactPhone")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ContactWhatsApp")
@@ -744,7 +742,6 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DefaultTheme")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("DeletedAt")
@@ -753,19 +750,37 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<string>("DeletedBy")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("EnableAppSounds")
+                    b.Property<bool?>("EnableAppSounds")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("EnableReviewAutoApproval")
+                    b.Property<bool?>("EnableReviewAutoApproval")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("EnableTesterTracking")
+                    b.Property<bool?>("EnableTesterTracking")
                         .HasColumnType("bit");
+
+                    b.Property<bool?>("FacebookAutoPostEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FacebookPageAccessToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FacebookPageAccessToken2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FacebookPageId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FacebookPageId2")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FacebookUrl")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FindServiceSound")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ForceUpdateMessage")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("GooglePlayUrl")
@@ -780,31 +795,46 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsMaintenanceMode")
+                    b.Property<bool?>("IsForceUpdateEnabled")
                         .HasColumnType("bit");
+
+                    b.Property<bool?>("IsMaintenanceMode")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("LatestMobileBuild")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LatestMobileVersion")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("LogoUrl")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("MarketplaceAutoExpire")
+                    b.Property<bool?>("MarketplaceAutoExpire")
                         .HasColumnType("bit");
 
-                    b.Property<int>("MarketplaceDefaultListingDays")
+                    b.Property<int?>("MarketplaceDefaultListingDays")
                         .HasColumnType("int");
 
-                    b.Property<int>("MarketplaceMaxListingsPerUser")
+                    b.Property<int?>("MarketplaceMaxListingsPerUser")
                         .HasColumnType("int");
 
-                    b.Property<bool>("MarketplaceRequireApproval")
+                    b.Property<bool?>("MarketplaceRequireApproval")
                         .HasColumnType("bit");
 
-                    b.Property<int>("MaxServiceImages")
+                    b.Property<int?>("MaxServiceImages")
                         .HasColumnType("int");
 
-                    b.Property<int>("MaxServicesPerProvider")
+                    b.Property<int?>("MaxServicesPerProvider")
                         .HasColumnType("int");
 
                     b.Property<string>("MessageReceivedSound")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MinSupportedMobileBuild")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MinSupportedMobileVersion")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("NotificationReceivedSound")
@@ -823,23 +853,21 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PrimaryColor")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PrivacyPolicy")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("RequireEmailVerification")
+                    b.Property<bool?>("RequireEmailVerification")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("RequireLoginToViewContactNumbers")
+                    b.Property<bool?>("RequireLoginToViewContactNumbers")
                         .HasColumnType("bit");
 
                     b.Property<string>("SecondaryColor")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("ShowContactNumbers")
+                    b.Property<bool?>("ShowContactNumbers")
                         .HasColumnType("bit");
 
                     b.Property<string>("TermsAndConditions")
@@ -932,6 +960,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("DefaultInteractionMode")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
@@ -1376,6 +1407,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DefaultInteractionMode")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
@@ -1815,6 +1849,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("Price")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("SizesJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -1998,6 +2035,143 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("Khadamat.Domain.Entities.Order", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AttachmentUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("CustomerPhone")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CustomerUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DeliveryAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CustomerUserId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("Orders");
+                });
+
+            modelBuilder.Entity("Khadamat.Domain.Entities.OrderItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderItems");
                 });
 
             modelBuilder.Entity("Khadamat.Domain.Entities.Payment", b =>
@@ -2952,6 +3126,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Property<string>("ImageUrl")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("InteractionMode")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -3147,6 +3324,9 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsMain")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsMenu")
                         .HasColumnType("bit");
 
                     b.Property<int>("ServiceId")
@@ -4239,6 +4419,28 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
                     b.Navigation("MenuItem");
                 });
 
+            modelBuilder.Entity("Khadamat.Domain.Entities.Order", b =>
+                {
+                    b.HasOne("Khadamat.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("Khadamat.Domain.Entities.OrderItem", b =>
+                {
+                    b.HasOne("Khadamat.Domain.Entities.Order", "Order")
+                        .WithMany("Items")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("Khadamat.Domain.Entities.Payment", b =>
                 {
                     b.HasOne("Khadamat.Domain.Entities.MarketplaceItem", "MarketplaceItem")
@@ -4576,6 +4778,11 @@ namespace Khadamat.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Khadamat.Domain.Entities.MenuItem", b =>
                 {
                     b.Navigation("Offer");
+                });
+
+            modelBuilder.Entity("Khadamat.Domain.Entities.Order", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Khadamat.Domain.Entities.Post", b =>

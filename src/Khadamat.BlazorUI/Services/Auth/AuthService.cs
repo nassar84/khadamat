@@ -299,7 +299,25 @@ public class AuthService : IAuthService
         }
         catch (Exception ex)
         {
-            return ApiResponse<bool>.Fail($"ط­ط¯ط« ط®ط·ط£: {ex.Message}");
+            return ApiResponse<bool>.Fail($"حدث خطأ: {ex.Message}");
+        }
+    }
+
+    public async Task<ApiResponse<AuthResponse>> CompletePhoneAsync(string phoneNumber)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsJsonAsync("v1/auth/complete-phone", new { PhoneNumber = phoneNumber });
+            var result = await response.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>();
+            if (result != null && result.Success && result.Data != null)
+            {
+                await LoginWithToken(result.Data.Token, result.Data.RefreshToken);
+            }
+            return result ?? ApiResponse<AuthResponse>.Fail("فشل حفظ رقم التليفون");
+        }
+        catch (Exception ex)
+        {
+            return ApiResponse<AuthResponse>.Fail($"حدث خطأ: {ex.Message}");
         }
     }
 }

@@ -16,4 +16,5 @@ public interface IAuthService
     Task<ApiResponse<bool>> ForgotPassword(ForgotPasswordRequest request);
     Task<ApiResponse<bool>> ResetPassword(ResetPasswordRequest request);
     Task<ApiResponse<bool>> DeleteAccount(string? password = null);
+    Task<ApiResponse<AuthResponse>> CompletePhoneAsync(string phoneNumber);
 }
