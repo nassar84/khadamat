@@ -14,10 +14,14 @@ namespace Khadamat.WebAPI.Controllers;
 public class ProvidersController : ControllerBase
 {
     private readonly KhadamatDbContext _context;
+    private readonly Khadamat.Application.Interfaces.INotificationService _notificationService;
 
-    public ProvidersController(KhadamatDbContext context)
+    public ProvidersController(
+        KhadamatDbContext context,
+        Khadamat.Application.Interfaces.INotificationService notificationService)
     {
         _context = context;
+        _notificationService = notificationService;
     }
 
     [HttpGet("lookup")]
@@ -73,6 +77,18 @@ public class ProvidersController : ControllerBase
 
         _context.ProviderProfiles.Add(profile);
         await _context.SaveChangesAsync();
+
+        try
+        {
+            var title = "طلب اعتماد مقدم خدمة جديد 👤";
+            var msg = $"تقدم «{dto.BusinessName}» بطلب انضمام كمقدم خدمة وينتظر المراجعة والاعتماد.";
+            await _notificationService.SendBroadcastAsync(title, msg, "ApprovalRequest", "/admin/approvals", "SuperAdmin", null, null, null);
+            await _notificationService.SendBroadcastAsync(title, msg, "ApprovalRequest", "/admin/approvals", "SystemAdmin", null, null, null);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ProvidersController] Admin notification error: {ex.Message}");
+        }
 
         return Ok(ApiResponse<int>.Succeed(profile.Id));
     }

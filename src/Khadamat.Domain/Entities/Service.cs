@@ -25,6 +25,8 @@ public class Service : BaseEntity
     public string? Phone2 { get; private set; }
     public string? WhatsApp { get; private set; }
     public string? Facebook { get; private set; }
+    public string? FacebookVideoUrl { get; private set; }
+    public ICollection<ServiceCategoryLink> CategoryLinks { get; private set; } = new List<ServiceCategoryLink>();
     public string? Telegram { get; private set; }
     
     // Working Hours
@@ -163,11 +165,13 @@ public class Service : BaseEntity
         ViewsCount++;
     }
 
+    public void SetFacebookVideoUrl(string? facebookVideoUrl)
+    {
+        FacebookVideoUrl = string.IsNullOrWhiteSpace(facebookVideoUrl) ? null : facebookVideoUrl.Trim();
+    }
+
     public void SetCategory(int? categoryId, int? subCategoryId)
     {
-        if (!categoryId.HasValue && !subCategoryId.HasValue)
-            throw new BusinessRuleException("Service must be linked to either a Category or a SubCategory.");
-            
         CategoryId = categoryId;
         SubCategoryId = subCategoryId;
     }

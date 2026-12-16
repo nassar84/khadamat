@@ -22,7 +22,7 @@ public static class AppShareHelper
         {
             return state.FacebookUrl.Trim();
         }
-        return "https://www.facebook.com/1449319534921261";
+        return "https://www.facebook.com/khadamawyApp";
     }
 
     public static string GetInvitationText(AppState state, string baseUri)
@@ -30,7 +30,9 @@ public static class AppShareHelper
         var appName = !string.IsNullOrEmpty(state.AppNameAr) ? state.AppNameAr : (!string.IsNullOrEmpty(state.AppName) ? state.AppName : "خدماوي");
         var downloadUrl = GetDownloadUrl(state, baseUri);
         var fbUrl = GetFacebookPageUrl(state);
-        return $"📱 منصة وتطبيق '{appName}' هي همزة الوصل بين أصحاب ومقدمي الخدمات والعملاء في منطقتهم مباشرة، لمساعدتك في الوصول لعملاء جدد وتوسيع نطاق أعمالك بدون أي وسيط أو عمولة! 🤝\n\n" +
+        return $"🌟 تعرّف على تطبيق ومنصة '{appName}' — دليلك الشامل للخدمات في منطقتك!\n" +
+               "🔍 ابحث بسهولة عن أقرب مقدمي الخدمات المعتمدين (أطباء، فنيين، صيانة، توصيل، مطاعم، ومختلف المهن) وتواصل معهم مباشرة بدون أي وسيط أو عمولة.\n\n" +
+               $"📱 كما تُعد منصة '{appName}' همزة الوصل بين أصحاب ومقدمي الخدمات والعملاء في منطقتهم مباشرة، لمساعدتك في الوصول لعملاء جدد وتوسيع نطاق أعمالك بدون أي وسيط أو عمولة! 🤝\n\n" +
                "🎁 التسجيل مجاناً تماماً، والاشتراك أول 3 شهور مجاناً 100% وبدون أي مصاريف إدارية أو عمولات!\n\n" +
                "عشان ننشر صفحتك ونفعل حسابك ويظهر نشاطك للناس فوراً، محتاجين منك ترسل لنا بياناتك كاملة هنا:\n\n" +
                "📝 استمارة انضمام مقدم أو صاحب خدمة (يرجى إرسال وتأكيد البيانات كاملة):\n" +
@@ -46,10 +48,10 @@ public static class AppShareHelper
                "✅ صورتك الشخصية أو شعار النشاط لو حابب يظهر على صفحتك\n" +
                "✅ صور أو فيديوهات أو نماذج من شغلك وخدماتك السابقة لإبراز تميزك وخبرتك للعملاء! 🌟💼\n\n" +
                "💬 كما يمكنك أيضاً مراسلتنا وتأكيد بياناتك مباشرة عبر رقم واتساب التطبيق:\n" +
-               "📞 رقم واتساب خدماوي: 201065016032\n\n" +
+               "📞 رقم واتساب خدماوي: 021065016032\n\n" +
                $"📱 رابط تحميل التطبيق من متجر Google Play:\n{downloadUrl}\n\n" +
-               $"🌐 أو تصفح المنصة ورابط التحميل المباشر:\nhttps://khadamawy.eis-dev.com\n\n" +
-               $"👍 تابعوا صفحتنا الرسمية على فيسبوك لكل جديد:\n{fbUrl}";
+               $"🌐 تصفح المنصة والموقع الإلكتروني:\nhttps://khadamawy.eis-dev.com\n\n" +
+               $"📘 يسعدنا متابعتكم لصفحتنا الرسمية على فيسبوك لكل جديد:\n{fbUrl}";
     }
 
     public static string GetLogoUrl(AppState state)

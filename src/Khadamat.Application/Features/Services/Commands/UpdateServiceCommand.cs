@@ -24,6 +24,8 @@ public record UpdateServiceCommand : IRequest<bool>
     public string? Phone2 { get; set; }
     public string? WhatsApp { get; set; }
     public string? Facebook { get; set; }
+    public string? FacebookVideoUrl { get; set; }
+    public List<Khadamat.Application.DTOs.ServiceCategoryLinkDto>? CategoryLinks { get; set; }
     public string? Telegram { get; set; }
     
     // Working Hours

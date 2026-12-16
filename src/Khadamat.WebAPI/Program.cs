@@ -643,6 +643,27 @@ try
             await context.Database.ExecuteSqlRawAsync(@"
                 IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('AspNetUsers') AND name = 'WhatsApp')
                     ALTER TABLE [dbo].[AspNetUsers] ADD [WhatsApp] nvarchar(max) NULL;
+                IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Services') AND name = 'FacebookVideoUrl')
+                    ALTER TABLE [dbo].[Services] ADD [FacebookVideoUrl] nvarchar(max) NULL;
+                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ServiceCategoryLinks')
+                BEGIN
+                    CREATE TABLE [dbo].[ServiceCategoryLinks] (
+                        [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                        [ServiceId] int NOT NULL,
+                        [MainCategoryId] int NULL,
+                        [CategoryId] int NULL,
+                        [SubCategoryId] int NULL,
+                        [CreatedAt] datetime2 NOT NULL DEFAULT GETUTCDATE(),
+                        [CreatedBy] nvarchar(max) NULL,
+                        [UpdatedAt] datetime2 NULL,
+                        [UpdatedBy] nvarchar(max) NULL,
+                        [IsDeleted] bit NOT NULL DEFAULT 0,
+                        [DeletedAt] datetime2 NULL,
+                        [DeletedBy] nvarchar(max) NULL,
+                        CONSTRAINT [FK_ServiceCategoryLinks_Services_ServiceId] FOREIGN KEY ([ServiceId]) REFERENCES [dbo].[Services] ([Id]) ON DELETE CASCADE
+                    );
+                    CREATE INDEX [IX_ServiceCategoryLinks_ServiceId] ON [dbo].[ServiceCategoryLinks] ([ServiceId]);
+                END
 
                 UPDATE [dbo].[AppSettings]
                 SET [GooglePlayUrl] = N'https://play.google.com/store/apps/details?id=com.nassar84.khadamawy'

@@ -4,6 +4,17 @@ using Khadamat.Domain.Enums;
 
 namespace Khadamat.Application.DTOs;
 
+public class ServiceCategoryLinkDto
+{
+    public int Id { get; set; }
+    public int? MainCategoryId { get; set; }
+    public int? CategoryId { get; set; }
+    public int? SubCategoryId { get; set; }
+    public string? MainCategoryName { get; set; }
+    public string? CategoryName { get; set; }
+    public string? SubCategoryName { get; set; }
+}
+
 public class ServiceDto
 {
     public int Id { get; set; }
@@ -23,6 +34,8 @@ public class ServiceDto
     public string? Phone2 { get; set; }
     public string? WhatsApp { get; set; }
     public string? Facebook { get; set; }
+    public string? FacebookVideoUrl { get; set; }
+    public List<ServiceCategoryLinkDto> CategoryLinks { get; set; } = new();
     public string? Telegram { get; set; }
     
     // Working Hours

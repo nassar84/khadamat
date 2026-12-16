@@ -248,12 +248,27 @@
                     تصفح التصنيفات
                 </h6>
                 <div class="quick-cats">
-                    @foreach (var (label, icon, query) in quickCategories)
+                    @if (mainCategories != null && mainCategories.Any())
                     {
-                        <div class="quick-cat-item" @onclick="() => RunSearch(query)">
-                            <div class="quick-cat-icon">@icon</div>
-                            <span>@label</span>
-                        </div>
+                        @foreach (var cat in mainCategories)
+                        {
+                            <div class="quick-cat-item" @onclick="() => RunSearch(cat.Name)">
+                                <img src="@Api.GetAbsoluteUrl(Khadamat.BlazorUI.Helpers.CategoryIconResolver.GetIconUrl(cat.Name, cat.ImageUrl, "images/maincategories"))"
+                                     alt="@cat.Name"
+                                     class="quick-cat-img" />
+                                <span>@cat.Name</span>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var (label, icon, query) in quickCategories)
+                        {
+                            <div class="quick-cat-item" @onclick="() => RunSearch(query)">
+                                <div class="quick-cat-icon">@icon</div>
+                                <span>@label</span>
+                            </div>
+                        }
                     }
                 </div>
             </div>
@@ -759,6 +774,12 @@
     }
 
     .quick-cat-icon { font-size: 1.4rem; }
+    .quick-cat-img {
+        width: 36px;
+        height: 36px;
+        object-fit: contain;
+        border-radius: 8px;
+    }
     .quick-cat-item span {
         font-size: 0.75rem;
         font-weight: 600;

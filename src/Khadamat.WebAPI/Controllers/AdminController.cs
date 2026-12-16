@@ -951,7 +951,7 @@ public class AdminController : ControllerBase
                 serviceRoute,
                 role: null,           // all users
                 governorateId: null,  // all governorates
-                cityId: service.CityId, // users in same city or area
+                cityId: null,         // all cities/users
                 mainCategoryId: null,  // all categories
                 imageUrl: service.ImageUrl
             );

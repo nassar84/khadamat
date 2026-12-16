@@ -82,9 +82,10 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
             (!request.IsApproved.HasValue || s.Approved == request.IsApproved.Value) &&
             (!request.MainCategoryId.HasValue ||
                 (s.Category != null && s.Category.MainCategoryId == request.MainCategoryId) ||
-                (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategoryId == request.MainCategoryId)) &&
-            (!request.CategoryId.HasValue || s.CategoryId == request.CategoryId || (s.SubCategory != null && s.SubCategory.CategoryId == request.CategoryId)) &&
-            (!request.SubCategoryId.HasValue || s.SubCategoryId == request.SubCategoryId) &&
+                (s.SubCategory != null && s.SubCategory.Category != null && s.SubCategory.Category.MainCategoryId == request.MainCategoryId) ||
+                s.CategoryLinks.Any(cl => !cl.IsDeleted && cl.MainCategoryId == request.MainCategoryId)) &&
+            (!request.CategoryId.HasValue || s.CategoryId == request.CategoryId || (s.SubCategory != null && s.SubCategory.CategoryId == request.CategoryId) || s.CategoryLinks.Any(cl => !cl.IsDeleted && cl.CategoryId == request.CategoryId)) &&
+            (!request.SubCategoryId.HasValue || s.SubCategoryId == request.SubCategoryId || s.CategoryLinks.Any(cl => !cl.IsDeleted && cl.SubCategoryId == request.SubCategoryId)) &&
             (!request.CityId.HasValue || s.CityId == request.CityId) &&
             (!request.GovernorateId.HasValue || (s.City != null && s.City.GovernorateId == request.GovernorateId)) &&
             (string.IsNullOrEmpty(request.Specialization) || (s.Specialization != null && s.Specialization.Contains(request.Specialization))) &&

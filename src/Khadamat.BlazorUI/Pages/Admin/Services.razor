@@ -38,6 +38,14 @@
         </div>
     </div>
 
+    @if (!string.IsNullOrEmpty(batchSuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i>@batchSuccessMessage
+            <button type="button" class="btn-close" @onclick="() => batchSuccessMessage = null"></button>
+        </div>
+    }
+
     <div class="glass-card p-3">
         @if (isLoadingMain)
         {
@@ -227,6 +235,14 @@
                          OnCancel="() => showEditModal = false" />
         </div>
     </div>
+
+    @if (!string.IsNullOrEmpty(batchSuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i>@batchSuccessMessage
+            <button type="button" class="btn-close" @onclick="() => batchSuccessMessage = null"></button>
+        </div>
+    }
 }
 
 <!-- ── مودال ربط المستخدم ── -->
@@ -441,6 +457,14 @@
             </div>
         </div>
     </div>
+
+    @if (!string.IsNullOrEmpty(batchSuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i>@batchSuccessMessage
+            <button type="button" class="btn-close" @onclick="() => batchSuccessMessage = null"></button>
+        </div>
+    }
 }
 
 <!-- ── مودال تعديل بيانات المستخدم ── -->
@@ -582,6 +606,14 @@
             </div>
         </div>
     </div>
+
+    @if (!string.IsNullOrEmpty(batchSuccessMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i>@batchSuccessMessage
+            <button type="button" class="btn-close" @onclick="() => batchSuccessMessage = null"></button>
+        </div>
+    }
 }
 
 <style>
@@ -1076,6 +1108,8 @@
         }
     }
 
+    private string? batchSuccessMessage;
+
     private async Task BatchRegenerateCardsPrompt()
     {
         if (!await JS.InvokeAsync<bool>("confirm", "هل تريد فحص وتحديث كروت المشاركة للخدمات التي تم تعديلها مؤخراً؟")) return;
@@ -1085,8 +1119,9 @@
             var res = await Api.PostAsync<ApiResponse<BatchCardRegenResultDto>>("v1/admin/services/batch-regenerate-cards?maxCount=50&onlyStale=true", new { });
             if (res != null && res.Success && res.Data != null)
             {
-                var summary = string.Join("\n", res.Data.Messages);
-                await JS.InvokeVoidAsync("alert", $"اكتمل التحديث بنجاح! 🎴\n{summary}");
+                var summary = string.Join(" - ", res.Data.Messages);
+                batchSuccessMessage = $"اكتمل التحديث بنجاح! 🎴 ({summary})";
+                StateHasChanged();
             }
             else
             {
@@ -1160,6 +1195,8 @@
                     Phone2         = service.Phone2,
                     WhatsApp       = service.WhatsApp,
                     Facebook       = service.Facebook,
+                    FacebookVideoUrl = service.FacebookVideoUrl,
+                    CategoryLinks = service.CategoryLinks?.ToList() ?? new(),
                     Telegram       = service.Telegram,
                     WorkDays       = service.WorkDays,
                     WorkHours      = service.WorkHours,
@@ -1198,6 +1235,8 @@
                 Phone2        = model.Phone2,
                 WhatsApp      = model.WhatsApp,
                 Facebook      = model.Facebook,
+                FacebookVideoUrl = model.FacebookVideoUrl,
+                CategoryLinks = model.CategoryLinks,
                 Telegram      = model.Telegram,
                 WorkDays      = model.WorkDays,
                 WorkHours     = model.WorkHours,

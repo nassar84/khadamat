@@ -512,10 +512,17 @@
                 var subCatsTask = Api.GetSubCategoriesByCategoryIdAsync(Id);
                 var servicesTask = Api.GetServicesAsync(categoryId: Id);
                 var categoryAdsTask = Api.GetCategoryAdsAsync(Id);
-                await Task.WhenAll(subCatsTask, servicesTask, categoryAdsTask);
+                await Task.WhenAll(subCatsTask, servicesTask);
                 subCategories = subCatsTask.Result;
                 services = servicesTask.Result.Items;
-                categoryAds = categoryAdsTask.Result;
+                _ = categoryAdsTask.ContinueWith(t =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                    {
+                        categoryAds = t.Result;
+                        InvokeAsync(StateHasChanged);
+                    }
+                });
                 Console.WriteLine($"Explore: Got {subCategories?.Count ?? 0} subcategories, {services?.Count ?? 0} services");
             }
             else if (Level == "subcategory")
@@ -539,10 +546,17 @@
                 var servicesTask = Api.GetServicesAsync(subCategoryId: Id);
                 var categoryAdsTask = Api.GetCategoryAdsAsync(Id);
                 
-                await Task.WhenAll(servicesTask, categoryAdsTask);
+                await servicesTask;
                 
                 services = servicesTask.Result.Items;
-                categoryAds = categoryAdsTask.Result;
+                _ = categoryAdsTask.ContinueWith(t =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                    {
+                        categoryAds = t.Result;
+                        InvokeAsync(StateHasChanged);
+                    }
+                });
                 UpdateAvailableSpecializations();
             }
         }

@@ -76,6 +76,18 @@
 
     private bool isDemoMode = false;
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+            }
+            catch { }
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         isLoadingData = true;
@@ -118,6 +130,8 @@
                         Phone2 = service.Phone2,
                         WhatsApp = service.WhatsApp,
                         Facebook = service.Facebook,
+                        FacebookVideoUrl = service.FacebookVideoUrl,
+                        CategoryLinks = service.CategoryLinks?.ToList() ?? new(),
                         Telegram = service.Telegram,
                         WorkDays = service.WorkDays,
                         WorkHours = service.WorkHours,
@@ -220,6 +234,8 @@
                     Phone2 = submittedModel.Phone2,
                     WhatsApp = submittedModel.WhatsApp,
                     Facebook = submittedModel.Facebook,
+                    FacebookVideoUrl = submittedModel.FacebookVideoUrl,
+                    CategoryLinks = submittedModel.CategoryLinks,
                     Telegram = submittedModel.Telegram,
                     WorkDays = submittedModel.WorkDays,
                     WorkHours = submittedModel.WorkHours,
@@ -274,6 +290,8 @@
                     Phone2 = submittedModel.Phone2,
                     WhatsApp = submittedModel.WhatsApp,
                     Facebook = submittedModel.Facebook,
+                    FacebookVideoUrl = submittedModel.FacebookVideoUrl,
+                    CategoryLinks = submittedModel.CategoryLinks,
                     Telegram = submittedModel.Telegram,
                     WorkDays = submittedModel.WorkDays,
                     WorkHours = submittedModel.WorkHours,

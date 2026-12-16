@@ -16,6 +16,7 @@ public class KhadamatDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Category> Categories { get; set; }
     public DbSet<SubCategory> SubCategories { get; set; }
     public DbSet<Service> Services { get; set; }
+    public DbSet<ServiceCategoryLink> ServiceCategoryLinks { get; set; }
     public DbSet<ServiceEditRequest> ServiceEditRequests { get; set; }
     public DbSet<ServiceImage> ServiceImages { get; set; }
     public DbSet<Rating> Ratings { get; set; }

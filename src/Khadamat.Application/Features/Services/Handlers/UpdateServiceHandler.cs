@@ -16,6 +16,7 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
     private readonly IGenericRepository<Category> _categoryRepository;
     private readonly IGenericRepository<SubCategory> _subCategoryRepository;
     private readonly IGenericRepository<ServiceImage> _imageRepository;
+    private readonly IGenericRepository<ServiceCategoryLink> _categoryLinkRepository;
     private readonly IServiceCardService _serviceCardService;
 
     public UpdateServiceHandler(
@@ -24,6 +25,7 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         IGenericRepository<Category> categoryRepository,
         IGenericRepository<SubCategory> subCategoryRepository,
         IGenericRepository<ServiceImage> imageRepository,
+        IGenericRepository<ServiceCategoryLink> categoryLinkRepository,
         IServiceCardService serviceCardService)
     {
         _serviceRepository = serviceRepository;
@@ -31,6 +33,7 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
         _categoryRepository = categoryRepository;
         _subCategoryRepository = subCategoryRepository;
         _imageRepository = imageRepository;
+        _categoryLinkRepository = categoryLinkRepository;
         _serviceCardService = serviceCardService;
     }
 
@@ -79,6 +82,23 @@ public class UpdateServiceHandler : IRequestHandler<Commands.UpdateServiceComman
 
         // Update hierarchy using Domain methods
         service.SetCategory(request.CategoryId, request.SubCategoryId);
+        service.SetFacebookVideoUrl(request.FacebookVideoUrl);
+
+        if (request.CategoryLinks != null)
+        {
+            var existingLinks = await _categoryLinkRepository.GetPagedAsync(1, 100, filter: cl => cl.ServiceId == service.Id);
+            foreach (var link in existingLinks)
+            {
+                await _categoryLinkRepository.DeleteAsync(link);
+            }
+            foreach (var linkDto in request.CategoryLinks)
+            {
+                if (linkDto.MainCategoryId.HasValue || linkDto.CategoryId.HasValue || linkDto.SubCategoryId.HasValue)
+                {
+                    await _categoryLinkRepository.AddAsync(new ServiceCategoryLink(service.Id, linkDto.MainCategoryId, linkDto.CategoryId, linkDto.SubCategoryId));
+                }
+            }
+        }
         
         // Update location
         service.UpdateLocation(request.CityId);

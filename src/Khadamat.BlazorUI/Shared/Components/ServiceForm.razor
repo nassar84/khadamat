@@ -115,7 +115,7 @@
                     </div>
                     <div class="col-md-4">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label class="form-label fw-bold mb-0">القسم <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold mb-0">القسم <span class="text-muted small fw-normal">(اختياري)</span></label>
                             @if (!ReadOnly && (selectedCategoryId > 0 || Model.CategoryId.HasValue))
                             {
                                 <button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none small"
@@ -124,8 +124,8 @@
                                 </button>
                             }
                         </div>
-                        <select class="form-select rounded-3 border-0 bg-light" @onchange="OnCategoryChanged" value="@selectedCategoryId" disabled="@ReadOnly">
-                            <option value="">اختر القسم</option>
+                        <select class="form-select rounded-3 border-0 bg-light" @onchange="OnCategoryChanged" value="@selectedCategoryId" disabled="@(ReadOnly || (selectedMainCategoryId > 0 && !filteredCategories.Any()))">
+                            <option value="">@(selectedMainCategoryId > 0 && !filteredCategories.Any() ? "لا توجد أقسام (اختياري)" : "اختر القسم (اختياري)")</option>
                             @foreach (var c in filteredCategories)
                             {
                                 <option value="@c.Id">@c.Name</option>
@@ -152,6 +152,64 @@
                         </InputSelect>
                     </div>
                 </div>
+
+                @if (!ReadOnly)
+                {
+                    <div class="mb-4 p-3 rounded-4 bg-light border">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label fw-bold small mb-0">
+                                <i class="fa-solid fa-layer-group text-primary me-1"></i> تصنيفات إضافية تظهر فيها الخدمة (اختياري)
+                            </label>
+                            <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">@Model.CategoryLinks.Count</span>
+                        </div>
+                        @if (Model.CategoryLinks.Any())
+                        {
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                @foreach (var link in Model.CategoryLinks)
+                                {
+                                    <span class="badge bg-white text-dark border rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 shadow-xs">
+                                        <span>@(link.MainCategoryName ?? "فئة")@(string.IsNullOrEmpty(link.CategoryName) ? "" : $" / {link.CategoryName}")@(string.IsNullOrEmpty(link.SubCategoryName) ? "" : $" / {link.SubCategoryName}")</span>
+                                        <button type="button" class="btn-close" style="font-size: 0.6rem;" @onclick="() => Model.CategoryLinks.Remove(link)"></button>
+                                    </span>
+                                }
+                            </div>
+                        }
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <select class="form-select form-select-sm rounded-3" @onchange="OnExtraMainCatChanged" value="@extraMainCatId">
+                                    <option value="">اختر فئة رئيسية إضافية...</option>
+                                    @foreach (var mc in MainCategories)
+                                    {
+                                        <option value="@mc.Id">@mc.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-select form-select-sm rounded-3" @onchange="OnExtraCatChanged" value="@extraCatId" disabled="@(extraMainCatId == 0 || !extraFilteredCats.Any())">
+                                    <option value="">القسم (اختياري)</option>
+                                    @foreach (var c in extraFilteredCats)
+                                    {
+                                        <option value="@c.Id">@c.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <select class="form-select form-select-sm rounded-3" @bind="extraSubCatId" disabled="@(extraCatId == 0 || !extraFilteredSubCats.Any())">
+                                    <option value="">الفرعي (اختياري)</option>
+                                    @foreach (var sc in extraFilteredSubCats)
+                                    {
+                                        <option value="@sc.Id">@sc.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary w-100 rounded-3" @onclick="AddExtraCategoryLink" disabled="@(extraMainCatId == 0)">
+                                    <i class="fa-solid fa-plus me-1"></i> إضافة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 @if (IsFoodAndBeveragesCategory)
                 {
@@ -350,6 +408,10 @@
                         <label class="form-label fw-bold small">رابط تيليجرام</label>
                         <InputText class="form-control rounded-3 border-0 bg-light" @bind-Value="Model.Telegram" placeholder="https://t.me/..." disabled="@ReadOnly" />
                     </div>
+                    <div class="col-12 mt-2">
+                        <label class="form-label fw-bold small"><i class="fa-brands fa-facebook text-primary me-1"></i> رابط بوست فيديو فيسبوك (يُعرض داخل صفحة الخدمة)</label>
+                        <InputText class="form-control rounded-3 border-0 bg-light" @bind-Value="Model.FacebookVideoUrl" placeholder="https://www.facebook.com/.../videos/..." disabled="@ReadOnly" />
+                    </div>
                 </div>
 
                 <hr class="my-4 opacity-25">
@@ -533,24 +595,32 @@
                 </ul>
             </div>
 
-            <button class="btn btn-primary-premium w-100 rounded-pill py-3 mt-4 shadow-lg animate-up" 
-                    style="animation-delay: 0.3s;" @onclick="SubmitForm" disabled="@IsSaving">
-                @if (IsSaving)
-                {
-                    <span class="spinner-border spinner-border-sm me-2"></span>
-                    <span>جاري الحفظ...</span>
-                }
-                else
-                {
-                    <i class="fa-solid fa-upload me-2"></i>
-                    <span>@(Id == 0 ? "نشر الخدمة الآن" : "حفظ التغييرات الجديدة")</span>
-                }
-            </button>
+            <div class="sticky-save-bar mt-4">
+                <button type="button" class="btn btn-primary-premium w-100 rounded-pill py-3 shadow-lg" 
+                        @onclick="SubmitForm" disabled="@IsSaving">
+                    @if (IsSaving)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>جاري الحفظ...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-upload me-2"></i>
+                        <span>@(Id == 0 ? "نشر الخدمة الآن" : "حفظ التغييرات الجديدة")</span>
+                    }
+                </button>
+            </div>
         }
     </div>
 </div>
 
 <style>
+    .sticky-save-bar {
+        position: sticky;
+        bottom: 16px;
+        z-index: 100;
+        padding-top: 8px;
+    }
     .border-dashed {
         border: 2px dashed rgba(0,0,0,0.1);
         transition: all 0.3s;
@@ -617,6 +687,8 @@
          private string? _whatsApp;
          public string? WhatsApp { get => _whatsApp; set => _whatsApp = PhoneNumberHelper.NormalizeDigits(value); }
          public string? Facebook { get; set; }
+         public string? FacebookVideoUrl { get; set; }
+         public List<ServiceCategoryLinkDto> CategoryLinks { get; set; } = new();
          public string? Telegram { get; set; }
          
          public string? WorkDays { get; set; }
@@ -958,27 +1030,98 @@
         }
     }
 
+    private int extraMainCatId;
+    private int extraCatId;
+    private int extraSubCatId;
+    private List<CategoryDto> extraFilteredCats = new();
+    private List<SubCategoryDto> extraFilteredSubCats = new();
+
+    private async Task OnExtraMainCatChanged(ChangeEventArgs e)
+    {
+        extraCatId = 0;
+        extraSubCatId = 0;
+        extraFilteredCats.Clear();
+        extraFilteredSubCats.Clear();
+        if (int.TryParse(e.Value?.ToString(), out var id) && id > 0)
+        {
+            extraMainCatId = id;
+            extraFilteredCats = await Api.GetCategoriesByMainIdAsync(id);
+        }
+        else
+        {
+            extraMainCatId = 0;
+        }
+    }
+
+    private async Task OnExtraCatChanged(ChangeEventArgs e)
+    {
+        extraSubCatId = 0;
+        extraFilteredSubCats.Clear();
+        if (int.TryParse(e.Value?.ToString(), out var id) && id > 0)
+        {
+            extraCatId = id;
+            extraFilteredSubCats = await Api.GetSubCategoriesByCategoryIdAsync(id);
+        }
+        else
+        {
+            extraCatId = 0;
+        }
+    }
+
+    private void AddExtraCategoryLink()
+    {
+        if (extraMainCatId == 0) return;
+        if (Model.CategoryLinks.Any(l => l.MainCategoryId == extraMainCatId && l.CategoryId == (extraCatId > 0 ? extraCatId : null) && l.SubCategoryId == (extraSubCatId > 0 ? extraSubCatId : null)))
+            return;
+
+        Model.CategoryLinks.Add(new ServiceCategoryLinkDto
+        {
+            MainCategoryId = extraMainCatId,
+            CategoryId = extraCatId > 0 ? extraCatId : null,
+            SubCategoryId = extraSubCatId > 0 ? extraSubCatId : null,
+            MainCategoryName = MainCategories.FirstOrDefault(m => m.Id == extraMainCatId)?.Name,
+            CategoryName = extraCatId > 0 ? extraFilteredCats.FirstOrDefault(c => c.Id == extraCatId)?.Name : null,
+            SubCategoryName = extraSubCatId > 0 ? extraFilteredSubCats.FirstOrDefault(s => s.Id == extraSubCatId)?.Name : null
+        });
+        extraMainCatId = 0;
+        extraCatId = 0;
+        extraSubCatId = 0;
+        extraFilteredCats.Clear();
+        extraFilteredSubCats.Clear();
+    }
+
     private async Task SubmitForm() => await HandleSubmit(); // Triggered by button
     
+    private bool _isSubmitting = false;
+
     private async Task HandleSubmit()
     {
-        Model.Phone1 = PhoneNumberHelper.NormalizeDigits(Model.Phone1);
-        Model.Phone2 = PhoneNumberHelper.NormalizeDigits(Model.Phone2);
-        Model.WhatsApp = PhoneNumberHelper.NormalizeDigits(Model.WhatsApp);
-        
-        if (string.IsNullOrWhiteSpace(Model.Description))
+        if (_isSubmitting || IsSaving) return;
+        _isSubmitting = true;
+        try
         {
-            Model.Description = !string.IsNullOrWhiteSpace(Model.Title) 
-                ? $"خدمة {Model.Title.Trim()} متوفرة بأعلى جودة واحترافية." 
-                : "خدمة متوفرة للطلب والاستفسار.";
-        }
+            Model.Phone1 = PhoneNumberHelper.NormalizeDigits(Model.Phone1);
+            Model.Phone2 = PhoneNumberHelper.NormalizeDigits(Model.Phone2);
+            Model.WhatsApp = PhoneNumberHelper.NormalizeDigits(Model.WhatsApp);
+            
+            if (string.IsNullOrWhiteSpace(Model.Description))
+            {
+                Model.Description = !string.IsNullOrWhiteSpace(Model.Title) 
+                    ? $"خدمة {Model.Title.Trim()} متوفرة بأعلى جودة واحترافية." 
+                    : "خدمة متوفرة للطلب والاستفسار.";
+            }
 
-        if (string.IsNullOrWhiteSpace(Model.Address))
+            if (string.IsNullOrWhiteSpace(Model.Address))
+            {
+                Model.Address = !string.IsNullOrWhiteSpace(Model.Location) ? Model.Location.Trim() : "المدينة";
+            }
+
+            await OnSave.InvokeAsync(Model);
+        }
+        finally
         {
-            Model.Address = !string.IsNullOrWhiteSpace(Model.Location) ? Model.Location.Trim() : "المدينة";
+            _isSubmitting = false;
         }
-
-        await OnSave.InvokeAsync(Model);
     }
     
     private async Task Cancel() => await OnCancel.InvokeAsync();

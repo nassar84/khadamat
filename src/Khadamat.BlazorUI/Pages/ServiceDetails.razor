@@ -664,6 +664,25 @@
                         @service.Description
                     </div>
 
+                    @if (!string.IsNullOrWhiteSpace(service.FacebookVideoUrl))
+                    {
+                        <div class="pt-3 mt-3 border-top">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-dark">
+                                <i class="fa-brands fa-facebook text-primary"></i>
+                                <span class="fw-bold small">فيديو توضيحي للخدمة:</span>
+                            </div>
+                            <div class="ratio ratio-16x9 rounded-4 overflow-hidden shadow-sm bg-dark">
+                                <iframe src="https://www.facebook.com/plugins/video.php?href=@(Uri.EscapeDataString(service.FacebookVideoUrl))&show_text=false&t=0"
+                                        style="border:none;overflow:hidden"
+                                        scrolling="no"
+                                        frameborder="0"
+                                        allowfullscreen="true"
+                                        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share">
+                                </iframe>
+                            </div>
+                        </div>
+                    }
+
                     @if (!string.IsNullOrWhiteSpace(service.WorkDays) || !string.IsNullOrWhiteSpace(service.WorkHours))
                     {
                         <div class="pt-3 mt-3 border-top">
@@ -2944,7 +2963,7 @@
     private string? selectedImage;
     private bool _isRealAdmin = false;
     private bool _isOwner = false;
-    private bool IsAdmin => !State.IsClientMode && State.IsAdminMode && _isRealAdmin;
+    private bool IsAdmin => !State.IsClientMode && _isRealAdmin;
     private bool CanEdit => !State.IsClientMode && (IsAdmin || _isOwner);
     private bool isDeletingService = false;
     private bool isProcessingStatus = false;

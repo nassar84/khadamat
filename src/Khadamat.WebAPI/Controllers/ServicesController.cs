@@ -30,6 +30,7 @@ public class ServicesController : ControllerBase
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly Khadamat.Application.Interfaces.IServiceCardService _serviceCardService;
+    private readonly Khadamat.Application.Interfaces.INotificationService _notificationService;
 
     public ServicesController(
         IMediator mediator, 
@@ -38,7 +39,8 @@ public class ServicesController : ControllerBase
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
         IServiceScopeFactory scopeFactory,
-        Khadamat.Application.Interfaces.IServiceCardService serviceCardService)
+        Khadamat.Application.Interfaces.IServiceCardService serviceCardService,
+        Khadamat.Application.Interfaces.INotificationService notificationService)
     {
         _mediator = mediator;
         _context = context;
@@ -47,6 +49,7 @@ public class ServicesController : ControllerBase
         _roleManager = roleManager;
         _scopeFactory = scopeFactory;
         _serviceCardService = serviceCardService;
+        _notificationService = notificationService;
     }
 
     [HttpGet]
@@ -287,10 +290,28 @@ public class ServicesController : ControllerBase
                         // User found: Link service to this user
                         targetUserId = existingUser.Id;
                         resolvedPhone = existingUser.PhoneNumber ?? existingUser.UserName ?? standardPhone;
+                        bool needsUserUpdate = false;
+                        if (string.IsNullOrWhiteSpace(existingUser.PhoneNumber) && !string.IsNullOrWhiteSpace(standardPhone))
+                        {
+                            existingUser.PhoneNumber = standardPhone;
+                            existingUser.PhoneNumberConfirmed = true;
+                            needsUserUpdate = true;
+                        }
+                        if (string.IsNullOrWhiteSpace(existingUser.WhatsApp) && !string.IsNullOrWhiteSpace(standardPhone))
+                        {
+                            existingUser.WhatsApp = !string.IsNullOrWhiteSpace(command.WhatsApp)
+                                ? PhoneNumberHelper.NormalizeForWhatsApp(command.WhatsApp)
+                                : PhoneNumberHelper.NormalizeForWhatsApp(standardPhone);
+                            needsUserUpdate = true;
+                        }
                         if (!existingUser.IsProvider || !existingUser.IsVerified)
                         {
                             existingUser.IsProvider = true;
                             existingUser.IsVerified = true;
+                            needsUserUpdate = true;
+                        }
+                        if (needsUserUpdate)
+                        {
                             await _userManager.UpdateAsync(existingUser);
                         }
 
@@ -595,6 +616,16 @@ public class ServicesController : ControllerBase
             }
         });
 
+        // Notify Admins on their mobile devices if the new service requires approval
+        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("SystemAdmin") && !User.IsInRole("Admin"))
+        {
+            _ = NotifyAdminsAsync(
+                "طلب اعتماد خدمة جديدة 📋",
+                $"تمت إضافة خدمة جديدة «{serviceTitle}» وتنتظر المراجعة والاعتماد.",
+                "ApprovalRequest",
+                "/admin/approvals");
+        }
+
         return CreatedAtAction(nameof(GetServiceById), new { id = serviceId }, new
         {
             id = serviceId,
@@ -663,22 +694,38 @@ public class ServicesController : ControllerBase
         var cleanOldImageName = ImageNamingHelper.ExtractFileName(service.ImageUrl);
 
         // 2. Send the update command
-        command.UserId = userId;
-        command.IsAdmin = isAdmin;
-        var result = await _mediator.Send(command);
-        
-        if (!result) return NotFound();
+        try
+        {
+            command.UserId = userId;
+            command.IsAdmin = isAdmin;
+            var result = await _mediator.Send(command);
+            
+            if (!result) return NotFound();
+        }
+        catch (Exception ex)
+        {
+            var detail = ex.InnerException?.Message ?? ex.Message;
+            Console.WriteLine($"[ServicesController.UpdateService] Error: {detail}");
+            return StatusCode(500, new { message = detail });
+        }
 
         // 3. Rename the newly uploaded temp file and clean up the old one
-        var updatedService = await _context.Services.FindAsync(id);
-        if (updatedService != null && !string.IsNullOrEmpty(updatedService.ImageUrl))
+        try
         {
-            await RenameAndSyncServiceMainImageAsync(updatedService, cleanOldImageName);
+            var updatedService = await _context.Services.FindAsync(id);
+            if (updatedService != null && !string.IsNullOrEmpty(updatedService.ImageUrl))
+            {
+                await RenameAndSyncServiceMainImageAsync(updatedService, cleanOldImageName);
+            }
+            else if (updatedService != null && string.IsNullOrEmpty(updatedService.ImageUrl) && !string.IsNullOrEmpty(cleanOldImageName))
+            {
+                // If the image was cleared, delete the old file
+                _imageStorage.DeleteFile("services", cleanOldImageName);
+            }
         }
-        else if (updatedService != null && string.IsNullOrEmpty(updatedService.ImageUrl) && !string.IsNullOrEmpty(cleanOldImageName))
+        catch (Exception exImg)
         {
-            // If the image was cleared, delete the old file
-            _imageStorage.DeleteFile("services", cleanOldImageName);
+            Console.WriteLine($"[ServicesController.UpdateService] Image sync warning: {exImg.Message}");
         }
 
         // Regenerate and invalidate share card so social posts always reflect new data & images
@@ -868,6 +915,13 @@ public class ServicesController : ControllerBase
         var result = await _mediator.Send(command);
         
         if (!result) return NotFound();
+
+        _ = NotifyAdminsAsync(
+            "طلب تعديل خدمة ✏️",
+            $"يوجد طلب تعديل جديد للخدمة رقم #{id} ينتظر المراجعة والاعتماد.",
+            "ApprovalRequest",
+            "/admin/approvals");
+
         return Ok(new { message = "تم إرسال طلب التعديل بنجاح" });
     }
 
@@ -933,5 +987,20 @@ public class ServicesController : ControllerBase
 
         await _context.SaveChangesAsync();
         return Ok(new { success = true, message = "تم حذف الخدمة بنجاح" });
+    }
+
+    private async Task NotifyAdminsAsync(string title, string message, string type, string link, string? imageUrl = null)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var notificationService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.INotificationService>();
+            await notificationService.SendBroadcastAsync(title, message, type, link, "SuperAdmin", null, null, null, imageUrl);
+            await notificationService.SendBroadcastAsync(title, message, type, link, "SystemAdmin", null, null, null, imageUrl);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ServicesController] Admin notification error: {ex.Message}");
+        }
     }
 }

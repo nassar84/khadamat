@@ -890,9 +890,16 @@ public class ApiClient
 
     public async Task<List<EnhancedAdDto>> GetCategoryAdsAsync(int categoryId)
     {
-        var ads = await GetAdsByPlacementAsync("Category");
-        // Filter ads matching the specific category, or ads targeting all categories (null)
-        return ads.Where(a => string.IsNullOrEmpty(a.TargetCategories) || a.TargetCategories == categoryId.ToString()).ToList();
+        try
+        {
+            var ads = await GetAdsByPlacementAsync("Category");
+            // Filter ads matching the specific category, or ads targeting all categories (null)
+            return ads.Where(a => string.IsNullOrEmpty(a.TargetCategories) || a.TargetCategories == categoryId.ToString()).ToList();
+        }
+        catch
+        {
+            return new List<EnhancedAdDto>();
+        }
     }
 
     public async Task<bool> CreateAdAsync(EnhancedAdDto ad)

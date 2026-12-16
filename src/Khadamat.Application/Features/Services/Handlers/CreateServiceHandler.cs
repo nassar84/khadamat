@@ -20,6 +20,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
     private readonly IGenericRepository<Category> _categoryRepository;
     private readonly IGenericRepository<SubCategory> _subCategoryRepository;
     private readonly IGenericRepository<ServiceImage> _imageRepository;
+    private readonly IGenericRepository<ServiceCategoryLink> _categoryLinkRepository;
     private readonly INotificationService _notificationService;
 
     public CreateServiceHandler(
@@ -31,6 +32,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         IGenericRepository<Category> categoryRepository,
         IGenericRepository<SubCategory> subCategoryRepository,
         IGenericRepository<ServiceImage> imageRepository,
+        IGenericRepository<ServiceCategoryLink> categoryLinkRepository,
         INotificationService notificationService)
     {
         _serviceRepository = serviceRepository;
@@ -41,6 +43,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
         _categoryRepository = categoryRepository;
         _subCategoryRepository = subCategoryRepository;
         _imageRepository = imageRepository;
+        _categoryLinkRepository = categoryLinkRepository;
         _notificationService = notificationService;
     }
 
@@ -160,6 +163,7 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
             request.Specialization,
             request.SpecializationId
         );
+        service.SetFacebookVideoUrl(request.FacebookVideoUrl);
 
         // Set main image if provided
         if (request.Images != null && request.Images.Any())
@@ -178,8 +182,31 @@ public class CreateServiceHandler : IRequestHandler<Commands.CreateServiceComman
             }
         }
 
+        // Server-side duplicate guard (prevents double creation from retries within 60 seconds)
+        var recentCutoff = DateTime.UtcNow.AddSeconds(-60);
+        var duplicateService = await _serviceRepository.GetAsync(s =>
+            !s.IsDeleted &&
+            s.Name == service.Name &&
+            s.Phone1 == service.Phone1 &&
+            s.CreatedAt >= recentCutoff);
+        if (duplicateService != null)
+        {
+            return duplicateService.Id;
+        }
+
         // Persist
         await _serviceRepository.AddAsync(service);
+
+        if (request.CategoryLinks != null && request.CategoryLinks.Any())
+        {
+            foreach (var linkDto in request.CategoryLinks)
+            {
+                if (linkDto.MainCategoryId.HasValue || linkDto.CategoryId.HasValue || linkDto.SubCategoryId.HasValue)
+                {
+                    await _categoryLinkRepository.AddAsync(new ServiceCategoryLink(service.Id, linkDto.MainCategoryId, linkDto.CategoryId, linkDto.SubCategoryId));
+                }
+            }
+        }
 
         // Save multiple images
         if (request.Images != null && request.Images.Any())
