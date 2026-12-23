@@ -7,7 +7,10 @@ public partial class App : MauiApp
 {
     private readonly Views.WelcomePage _welcomePage;
 
-    public App(Views.WelcomePage welcomePage, ILocalReminderScheduler reminderScheduler)
+    public App(
+        Views.WelcomePage welcomePage,
+        ILocalReminderScheduler reminderScheduler,
+        Khadamat.Shared.Interfaces.IContactSyncService contactSyncService)
     {
         try 
         {

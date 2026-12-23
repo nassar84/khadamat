@@ -105,7 +105,68 @@ public class ServicesController : ControllerBase
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(result.FacebookVideoUrl) && IsFacebookShortOrShareUrl(result.FacebookVideoUrl))
+        {
+            var resolvedUrl = await ResolveFacebookVideoUrlAsync(result.FacebookVideoUrl);
+            if (!string.IsNullOrWhiteSpace(resolvedUrl) && resolvedUrl != result.FacebookVideoUrl)
+            {
+                result.FacebookVideoUrl = resolvedUrl;
+                try
+                {
+                    await _context.Services
+                        .Where(s => s.Id == id)
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.FacebookVideoUrl, resolvedUrl));
+                }
+                catch { }
+            }
+        }
+
         return Ok(result);
+    }
+
+    private static bool IsFacebookShortOrShareUrl(string url)
+    {
+        return url.Contains("facebook.com/share/", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("fb.watch/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<string> ResolveFacebookVideoUrlAsync(string url)
+    {
+        try
+        {
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+
+            var currentUrl = url.Trim();
+            for (int i = 0; i < 3; i++)
+            {
+                using var response = await client.GetAsync(currentUrl, HttpCompletionOption.ResponseHeadersRead);
+                var status = (int)response.StatusCode;
+                if (status >= 300 && status < 400 && response.Headers.Location != null)
+                {
+                    var nextUrl = response.Headers.Location.IsAbsoluteUri
+                        ? response.Headers.Location.ToString()
+                        : new Uri(new Uri(currentUrl), response.Headers.Location).ToString();
+
+                    if (nextUrl.Contains("facebook.com/login", StringComparison.OrdinalIgnoreCase))
+                        break;
+
+                    currentUrl = nextUrl;
+                    if (!IsFacebookShortOrShareUrl(currentUrl))
+                        break;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            return currentUrl;
+        }
+        catch
+        {
+            return url;
+        }
     }
 
     /// <summary>
@@ -563,6 +624,27 @@ public class ServicesController : ControllerBase
         var defaultPassword = !string.IsNullOrWhiteSpace(phoneForMsg) ? phoneForMsg : "Khadamat123";
         var serviceTitle = service?.Name ?? command.Title;
 
+        var serviceImg = service?.ImageUrl;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var notificationService = scope.ServiceProvider.GetRequiredService<Khadamat.Application.Interfaces.INotificationService>();
+                await notificationService.SendBroadcastAsync(
+                    $"خدمة جديدة: {serviceTitle}",
+                    $"تمت إضافة خدمة «{serviceTitle}» الآن على خدماوي",
+                    "NewService",
+                    $"/service/{serviceId}",
+                    null, null, null, null,
+                    serviceImg);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[CreateService] Broadcast notification error: {ex.Message}");
+            }
+        });
+
         var welcomeMessage =
             $"مرحباً بك في منصة وتطبيق خدماوي! 🌸\n" +
             $"تم إنشاء واعتماد خدمتك «{serviceTitle}» بنجاح 🎉\n\n" +
@@ -1002,5 +1084,127 @@ public class ServicesController : ControllerBase
         {
             Console.WriteLine($"[ServicesController] Admin notification error: {ex.Message}");
         }
+    }
+
+    [HttpGet("contacts-vcf")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
+    public async Task<IActionResult> ExportContactsVcf()
+    {
+        var services = await _context.Services
+            .AsNoTracking()
+            .Where(s => !string.IsNullOrWhiteSpace(s.Name) &&
+                        (!string.IsNullOrWhiteSpace(s.Phone1) ||
+                         !string.IsNullOrWhiteSpace(s.Phone2) ||
+                         !string.IsNullOrWhiteSpace(s.WhatsApp)))
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                s.Phone1,
+                s.Phone2,
+                s.WhatsApp,
+                s.Address,
+                s.Description,
+                CategoryName = s.SubCategory != null && s.SubCategory.Category != null
+                    ? s.SubCategory.Category.Name
+                    : (s.Category != null ? s.Category.Name : null),
+                CityName = s.City != null ? s.City.City_Name_AR : null
+            })
+            .ToListAsync();
+
+        var sb = new System.Text.StringBuilder();
+        var seenNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var s in services)
+        {
+            var numbers = new List<(string Number, string Type)>();
+            foreach (var (num, type) in new[] { (s.Phone1, "CELL"), (s.Phone2, "WORK"), (s.WhatsApp, "OTHER") })
+            {
+                if (string.IsNullOrWhiteSpace(num)) continue;
+                var normalized = NormalizeValidPhone(num);
+                if (normalized == null) continue;
+                if (seenNumbers.Add(normalized))
+                    numbers.Add((normalized, type));
+            }
+
+            if (numbers.Count == 0) continue;
+
+            var name = CleanVcf(s.Name);
+            sb.AppendLine("BEGIN:VCARD");
+            sb.AppendLine("VERSION:3.0");
+            sb.AppendLine($"FN:{name}");
+            sb.AppendLine("ORG:خدماوى");
+            sb.AppendLine("CATEGORIES:خدماوى");
+            if (!string.IsNullOrWhiteSpace(s.CategoryName))
+                sb.AppendLine($"TITLE:{CleanVcf(s.CategoryName)}");
+            if (!string.IsNullOrWhiteSpace(s.Address) || !string.IsNullOrWhiteSpace(s.CityName))
+            {
+                var addr = CleanVcf(s.Address ?? "");
+                var city = CleanVcf(s.CityName ?? "");
+                sb.AppendLine($"ADR;TYPE=WORK:;;{addr};{city};;;");
+            }
+            sb.AppendLine($"URL:https://khadamawy.eis-dev.com/service/{s.Id}");
+            if (!string.IsNullOrWhiteSpace(s.Description))
+            {
+                var desc = CleanVcf(s.Description);
+                if (desc.Length > 200) desc = desc.Substring(0, 200) + "...";
+                sb.AppendLine($"NOTE:{desc}");
+            }
+            foreach (var (num, type) in numbers)
+            {
+                sb.AppendLine($"TEL;TYPE={type}:{num}");
+            }
+            sb.AppendLine("END:VCARD");
+        }
+
+        var nominations = await _context.ProviderNominations
+            .AsNoTracking()
+            .Where(n => !n.IsDeleted &&
+                        !string.IsNullOrWhiteSpace(n.ProviderName) &&
+                        !string.IsNullOrWhiteSpace(n.PhoneNumber))
+            .Select(n => new { n.ProviderName, n.PhoneNumber, n.Profession, n.City, n.Status, n.Notes })
+            .ToListAsync();
+
+        foreach (var n in nominations)
+        {
+            var normalized = NormalizeValidPhone(n.PhoneNumber);
+            if (normalized == null || !seenNumbers.Add(normalized))
+                continue;
+
+            sb.AppendLine("BEGIN:VCARD");
+            sb.AppendLine("VERSION:3.0");
+            sb.AppendLine($"FN:{CleanVcf(n.ProviderName)} (ترشيح)");
+            sb.AppendLine("ORG:خدماوى");
+            sb.AppendLine("CATEGORIES:خدماوى,ترشيحات خدماوى");
+            if (!string.IsNullOrWhiteSpace(n.Profession))
+                sb.AppendLine($"TITLE:{CleanVcf(n.Profession)}");
+            if (!string.IsNullOrWhiteSpace(n.City))
+                sb.AppendLine($"ADR;TYPE=WORK:;;;{CleanVcf(n.City)};;;");
+
+            var noteParts = new List<string> { $"ترشيح - الحالة: {CleanVcf(n.Status)}" };
+            if (!string.IsNullOrWhiteSpace(n.Notes))
+                noteParts.Add(CleanVcf(n.Notes));
+            sb.AppendLine($"NOTE:{string.Join(" | ", noteParts)}");
+            sb.AppendLine($"TEL;TYPE=CELL:{normalized}");
+            sb.AppendLine("END:VCARD");
+        }
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
+        return File(bytes, "text/vcard; charset=utf-8", "khadamawy_services.vcf");
+    }
+
+    private static string CleanVcf(string value)
+        => value.Trim().Replace("\r", " ").Replace("\n", " ").Replace(";", "،");
+
+    private static string? NormalizeValidPhone(string raw)
+    {
+        var trimmed = raw.Trim();
+        var hasPlus = trimmed.StartsWith("+");
+        var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+        if (digits.Length < 7 || digits.Length > 15)
+            return null;
+        if (digits.Distinct().Count() <= 1)
+            return null;
+        return hasPlus ? "+" + digits : digits;
     }
 }

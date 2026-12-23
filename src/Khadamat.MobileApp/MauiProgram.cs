@@ -124,6 +124,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ILocationService, LocationService>();
         builder.Services.AddSingleton<Khadamat.Shared.Interfaces.INotificationService, NotificationService>();
         builder.Services.AddSingleton<IPhoneService, PhoneService>();
+        builder.Services.AddSingleton<IContactSyncService, ContactSyncService>();
         builder.Services.AddSingleton<IShareService, ShareService>();
         builder.Services.AddSingleton<IFilePickerService, FilePickerService>();
         builder.Services.AddSingleton<ISecureStorageService, MauiSecureStorageService>();

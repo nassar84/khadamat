@@ -700,6 +700,62 @@ public partial class WebContainerPage : ContentPage, IQueryAttributable
             return;
         }
 
+        if (url.StartsWith("khadamat://sync_contacts", StringComparison.OrdinalIgnoreCase))
+        {
+            e.Cancel = true;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var syncService = Microsoft.Maui.Controls.Application.Current?.Handler?.MauiContext?.Services
+                        .GetService<Khadamat.Shared.Interfaces.IContactSyncService>();
+                    if (syncService == null)
+                    {
+                        MainThread.BeginInvokeOnMainThread(async () =>
+                            await MainWebView.EvaluateJavaScriptAsync("window.dispatchEvent(new CustomEvent('native_contacts_synced', { detail: { added: 0, skipped: 0, failed: 0, permissionDenied: false, errorMessage: 'خدمة المزامنة غير متاحة' } }));"));
+                        return;
+                    }
+
+                    var res = await syncService.SyncAllServicesAsync(requestPermissionIfNeeded: true);
+                    var err = (res.ErrorMessage ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
+                    var jsCode = $"window.dispatchEvent(new CustomEvent('native_contacts_synced', {{ detail: {{ added: {res.AddedCount}, skipped: {res.SkippedCount}, failed: {res.FailedCount}, permissionDenied: {(res.PermissionDenied ? "true" : "false")}, errorMessage: '{err}' }} }}));";
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                        await MainWebView.EvaluateJavaScriptAsync(jsCode));
+                }
+                catch (Exception ex)
+                {
+                    var err = ex.Message.Replace("\\", "\\\\").Replace("'", "\\'");
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                        await MainWebView.EvaluateJavaScriptAsync($"window.dispatchEvent(new CustomEvent('native_contacts_synced', {{ detail: {{ added: 0, skipped: 0, failed: 0, permissionDenied: false, errorMessage: '{err}' }} }}));"));
+                }
+            });
+            return;
+        }
+
+        if (url.StartsWith("khadamat://save_vcf", StringComparison.OrdinalIgnoreCase))
+        {
+            e.Cancel = true;
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                try
+                {
+                    var raw = await MainWebView.EvaluateJavaScriptAsync("window.__pendingVcfContent || ''");
+                    var vcf = string.IsNullOrEmpty(raw) ? "" : System.Text.Json.JsonSerializer.Deserialize<string>(raw) ?? "";
+                    if (!string.IsNullOrWhiteSpace(vcf))
+                    {
+                        var filePath = Path.Combine(FileSystem.CacheDirectory, "khadamawy_services.vcf");
+                        await File.WriteAllTextAsync(filePath, vcf, System.Text.Encoding.UTF8);
+                        await Launcher.Default.OpenAsync(new OpenFileRequest("جهات اتصال خدماوي", new ReadOnlyFile(filePath, "text/vcard")));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[MAUI] Save VCF error: {ex.Message}");
+                }
+            });
+            return;
+        }
+
         // Intercept external social sharing and application links
         if (url.StartsWith("whatsapp:", StringComparison.OrdinalIgnoreCase) ||
             url.StartsWith("tg:", StringComparison.OrdinalIgnoreCase) ||

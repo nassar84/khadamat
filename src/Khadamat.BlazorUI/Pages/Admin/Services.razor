@@ -964,6 +964,11 @@
                         @onclick="() => OpenEditService(svc)">
                     <i class="fa-solid fa-pen x-small"></i>
                 </button>
+                <button class="btn btn-sm btn-light border text-info" title="تحديث كارت الخدمة"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => RegenerateSingleCard(svc)">
+                    <i class="fa-solid fa-id-card x-small"></i>
+                </button>
                 <button class="btn btn-sm btn-light border text-secondary" title="ربط بمستخدم مسجل"
                         @onclick:stopPropagation="true"
                         @onclick="() => OpenChangeOwner(svc)">
@@ -1112,11 +1117,11 @@
 
     private async Task BatchRegenerateCardsPrompt()
     {
-        if (!await JS.InvokeAsync<bool>("confirm", "هل تريد فحص وتحديث كروت المشاركة للخدمات التي تم تعديلها مؤخراً؟")) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "هل تريد إعادة توليد وتحديث كروت المشاركة لآخر 50 خدمة؟")) return;
 
         try
         {
-            var res = await Api.PostAsync<ApiResponse<BatchCardRegenResultDto>>("v1/admin/services/batch-regenerate-cards?maxCount=50&onlyStale=true", new { });
+            var res = await Api.PostAsync<ApiResponse<BatchCardRegenResultDto>>("v1/admin/services/batch-regenerate-cards?maxCount=50&onlyStale=false", new { });
             if (res != null && res.Success && res.Data != null)
             {
                 var summary = string.Join(" - ", res.Data.Messages);
@@ -1126,6 +1131,27 @@
             else
             {
                 await JS.InvokeVoidAsync("alert", res?.Message ?? "تعذر إكمال التحديث الدفعي للكروت");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", "خطأ: " + ex.Message);
+        }
+    }
+
+    private async Task RegenerateSingleCard(ServiceNode node)
+    {
+        try
+        {
+            var res = await Api.PostAsync<ApiResponse<string>>($"v1/admin/services/{node.Id}/regenerate-card", new { });
+            if (res != null && res.Success)
+            {
+                batchSuccessMessage = $"تم تحديث كارت الخدمة ({node.Name}) بنجاح! 🎴";
+                StateHasChanged();
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", res?.Message ?? "فشل تحديث كارت الخدمة");
             }
         }
         catch (Exception ex)

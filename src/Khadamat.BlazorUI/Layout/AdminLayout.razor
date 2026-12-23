@@ -603,10 +603,28 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ScrollToTopAsync();
+        }
+    }
+
+    private async Task ScrollToTopAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", "window.scrollTo(0, 0); document.querySelectorAll('.admin-content, .admin-main').forEach(el => el.scrollTop = 0);");
+        }
+        catch { }
+    }
+
     private async void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         if (_disposed) return;
         _ = CheckMobileModeAsync();
+        _ = ScrollToTopAsync();
         try { await InvokeAsync(StateHasChanged); }
         catch { }
     }

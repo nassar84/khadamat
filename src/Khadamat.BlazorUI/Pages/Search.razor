@@ -314,13 +314,24 @@
                     }
                 </div>
 
-                @if (isLoading || results == null)
+                @if (isLoading)
                 {
                     <div class="row g-3">
                         <Khadamat.BlazorUI.Shared.SkeletonLoader Type="card" Count="4" />
                     </div>
                 }
-                else if (!results.Any())
+                else if (hasSearchError)
+                {
+                    <div class="no-results-card text-center py-5 animate-up">
+                        <div class="no-results-icon mb-3"><i class="fa-solid fa-wifi text-danger opacity-75"></i></div>
+                        <h5 class="fw-bold">تعذر إتمام البحث</h5>
+                        <p class="text-muted small mb-3">حدث خطأ أثناء الاتصال بالخادم، يرجى التأكد من الإنترنت والمحاولة مرة أخرى.</p>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm" @onclick="DoSearch">
+                            <i class="fa-solid fa-rotate-right me-1"></i> إعادة المحاولة
+                        </button>
+                    </div>
+                }
+                else if (results == null || !results.Any())
                 {
                     <div class="no-results-card text-center py-5 animate-up">
                         <div class="no-results-icon mb-3">🔍</div>
@@ -824,6 +835,7 @@
     private bool hasSearched = false;
     private bool isSearchFocused = false;
     private bool isLoading = false;
+    private bool hasSearchError = false;
     private bool showNominateModal = false;
     private ElementReference searchInputRef;
 
@@ -1096,6 +1108,7 @@
         searchedQuery = currentQuery;
         hasSearched = true;
         isLoading = true;
+        hasSearchError = false;
         results = null;
         StateHasChanged();
 
@@ -1107,7 +1120,7 @@
 
         try
         {
-            var searchResultTask = Api.GetServicesAsync(
+            var searchResult = await Api.GetServicesAsync(
                 search: currentQuery, 
                 governorateId: selectedGovId, 
                 cityId: selectedCityId, 
@@ -1115,14 +1128,21 @@
                 sortBy: string.IsNullOrEmpty(selectedSortBy) ? null : selectedSortBy,
                 pageSize: 50
             );
-            var searchAdsTask = Api.GetSearchAdsAsync();
-            await Task.WhenAll(searchResultTask, searchAdsTask);
-            results = searchResultTask.Result?.Items ?? new();
-            searchAds = searchAdsTask.Result;
+            results = searchResult?.Items ?? new();
+
+            try
+            {
+                searchAds = await Api.GetSearchAdsAsync();
+            }
+            catch (Exception adEx)
+            {
+                Console.WriteLine($"Search ads error: {adEx.Message}");
+            }
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Search error: {ex.Message}");
+            hasSearchError = true;
             results = new();
         }
         finally

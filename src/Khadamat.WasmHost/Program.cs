@@ -103,9 +103,92 @@ builder.Services.AddScoped<Khadamat.Shared.Interfaces.IExternalAuthService, Khad
 builder.Services.AddScoped<Khadamat.Shared.Interfaces.IBiometricService, Khadamat.BlazorUI.Services.WebBiometricService>();
 builder.Services.AddScoped<Khadamat.Application.Interfaces.IOfflineDataService, Khadamat.BlazorUI.Services.WebOfflineDataService>();
 builder.Services.AddScoped<Khadamat.Shared.Interfaces.ILocationService, Khadamat.BlazorUI.Services.WebLocationService>();
+builder.Services.AddScoped<Khadamat.Shared.Interfaces.IContactSyncService, WebContactSyncService>();
 
 builder.Services.AddScoped<Khadamat.BlazorUI.Services.SignalRClientService>();
 builder.Services.AddScoped<Khadamat.BlazorUI.Services.SoundService>();
 
 await builder.Build().RunAsync();
+
+sealed class WebContactSyncService : Khadamat.Shared.Interfaces.IContactSyncService
+{
+    private readonly Microsoft.JSInterop.IJSRuntime _js;
+
+    public WebContactSyncService(Microsoft.JSInterop.IJSRuntime js)
+    {
+        _js = js;
+    }
+
+    public bool IsSupported
+    {
+        get
+        {
+            try
+            {
+                if (_js is Microsoft.JSInterop.IJSInProcessRuntime inProcess)
+                {
+                    return inProcess.Invoke<bool>("eval", "window.isKhadamawyMobileApp === true || sessionStorage.getItem('nativeapp') === '1'");
+                }
+            }
+            catch { }
+            return false;
+        }
+    }
+
+    public async Task<Khadamat.Shared.Interfaces.ContactSyncResult> SyncAllServicesAsync(
+        bool requestPermissionIfNeeded = true,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsSupported)
+        {
+            return new Khadamat.Shared.Interfaces.ContactSyncResult(
+                0, 0, 0, ErrorMessage: "مزامنة جهات الاتصال متاحة فقط في تطبيق الأندرويد");
+        }
+
+        try
+        {
+            var result = await _js.InvokeAsync<NativeSyncDto>("eval", cancellationToken, new object?[]
+            {
+                @"new Promise((resolve) => {
+                    let settled = false;
+                    const timer = setTimeout(() => {
+                        if (settled) return;
+                        settled = true;
+                        window.removeEventListener('native_contacts_synced', handler);
+                        resolve({ added: 0, skipped: 0, failed: 0, permissionDenied: false, errorMessage: 'انتهت مهلة المزامنة. يرجى استخدام زر تصدير ملف جهات الاتصال (.vcf) كبديل سريع.' });
+                    }, 25000);
+                    const handler = (e) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        window.removeEventListener('native_contacts_synced', handler);
+                        resolve(e.detail || { added: 0, skipped: 0, failed: 0, permissionDenied: false, errorMessage: '' });
+                    };
+                    window.addEventListener('native_contacts_synced', handler);
+                    window.location.href = 'khadamat://sync_contacts';
+                })"
+            });
+
+            return new Khadamat.Shared.Interfaces.ContactSyncResult(
+                result.Added,
+                result.Skipped,
+                result.Failed,
+                result.PermissionDenied,
+                string.IsNullOrEmpty(result.ErrorMessage) ? null : result.ErrorMessage);
+        }
+        catch (Exception ex)
+        {
+            return new Khadamat.Shared.Interfaces.ContactSyncResult(0, 0, 0, ErrorMessage: ex.Message);
+        }
+    }
+
+    private sealed class NativeSyncDto
+    {
+        public int Added { get; set; }
+        public int Skipped { get; set; }
+        public int Failed { get; set; }
+        public bool PermissionDenied { get; set; }
+        public string? ErrorMessage { get; set; }
+    }
+}
 

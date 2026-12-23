@@ -220,7 +220,45 @@ public class GetServiceHandler : IRequestHandler<Queries.GetServiceQuery, Pagina
         return new PaginatedResult<ServiceDto>(dtos, totalCount, page, pageSize);
     }
 
+    private static readonly Dictionary<string, string[]> SearchSynonyms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["بلانكو"] = new[] { "blanco" },
+        ["blanco"] = new[] { "بلانكو" },
+        ["مارفل"] = new[] { "marvel" },
+        ["مارڤل"] = new[] { "marvel" },
+        ["marvel"] = new[] { "مارفل", "مارڤل" },
+        ["سويت ارت"] = new[] { "sweet art" },
+        ["sweet art"] = new[] { "سويت ارت" },
+        ["سبيد"] = new[] { "speed" },
+        ["speed"] = new[] { "سبيد" },
+        ["زين"] = new[] { "zain" },
+        ["zain"] = new[] { "زين" },
+        ["تاكسيدو"] = new[] { "tuxedo" },
+        ["tuxedo"] = new[] { "تاكسيدو" },
+        ["ياسمينا"] = new[] { "yasmina" },
+        ["yasmina"] = new[] { "ياسمينا" },
+        ["اب براند"] = new[] { "up brand" },
+        ["up brand"] = new[] { "اب براند" }
+    };
+
     private static Expression<Func<Service, bool>> BuildTermMatcher(string term)
+    {
+        var expr = BuildSingleTermMatcher(term);
+        var t = term.Trim().ToLower();
+        var tNorm = t.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ة', 'ه').Replace('ى', 'ي');
+
+        if (SearchSynonyms.TryGetValue(t, out var syns) || SearchSynonyms.TryGetValue(tNorm, out syns))
+        {
+            foreach (var syn in syns)
+            {
+                expr = expr.Or(BuildSingleTermMatcher(syn));
+            }
+        }
+
+        return expr;
+    }
+
+    private static Expression<Func<Service, bool>> BuildSingleTermMatcher(string term)
     {
         var t = term.Trim().ToLower();
         var tNorm1 = t.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ة', 'ه').Replace('ى', 'ي');

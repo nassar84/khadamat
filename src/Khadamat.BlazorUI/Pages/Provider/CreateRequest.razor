@@ -13,6 +13,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject Khadamat.BlazorUI.State.AppState AppState
+@inject Khadamat.Shared.Interfaces.IContactSyncService ContactSync
 @inject AuthenticationStateProvider AuthStateProvider
 
 <div class="request-page pb-5">
@@ -767,6 +768,15 @@
             {
                 // Refresh profile to update IsProvider status in AppState
                 await AuthService.GetProfileAsync();
+
+                if (ContactSync.IsSupported)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try { await ContactSync.SyncAllServicesAsync(requestPermissionIfNeeded: false); }
+                        catch { }
+                    });
+                }
                 
                 showSuccess = true;
                 StateHasChanged();

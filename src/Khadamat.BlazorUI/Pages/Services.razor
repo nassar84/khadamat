@@ -145,7 +145,20 @@
 
     <!-- Services List with Virtualize for performance -->
     <div class="row g-3">
-        @if (services != null)
+        @if (hasLoadError)
+        {
+            <div class="col-12 animate-fade-in">
+                <div class="text-center py-5 bg-light rounded-4 border">
+                    <i class="fa-solid fa-wifi fs-1 mb-3 text-danger opacity-75"></i>
+                    <h5 class="fw-bold mb-2">تعذر تحميل الخدمات</h5>
+                    <p class="text-muted small mb-3">@(loadErrorMessage ?? "حدث خطأ أثناء الاتصال بالخادم، يرجى المحاولة مرة أخرى.")</p>
+                    <button class="btn btn-primary rounded-pill px-4 fw-bold" @onclick="() => LoadServices()">
+                        <i class="fa-solid fa-rotate-right me-1"></i>إعادة المحاولة
+                    </button>
+                </div>
+            </div>
+        }
+        else if (services != null)
         {
             @if (!services.Any())
             {
@@ -550,6 +563,8 @@
     // فلترة تلقائية بالموقع
     private bool _autoFilteredByLocation = false;
     private string? _autoFilterLabel;
+    private bool hasLoadError = false;
+    private string? loadErrorMessage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -614,11 +629,18 @@
             _autoFilteredByLocation = true;
         }
 
-        var initTask = LoadInitialData();
-        var favsTask = LoadFavoritesAsync();
-        await Task.WhenAll(initTask, favsTask);
+        try
+        {
+            var initTask = LoadInitialData();
+            var favsTask = LoadFavoritesAsync();
+            await Task.WhenAll(initTask, favsTask);
+            await ResolveSelectedFilterNamesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error in initial data load: {ex.Message}");
+        }
 
-        await ResolveSelectedFilterNamesAsync();
         await LoadServices();
     }
 
@@ -733,6 +755,8 @@
     {
         try
         {
+            hasLoadError = false;
+            loadErrorMessage = null;
             if (!append)
             {
                 currentPage = 1;
@@ -841,6 +865,8 @@
             Console.WriteLine($"Error loading services: {ex.Message}");
             if (!append)
             {
+                hasLoadError = true;
+                loadErrorMessage = "حدث خطأ أثناء تحميل الخدمات. يرجى المحاولة مرة أخرى.";
                 services = new List<ServiceDto>();
                 totalCount = 0;
             }

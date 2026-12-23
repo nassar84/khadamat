@@ -5,6 +5,8 @@
 @inject ApiClient Api
 @inject Khadamat.BlazorUI.State.AppState AppState
 @inject IJSRuntime JS
+@inject HttpClient Http
+@inject Khadamat.Shared.Interfaces.IContactSyncService ContactSync
 @attribute [Authorize(Roles = "SuperAdmin")]
 
 <div class="px-2 pb-5">
@@ -101,6 +103,64 @@
                             </div>
                             <input class="form-check-input fs-4 flex-shrink-0 ms-2" type="checkbox" @bind="settings.IsMaintenanceMode">
                         </div>
+                    </div>
+                </div>
+
+                <!-- Contact Sync Section -->
+                <div class="col-12">
+                    <div class="section-card p-3 rounded-4 bg-light border">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <div>
+                                <h5 class="fw-bold mb-1"><i class="fa-solid fa-address-book me-2 text-primary"></i> مزامنة أرقام الخدمات مع جهات الاتصال</h5>
+                                <p class="text-muted small mb-0">حفظ أرقام الهواتف والواتساب للخدمات المسجلة في جهات اتصال الهاتف (خاص بالمدير الخارق على تطبيق الأندرويد).</p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button"
+                                        class="btn btn-primary rounded-pill px-4 fw-bold"
+                                        disabled="@(isSyncingContacts || !ContactSync.IsSupported)"
+                                        @onclick="SyncContactsAsync">
+                                    @if (isSyncingContacts)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                        <span>جاري المزامنة...</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-rotate me-2"></i>
+                                        <span>مزامنة جهات الاتصال الآن</span>
+                                    }
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-success rounded-pill px-4 fw-bold"
+                                        disabled="@isDownloadingVcf"
+                                        @onclick="DownloadContactsVcfAsync">
+                                    @if (isDownloadingVcf)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                        <span>جاري التحميل...</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-file-arrow-down me-2"></i>
+                                        <span>تحميل ملف جهات الاتصال (.vcf)</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (!ContactSync.IsSupported)
+                        {
+                            <div class="alert alert-info mt-3 mb-0 py-2 small rounded-3">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                هذه الميزة متاحة فقط عند فتح لوحة المدير من تطبيق الأندرويد.
+                            </div>
+                        }
+                        else if (!string.IsNullOrEmpty(contactSyncMessage))
+                        {
+                            <div class="alert @(contactSyncSuccess ? "alert-success" : "alert-warning") mt-3 mb-0 py-2 small rounded-3">
+                                @contactSyncMessage
+                            </div>
+                        }
                     </div>
                 </div>
 
@@ -528,6 +588,102 @@
             {
                 Console.WriteLine($"Error applying theme colors: {ex.Message}");
             }
+        }
+    }
+
+    private bool isSyncingContacts;
+    private bool isDownloadingVcf;
+    private string contactSyncMessage = "";
+    private bool contactSyncSuccess;
+
+    private async Task DownloadContactsVcfAsync()
+    {
+        if (isDownloadingVcf) return;
+        isDownloadingVcf = true;
+        contactSyncMessage = "";
+        StateHasChanged();
+
+        try
+        {
+            var vcfContent = await Http.GetStringAsync("v1/services/contacts-vcf");
+            await JS.InvokeVoidAsync("eval", $@"
+                (async function() {{
+                    const content = {System.Text.Json.JsonSerializer.Serialize(vcfContent)};
+                    if (window.isKhadamawyMobileApp === true || sessionStorage.getItem('nativeapp') === '1') {{
+                        window.__pendingVcfContent = content;
+                        window.location.href = 'khadamat://save_vcf';
+                        return;
+                    }}
+                    const file = new File([content], 'khadamawy_services.vcf', {{ type: 'text/vcard;charset=utf-8' }});
+                    if (navigator.canShare && navigator.canShare({{ files: [file] }})) {{
+                        try {{
+                            await navigator.share({{ files: [file], title: 'جهات اتصال خدماوي' }});
+                            return;
+                        }} catch (e) {{
+                            if (e && e.name === 'AbortError') return;
+                        }}
+                    }}
+                    const blob = new Blob([content], {{ type: 'text/vcard;charset=utf-8' }});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'khadamawy_services.vcf';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }})();
+            ");
+            contactSyncSuccess = true;
+            contactSyncMessage = "تم تجهيز وتحميل ملف جهات الاتصال (khadamawy_services.vcf) بنجاح.";
+        }
+        catch (Exception ex)
+        {
+            contactSyncSuccess = false;
+            contactSyncMessage = $"تعذر تحميل ملف جهات الاتصال: {ex.Message}";
+        }
+        finally
+        {
+            isDownloadingVcf = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SyncContactsAsync()
+    {
+        if (isSyncingContacts) return;
+        isSyncingContacts = true;
+        contactSyncMessage = "";
+        StateHasChanged();
+
+        try
+        {
+            var result = await ContactSync.SyncAllServicesAsync(requestPermissionIfNeeded: true);
+            if (result.PermissionDenied)
+            {
+                contactSyncSuccess = false;
+                contactSyncMessage = "تم رفض صلاحية الوصول إلى جهات الاتصال. يرجى منح الصلاحية من إعدادات التطبيق.";
+            }
+            else if (!string.IsNullOrEmpty(result.ErrorMessage))
+            {
+                contactSyncSuccess = false;
+                contactSyncMessage = $"تعذرت المزامنة: {result.ErrorMessage}";
+            }
+            else
+            {
+                contactSyncSuccess = true;
+                contactSyncMessage = $"تمت المزامنة: تمت إضافة {result.AddedCount} جهة اتصال، تخطي {result.SkippedCount}، فشل {result.FailedCount}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            contactSyncSuccess = false;
+            contactSyncMessage = $"حدث خطأ غير متوقع: {ex.Message}";
+        }
+        finally
+        {
+            isSyncingContacts = false;
+            StateHasChanged();
         }
     }
 }

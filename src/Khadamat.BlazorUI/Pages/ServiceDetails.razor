@@ -283,25 +283,6 @@
                 
                 <!-- 1. Hero Media Card -->
                 <div class="ref-hero-media position-relative rounded-4 overflow-hidden mb-3 shadow-sm bg-light">
-                    <!-- Favorite Button (Top Corner) -->
-                    @if (!service.IsGovernment)
-                    {
-                        <button class="btn ref-fav-floating-btn position-absolute top-0 start-0 m-3 z-3 shadow-sm @(service.IsFavorite ? "active" : "")" 
-                                @onclick="ToggleFavorite" title="إضافة للمفضلة">
-                            <i class="@(service.IsFavorite ? "fa-solid text-danger" : "fa-regular text-danger") fa-heart fs-5"></i>
-                        </button>
-                    }
-
-                    <!-- Views Count Badge (Top-End Corner) - Visible to Admin only -->
-                    @if (IsAdmin)
-                    {
-                        <div class="position-absolute top-0 end-0 m-3 z-3">
-                            <span class="badge bg-dark bg-opacity-75 text-white rounded-pill px-3 py-1.5 small shadow-sm d-flex align-items-center gap-1.5" style="backdrop-filter: blur(4px);" title="عدد المشاهدات (ظاهر للإدارة فقط)">
-                                <i class="fa-regular fa-eye text-info"></i>
-                                <span>@service.ViewsCount مشاهدة</span>
-                            </span>
-                        </div>
-                    }
 
                     <!-- Gallery Carousel -->
                     <div class="w-100 h-100 position-relative" style="min-height: 280px; max-height: 380px;"
@@ -400,6 +381,15 @@
                                 <span class="fw-semibold text-dark">@service.ViewsCount</span>
                                 <span>مشاهدة</span>
                             </div>
+                        }
+                        @if (!service.IsGovernment)
+                        {
+                            <span class="text-muted opacity-50">•</span>
+                            <button type="button" class="btn btn-sm @(service.IsFavorite ? "btn-danger text-white" : "btn-outline-danger") rounded-pill px-3 py-1 x-small fw-semibold d-inline-flex align-items-center gap-1.5"
+                                    @onclick="ToggleFavorite" title="إضافة للمفضلة">
+                                <i class="@(service.IsFavorite ? "fa-solid" : "fa-regular") fa-heart"></i>
+                                <span>@(service.IsFavorite ? "في المفضلة" : "المفضلة")</span>
+                            </button>
                         }
                         @if (!service.IsGovernment && (hasMenu || (service.MenuImages != null && service.MenuImages.Any())))
                         {
@@ -671,14 +661,27 @@
                                 <i class="fa-brands fa-facebook text-primary"></i>
                                 <span class="fw-bold small">فيديو توضيحي للخدمة:</span>
                             </div>
-                            <div class="ratio ratio-16x9 rounded-4 overflow-hidden shadow-sm bg-dark">
-                                <iframe src="https://www.facebook.com/plugins/video.php?href=@(Uri.EscapeDataString(service.FacebookVideoUrl))&show_text=false&t=0"
+                            <div class="ratio ratio-16x9 rounded-4 overflow-hidden shadow-sm bg-dark position-relative">
+                                <iframe src="https://www.facebook.com/plugins/video.php?href=@(Uri.EscapeDataString(service.FacebookVideoUrl))&show_text=false&t=0@(isFacebookVideoPlaying ? "&autoplay=1" : "")"
                                         style="border:none;overflow:hidden"
                                         scrolling="no"
                                         frameborder="0"
                                         allowfullscreen="true"
                                         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share">
                                 </iframe>
+                                @if (!isFacebookVideoPlaying)
+                                {
+                                    <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+                                         style="background: rgba(0, 0, 0, 0.25); cursor: pointer; z-index: 2;"
+                                         @onclick="() => isFacebookVideoPlaying = true"
+                                         role="button"
+                                         aria-label="تشغيل الفيديو">
+                                        <div class="d-flex align-items-center justify-content-center rounded-circle shadow-lg"
+                                             style="width: 68px; height: 68px; background: rgba(24, 119, 242, 0.92); border: 3px solid rgba(255, 255, 255, 0.9);">
+                                            <i class="fa-solid fa-play text-white fs-3" style="margin-inline-start: 4px;"></i>
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         </div>
                     }
@@ -2821,6 +2824,7 @@
     private bool hasActiveOffers = false;
     private string selectedDetailsTab = "details";
     private bool isDescriptionExpanded = false;
+    private bool isFacebookVideoPlaying = false;
     private bool showRateModal = false;
     private bool showShareModal = false;
     private bool showReportModal = false;

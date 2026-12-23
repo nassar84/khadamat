@@ -10,6 +10,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject AppState State
+@inject Khadamat.Shared.Interfaces.IContactSyncService ContactSync
 
 <div class="px-2 pb-5">
     <!-- Header removed as it is now in the AdminLayout -->
@@ -897,6 +898,14 @@
                 {
                     users.Insert(0, createdUser);
                     showUserForm = false;
+                    if (ContactSync.IsSupported)
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            try { await ContactSync.SyncAllServicesAsync(requestPermissionIfNeeded: false); }
+                            catch { }
+                        });
+                    }
                     await JS.InvokeVoidAsync("alert", $"تم إضافة المستخدم {createdUser.FullName} بنجاح");
                 }
             }
@@ -1037,7 +1046,7 @@
 
         var name = !string.IsNullOrWhiteSpace(user.FullName) ? user.FullName.Trim() : "عزيزنا العميل";
         var username = !string.IsNullOrWhiteSpace(user.UserName) ? user.UserName : (!string.IsNullOrWhiteSpace(user.PhoneNumber) ? user.PhoneNumber : user.Email);
-        var password = !string.IsNullOrWhiteSpace(user.DefaultPassword) ? user.DefaultPassword : user.PhoneNumber;
+        var password = !string.IsNullOrWhiteSpace(user.PhoneNumber) ? user.PhoneNumber : user.DefaultPassword;
         
         var message = 
             $"أهلاً وسهلاً بك أستاذ {name} في منصة وتطبيق 'خدماوي' 🌟\n\n" +
@@ -1049,9 +1058,11 @@
         if (!string.IsNullOrWhiteSpace(user.ServiceUrl))
         {
             var serviceTitle = !string.IsNullOrWhiteSpace(user.ServiceName) ? $" ({user.ServiceName})" : "";
+            var sep = user.ServiceUrl.Contains("?") ? "&" : "?";
+            var freshServiceUrl = $"{user.ServiceUrl}{sep}v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
             message += 
                 $"🔗 رابط صفحة خدمتك المباشر{serviceTitle}:\n" +
-                $"{user.ServiceUrl}\n\n";
+                $"{freshServiceUrl}\n\n";
         }
 
         message +=
