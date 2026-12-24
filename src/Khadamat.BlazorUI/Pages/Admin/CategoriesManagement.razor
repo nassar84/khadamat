@@ -76,6 +76,9 @@
                             </div>
 
                             <div class="cat-actions" @onclick:stopPropagation="true">
+                                <button class="btn btn-sm btn-action-pill text-info" title="ترتيب الأقسام حسب عدد الخدمات" @onclick="() => ReorderByServices(mc.Id, mc.Name)">
+                                    <i class="fa-solid fa-arrow-down-wide-short me-1"></i><span class="d-none d-md-inline">ترتيب بالخدمات</span>
+                                </button>
                                 <button class="btn btn-sm btn-action-pill text-success" title="إضافة فئة فرعية" @onclick="() => AddItem(1, mc.Id)">
                                     <i class="fa-solid fa-plus me-1"></i><span class="d-none d-sm-inline">فئة فرعية</span>
                                 </button>
@@ -399,6 +402,38 @@
         finally
         {
             isLoadingMain = false;
+        }
+    }
+
+    private async Task ReorderByServices(int mcId, string mcName)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"هل تريد إعادة ترتيب الأقسام تحت \"{mcName}\" بحيث يكون القسم ذو العدد الأكبر من الخدمات أولاً؟");
+        if (!confirmed) return;
+
+        loadingNodeId = $"m{mcId}";
+        StateHasChanged();
+        try
+        {
+            var success = await Api.ReorderCategoriesByServicesAsync(mcId);
+            if (success)
+            {
+                categoriesOf[mcId] = await Api.GetCategoriesByMainIdAsync(mcId);
+                expandedMain = mcId;
+                await JS.InvokeVoidAsync("alert", "تم إعادة ترتيب الأقسام بنجاح حسب عدد الخدمات.");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", "حدث خطأ أثناء إعادة ترتيب الأقسام.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[CategoriesManagement] Error reordering categories for {mcId}: {ex.Message}");
+            await JS.InvokeVoidAsync("alert", "حدث خطأ أثناء إعادة ترتيب الأقسام.");
+        }
+        finally
+        {
+            loadingNodeId = null;
         }
     }
 

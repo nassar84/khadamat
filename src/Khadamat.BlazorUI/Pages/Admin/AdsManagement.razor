@@ -703,10 +703,17 @@
                                 var linkedSvc = availableServices.FirstOrDefault(s => s.Id == currentAd.ServiceId.Value);
                                 <div class="p-3 bg-white border border-primary-subtle rounded-3 shadow-sm d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3 mb-2">
                                     <div class="d-flex align-items-center gap-3">
-                                        <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0"
-                                             style="width: 48px; height: 48px; font-size: 1.25rem;">
-                                            <i class="fa-solid fa-briefcase"></i>
-                                        </div>
+                                        @if (linkedSvc?.Images != null && linkedSvc.Images.Any())
+                                        {
+                                            <img src="@linkedSvc.Images.First()" alt="@linkedSvc.Title" class="rounded-3 object-fit-cover border flex-shrink-0" style="width: 56px; height: 56px;" />
+                                        }
+                                        else
+                                        {
+                                            <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center flex-shrink-0"
+                                                 style="width: 56px; height: 56px; font-size: 1.25rem;">
+                                                <i class="fa-solid fa-briefcase"></i>
+                                            </div>
+                                        }
                                         <div>
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="badge bg-primary text-white rounded-pill px-2 py-0.5 extra-small">#@currentAd.ServiceId</span>
@@ -729,7 +736,14 @@
                                         </div>
                                     </div>
 
-                                    <div class="d-flex align-items-center gap-2 w-100 w-sm-auto justify-content-end">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 w-100 w-sm-auto justify-content-end">
+                                        @if (linkedSvc != null)
+                                        {
+                                            <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3"
+                                                    @onclick="() => UseServiceMediaAndData(linkedSvc)" title="نسخ صورة وبيانات الخدمة للإعلان">
+                                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> استخدام الصورة والبيانات
+                                            </button>
+                                        }
                                         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3"
                                                 @onclick="() => isServicePickerExpanded = !isServicePickerExpanded">
                                             <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> تغيير الخدمة
@@ -747,8 +761,64 @@
                                     <p class="text-muted small mb-2">لم يتم ربط هذا الإعلان بأي خدمة بعد. يمكنك ربطه لتوجيه العملاء فوراً لصفحة الخدمة وتعبئة بيانات الإعلان تلقائياً.</p>
                                     <button type="button" class="btn btn-primary rounded-pill btn-sm px-4 shadow-sm"
                                             @onclick="() => isServicePickerExpanded = true">
-                                        <i class="fa-solid fa-magnifying-glass me-1"></i> بحث واختيار خدمة لربطها بالإعلان
+                                        <i class="fa-solid fa-magnifying-glass me-1"></i> بحث واختيار خدمة أو مجموعة خدمات
                                     </button>
+                                </div>
+                            }
+
+                            @{
+                                var targetSvcIds = GetTargetServiceIds();
+                            }
+                            @if (targetSvcIds.Any())
+                            {
+                                <div class="mt-2 p-2.5 bg-white border rounded-3 shadow-2xs">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="small fw-bold text-dark">
+                                            <i class="fa-solid fa-layer-group me-1 text-info"></i> مجموعة الخدمات المرتبطة (@targetSvcIds.Count)
+                                        </span>
+                                        <button type="button" class="btn btn-link btn-sm text-danger p-0 extra-small text-decoration-none" @onclick="ClearTargetServices">
+                                            مسح الكل
+                                        </button>
+                                    </div>
+                                    <div class="d-flex flex-column gap-2">
+                                        @foreach (var sid in targetSvcIds)
+                                        {
+                                            var tSvc = availableServices.FirstOrDefault(s => s.Id == sid);
+                                            <div class="p-2 rounded-3 border bg-light bg-opacity-50 d-flex align-items-center justify-content-between gap-2">
+                                                <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                                    @if (tSvc?.Images != null && tSvc.Images.Any())
+                                                    {
+                                                        <img src="@tSvc.Images.First()" alt="@tSvc.Title" class="rounded-2 object-fit-cover border flex-shrink-0" style="width: 40px; height: 40px;" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="rounded-2 bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
+                                                            <i class="fa-solid fa-briefcase"></i>
+                                                        </div>
+                                                    }
+                                                    <div class="text-truncate">
+                                                        <div class="fw-bold small text-dark text-truncate">#@sid - @(tSvc?.Title ?? $"خدمة #{sid}")</div>
+                                                        <div class="extra-small text-muted text-truncate">
+                                                            @(tSvc?.ProviderName ?? "") @(!string.IsNullOrEmpty(tSvc?.CategoryName) ? $"• {tSvc.CategoryName}" : "") @(!string.IsNullOrEmpty(tSvc?.CityName) ? $"• {tSvc.CityName}" : "")
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                                    @if (tSvc != null)
+                                                    {
+                                                        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 py-0.5 extra-small"
+                                                                @onclick="() => UseServiceMediaAndData(tSvc)" title="استخدام صورة وبيانات هذه الخدمة">
+                                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                                        </button>
+                                                    }
+                                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0.5 extra-small"
+                                                            @onclick="() => RemoveTargetService(sid)" title="إزالة من المجموعة">
+                                                        <i class="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
                                 </div>
                             }
 
@@ -854,10 +924,15 @@
                                                 @foreach (var svc in FilteredServices)
                                                 {
                                                     var isSelected = currentAd.ServiceId == svc.Id;
+                                                    var isInGroup = GetTargetServiceIds().Contains(svc.Id);
                                                     <div class="p-2 rounded-3 border bg-white d-flex align-items-center justify-content-between gap-2 hover-service-row @(isSelected ? "border-primary bg-primary bg-opacity-10" : "")"
                                                          style="cursor: pointer; transition: all 0.2s;"
                                                          @onclick="() => SelectService(svc)">
                                                         <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                                            @if (svc.Images != null && svc.Images.Any())
+                                                            {
+                                                                <img src="@svc.Images.First()" alt="@svc.Title" class="rounded-2 object-fit-cover border flex-shrink-0" style="width: 36px; height: 36px;" />
+                                                            }
                                                             <span class="badge @(isSelected ? "bg-primary" : "bg-secondary-subtle text-dark") px-2 py-1 rounded-pill extra-small flex-shrink-0">
                                                                 #@svc.Id
                                                             </span>
@@ -877,7 +952,11 @@
                                                             </div>
                                                         </div>
 
-                                                        <div class="flex-shrink-0">
+                                                        <div class="flex-shrink-0 d-flex align-items-center gap-1" @onclick:stopPropagation="true">
+                                                            <button type="button" class="btn @(isInGroup ? "btn-info text-white" : "btn-outline-info") btn-sm rounded-pill extra-small px-2 py-0.5"
+                                                                    @onclick="() => ToggleTargetService(svc)" title="إضافة أو إزالة من مجموعة الخدمات">
+                                                                <i class="fa-solid @(isInGroup ? "fa-check" : "fa-plus") me-1"></i>مجموعة
+                                                            </button>
                                                             @if (isSelected)
                                                             {
                                                                 <span class="badge bg-primary text-white rounded-pill px-3 py-1 extra-small">
@@ -886,7 +965,8 @@
                                                             }
                                                             else
                                                             {
-                                                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill extra-small px-3 py-0.5">
+                                                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill extra-small px-3 py-0.5"
+                                                                        @onclick="() => SelectService(svc)">
                                                                     اختيار
                                                                 </button>
                                                             }
@@ -2079,6 +2159,61 @@
             currentAd.CreatedBy = svc.UserId;
 
         isServicePickerExpanded = false;
+        StateHasChanged();
+    }
+
+    private List<int> GetTargetServiceIds()
+    {
+        if (string.IsNullOrWhiteSpace(currentAd.TargetServices))
+            return new List<int>();
+
+        return currentAd.TargetServices
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var id) ? id : 0)
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
+    }
+
+    private void ToggleTargetService(ServiceDto svc)
+    {
+        var ids = GetTargetServiceIds();
+        if (ids.Contains(svc.Id))
+            ids.Remove(svc.Id);
+        else
+            ids.Add(svc.Id);
+
+        currentAd.TargetServices = ids.Any() ? string.Join(",", ids) : null;
+        StateHasChanged();
+    }
+
+    private void RemoveTargetService(int serviceId)
+    {
+        var ids = GetTargetServiceIds();
+        ids.Remove(serviceId);
+        currentAd.TargetServices = ids.Any() ? string.Join(",", ids) : null;
+        StateHasChanged();
+    }
+
+    private void ClearTargetServices()
+    {
+        currentAd.TargetServices = null;
+        StateHasChanged();
+    }
+
+    private void UseServiceMediaAndData(ServiceDto svc)
+    {
+        currentAd.Title = svc.Title;
+        currentAd.Description = svc.Description;
+        if (svc.Images != null && svc.Images.Any())
+        {
+            currentAd.ImageUrl = svc.Images.First();
+        }
+        currentAd.TargetUrl = $"/service/{svc.Id}";
+        if (!string.IsNullOrEmpty(svc.UserId))
+        {
+            currentAd.CreatedBy = svc.UserId;
+        }
         StateHasChanged();
     }
 

@@ -635,6 +635,20 @@ public class ApiClient
         }
     }
 
+    public async Task<bool> ReorderCategoriesByServicesAsync(int mainId)
+    {
+        try
+        {
+            var response = await _http.PostAsync($"v1/categories/main/{mainId}/reorder-by-services", null);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ApiClient.ReorderCategoriesByServicesAsync ERROR: {ex.Message}");
+            return false;
+        }
+    }
+
     public async Task<CategoryDto?> GetCategoryByIdAsync(int id)
     {
         try

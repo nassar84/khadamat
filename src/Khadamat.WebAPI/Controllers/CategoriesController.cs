@@ -351,4 +351,36 @@ public class CategoriesController : ControllerBase
         await _context.SaveChangesAsync();
         return Ok(ApiResponse<bool>.Succeed(true));
     }
+
+    [HttpPost("main/{mainCategoryId}/reorder-by-services")]
+    [Authorize(Policy = "RequireAdmin")]
+    public async Task<ActionResult<ApiResponse<bool>>> ReorderCategoriesByServices(int mainCategoryId)
+    {
+        var categories = await _context.Categories
+            .Where(c => c.MainCategoryId == mainCategoryId)
+            .Select(c => new
+            {
+                Category = c,
+                ServiceCount = _context.Services.Count(s => s.CategoryId == c.Id || (s.SubCategory != null && s.SubCategory.CategoryId == c.Id))
+            })
+            .ToListAsync();
+
+        if (!categories.Any())
+            return Ok(ApiResponse<bool>.Succeed(true));
+
+        var ordered = categories
+            .OrderByDescending(x => x.ServiceCount)
+            .ThenBy(x => x.Category.DisplayOrder)
+            .ThenBy(x => x.Category.Id)
+            .ToList();
+
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].Category.DisplayOrder = i + 1;
+            ordered[i].Category.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(ApiResponse<bool>.Succeed(true));
+    }
 }
